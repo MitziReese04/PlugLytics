@@ -3,9 +3,18 @@ const db = require("../db");
 const { authenticate, authorize } = require("../middleware/auth");
 const { readQueryFilters } = require("../middleware/queryFilters");
 const { sendSuccess, sendError } = require("../utils/envelope");
+const { DAYS_INACTIVE_SQL, NEVER_OPENED_SQL, workReasons, enrollmentReasons } = require("../canvasMetrics");
 
 const router = express.Router();
 router.use(authenticate, authorize("student"), readQueryFilters("student"));
+
+// A score the student may see: Canvas has posted it and the work is not excused.
+const VISIBLE_SCORE = "s.score IS NOT NULL AND s.excused = 0 AND s.posted_at IS NOT NULL";
+
+const DEADLINE_STATUS = `CASE WHEN s.excused = 1 THEN 'excused'
+                WHEN s.submitted_at IS NULL AND a.due_at < datetime('now') THEN 'overdue'
+                WHEN s.submitted_at IS NULL THEN 'upcoming'
+                ELSE 'submitted' END`;
 
 function getStudentId(userId) {
   const student = db.prepare(
@@ -64,10 +73,12 @@ router.get("/progress", (req, res) => {
   const rows = db.prepare(`
     SELECT c.id AS courseId, c.code AS courseCode, c.title,
            t.name AS term, t.code AS termCode,
-           COUNT(DISTINCT a.id) AS totalItems,
-           ROUND(SUM(CASE WHEN s.status IN ('submitted','late') THEN 1 ELSE 0 END) * 100.0 /
-             NULLIF(COUNT(DISTINCT a.id), 0), 1) AS progressPercent,
-           ROUND(AVG(CASE WHEN s.score IS NOT NULL THEN s.score / a.max_score * 100 END), 1) AS averageScore
+           COUNT(DISTINCT CASE WHEN COALESCE(s.excused, 0) = 0 THEN a.id END) AS totalItems,
+           ROUND(SUM(CASE WHEN s.excused = 0 AND s.status IN ('submitted','late') THEN 1 ELSE 0 END) * 100.0 /
+             NULLIF(COUNT(DISTINCT CASE WHEN COALESCE(s.excused, 0) = 0 THEN a.id END), 0), 1) AS progressPercent,
+           ROUND(AVG(CASE WHEN ${VISIBLE_SCORE} THEN s.score / a.max_score * 100 END), 1) AS averageScore,
+           ROUND(AVG(e.current_score), 1) AS currentScore,
+           ROUND(AVG(e.final_score), 1) AS finalScore
     FROM enrollments e
     JOIN sections sec ON sec.id = e.section_id
     JOIN courses c ON c.id = sec.course_id
@@ -99,9 +110,7 @@ router.get("/calendar", (req, res) => {
   const events = db.prepare(`
     SELECT a.id AS id, a.title AS title, a.kind AS kind, a.due_at AS start,
            c.code AS courseCode, c.title AS courseTitle, t.code AS termCode,
-           CASE WHEN s.submitted_at IS NULL AND a.due_at < datetime('now') THEN 'overdue'
-                WHEN s.submitted_at IS NULL THEN 'upcoming'
-                ELSE 'submitted' END AS status
+           ${DEADLINE_STATUS} AS status
     FROM enrollments e
     JOIN sections sec ON sec.id = e.section_id
     JOIN courses c ON c.id = sec.course_id
@@ -182,28 +191,45 @@ router.get("/grades", (req, res) => {
   const courseFilter = courseSectionClause(req.filters);
   const rows = db.prepare(`
     SELECT t.id AS termId, t.name AS term, t.code AS termCode,
-           ROUND(AVG(CASE WHEN s.score IS NOT NULL AND a.kind = 'quiz' THEN s.score / a.max_score * 100 END), 1) AS quizAverage,
-           ROUND(AVG(CASE WHEN s.score IS NOT NULL AND a.kind = 'assignment' THEN s.score / a.max_score * 100 END), 1) AS assignmentAverage,
-           ROUND(AVG(CASE WHEN s.score IS NOT NULL AND a.kind = 'exam' THEN s.score / a.max_score * 100 END), 1) AS examAverage
+           ROUND(AVG(CASE WHEN ${VISIBLE_SCORE} AND a.kind = 'quiz' THEN s.score / a.max_score * 100 END), 1) AS quizAverage,
+           ROUND(AVG(CASE WHEN ${VISIBLE_SCORE} AND a.kind = 'assignment' THEN s.score / a.max_score * 100 END), 1) AS assignmentAverage,
+           ROUND(AVG(CASE WHEN ${VISIBLE_SCORE} AND a.kind = 'exam' THEN s.score / a.max_score * 100 END), 1) AS examAverage
     FROM submissions s
     JOIN assignments a ON a.id = s.assignment_id
     JOIN sections sec ON sec.id = a.section_id
+    JOIN courses c ON c.id = sec.course_id
     JOIN terms t ON t.id = sec.term_id
     WHERE s.student_id = @studentId
-      ${termFilter.sql.replaceAll("t.", "t.")}
+      ${termFilter.sql}
       ${courseFilter.sql}
     GROUP BY t.id, t.name, t.code
     ORDER BY t.start_date
   `).all({ studentId, ...termFilter.params, ...courseFilter.params });
 
+  // Canvas already applies group weights, drop rules and late policies, so its
+  // current score decides the GPA. The plain averages are only a fallback.
+  const currentScores = new Map(db.prepare(`
+    SELECT t.id AS termId, ROUND(AVG(e.current_score), 1) AS currentScore
+    FROM enrollments e
+    JOIN sections sec ON sec.id = e.section_id
+    JOIN courses c ON c.id = sec.course_id
+    JOIN terms t ON t.id = sec.term_id
+    WHERE e.student_id = @studentId AND e.status IN ('active','completed')
+      ${termFilter.sql}
+      ${courseFilter.sql}
+    GROUP BY t.id
+  `).all({ studentId, ...termFilter.params, ...courseFilter.params })
+    .map((row) => [row.termId, row.currentScore]));
+
   const withGpa = rows.map((row) => {
+    const currentScore = currentScores.get(row.termId) ?? null;
     const available = [row.quizAverage, row.assignmentAverage, row.examAverage].filter(Number.isFinite);
-    const percent = available.length ? available.reduce((sum, value) => sum + value, 0) / available.length : null;
+    const percent = currentScore ?? (available.length ? available.reduce((sum, value) => sum + value, 0) / available.length : null);
     let gpa = null;
     if (percent !== null) gpa = percent >= 93 ? 4.0 : percent >= 90 ? 3.7 : percent >= 87 ? 3.3 :
       percent >= 83 ? 3.0 : percent >= 80 ? 2.7 : percent >= 77 ? 2.3 :
       percent >= 70 ? 2.0 : percent >= 60 ? 1.0 : 0.0;
-    return { ...row, gpa };
+    return { ...row, currentScore, gpa };
   });
 
   const page = paged(withGpa, req.filters);
@@ -223,9 +249,7 @@ router.get("/deadlines", (req, res) => {
   const rows = db.prepare(`
     SELECT c.code AS courseCode, c.title, a.id AS assignmentId, a.title AS assignment,
            a.kind, a.due_at AS dueAt,
-           CASE WHEN s.submitted_at IS NULL AND a.due_at < datetime('now') THEN 'overdue'
-                WHEN s.submitted_at IS NULL THEN 'upcoming'
-                ELSE 'submitted' END AS status
+           ${DEADLINE_STATUS} AS status
     FROM enrollments e
     JOIN sections sec ON sec.id = e.section_id
     JOIN courses c ON c.id = sec.course_id
@@ -237,9 +261,7 @@ router.get("/deadlines", (req, res) => {
       ${courseFilter.sql}
       AND (@fromDate = '' OR date(a.due_at) >= date(@fromDate))
       AND (@toDate = '' OR date(a.due_at) <= date(@toDate))
-      AND (@status = '' OR CASE WHEN s.submitted_at IS NULL AND a.due_at < datetime('now') THEN 'overdue'
-                                WHEN s.submitted_at IS NULL THEN 'upcoming'
-                                ELSE 'submitted' END = @status)
+      AND (@status = '' OR ${DEADLINE_STATUS} = @status)
     ORDER BY a.due_at
   `).all({
     studentId,
@@ -300,19 +322,23 @@ router.get("/activity-summary", (req, res) => {
   const courseFilter = courseSectionClause(req.filters);
   const rows = db.prepare(`
     SELECT c.code AS courseCode, c.title, sec.name AS section, t.name AS term,
-           SUM(al.minutes) AS minutesLearning,
-           COUNT(al.id) AS activityEvents,
-           COUNT(DISTINCT date(al.occurred_at)) AS activeDays
-    FROM activity_logs al
-    JOIN sections sec ON sec.id = al.section_id
+           COALESCE(SUM(al.page_views), 0) AS pageViews,
+           COALESCE(SUM(al.participations), 0) AS participations,
+           COUNT(DISTINCT date(al.occurred_at)) AS activeDays,
+           -- Canvas only keeps these two as course totals, so date filters do not change them.
+           ROUND(e.total_activity_time / 60.0) AS totalActivityMinutes,
+           e.last_activity_at AS lastActivityAt
+    FROM enrollments e
+    JOIN sections sec ON sec.id = e.section_id
     JOIN courses c ON c.id = sec.course_id
     JOIN terms t ON t.id = sec.term_id
-    WHERE al.student_id = @studentId
-      ${termFilter.sql}
-      ${courseFilter.sql}
+    LEFT JOIN activity_logs al ON al.section_id = sec.id AND al.student_id = e.student_id
       AND (@fromDate = '' OR date(al.occurred_at) >= date(@fromDate))
       AND (@toDate = '' OR date(al.occurred_at) <= date(@toDate))
-    GROUP BY c.code, c.title, sec.name, t.name, t.start_date
+    WHERE e.student_id = @studentId AND e.status IN ('active','completed')
+      ${termFilter.sql}
+      ${courseFilter.sql}
+    GROUP BY e.id, c.code, c.title, sec.name, t.name, t.start_date
     ORDER BY t.start_date DESC, c.code
   `).all({
     studentId,
@@ -343,7 +369,7 @@ router.get("/risk", (req, res) => {
        FROM submissions sub
        JOIN assignments a ON a.id = sub.assignment_id
        JOIN matching_sections ms ON ms.id = a.section_id
-       WHERE sub.student_id = @studentId AND sub.status = 'missing'
+       WHERE sub.student_id = @studentId AND sub.status = 'missing' AND sub.excused = 0
          AND (@fromDate = '' OR date(a.due_at) >= date(@fromDate))
          AND (@toDate = '' OR date(a.due_at) <= date(@toDate))) AS missed,
       (SELECT ROUND(AVG(att.present) * 100, 1)
@@ -361,9 +387,23 @@ router.get("/risk", (req, res) => {
   });
   const missed = metrics.missed;
   const attendance = metrics.attendance;
-  const reasons = [];
-  if (missed >= 2) reasons.push(`${missed} missed submissions`);
-  if (attendance !== null && attendance < 75) reasons.push(`Attendance is ${attendance}%`);
+  const activeCourses = db.prepare(`
+    SELECT c.code AS courseCode, e.status, e.current_score AS currentScore,
+           ${DAYS_INACTIVE_SQL} AS daysInactive, ${NEVER_OPENED_SQL} AS neverOpened
+    FROM enrollments e
+    JOIN sections sec ON sec.id = e.section_id
+    JOIN courses c ON c.id = sec.course_id
+    JOIN terms t ON t.id = sec.term_id
+    WHERE e.student_id = @studentId AND e.status = 'active'
+      ${termFilter.sql}
+      ${courseFilter.sql}
+    ORDER BY c.code
+  `).all({ studentId, ...termFilter.params, ...courseFilter.params });
+  const reasons = [
+    ...workReasons({ missing: missed, attendancePercent: attendance }),
+    ...activeCourses.flatMap((course) =>
+      enrollmentReasons(course).map((reason) => `${course.courseCode}: ${reason}`)),
+  ];
 
   return sendSuccess(res, {
     atRisk: reasons.length > 0,

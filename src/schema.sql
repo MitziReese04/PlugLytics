@@ -87,7 +87,16 @@ CREATE TABLE IF NOT EXISTS enrollments (
   section_id INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed','dropped','withdrawn','waitlisted')),
   enrolled_at TEXT NOT NULL,
+  -- Official grade, set once the course has ended.
   final_grade REAL,
+  -- Canvas gradebook scores, in percent. Canvas applies assignment-group weights,
+  -- drop rules, late policies and excused work. current_score ignores ungraded work;
+  -- final_score counts it as zero.
+  current_score REAL,
+  final_score REAL,
+  -- Canvas total_activity_time in seconds. NULL = not imported, 0 = never opened.
+  total_activity_time INTEGER,
+  last_activity_at TEXT,
   UNIQUE(student_id, section_id),
   FOREIGN KEY (student_id) REFERENCES students(id),
   FOREIGN KEY (section_id) REFERENCES sections(id)
@@ -110,6 +119,13 @@ CREATE TABLE IF NOT EXISTS submissions (
   score REAL,
   submitted_at TEXT,
   status TEXT NOT NULL CHECK(status IN ('submitted','late','missing')),
+  -- Canvas submission fields. Excused work is left out of every metric, whatever its status.
+  excused INTEGER NOT NULL DEFAULT 0 CHECK(excused IN (0,1)),
+  seconds_late INTEGER NOT NULL DEFAULT 0,
+  points_deducted REAL NOT NULL DEFAULT 0,
+  graded_at TEXT,
+  -- When the grade was released. Students must not see a score while this is NULL.
+  posted_at TEXT,
   UNIQUE(assignment_id, student_id),
   FOREIGN KEY (assignment_id) REFERENCES assignments(id),
   FOREIGN KEY (student_id) REFERENCES students(id)
@@ -149,7 +165,11 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   student_id INTEGER NOT NULL,
   section_id INTEGER,
   action TEXT NOT NULL,
+  -- Not used by the metrics: Canvas reports time per enrollment, not per event.
   minutes INTEGER NOT NULL DEFAULT 0,
+  -- Canvas course analytics: one row per student, section and hour.
+  page_views INTEGER NOT NULL DEFAULT 0,
+  participations INTEGER NOT NULL DEFAULT 0,
   occurred_at TEXT NOT NULL,
   FOREIGN KEY (student_id) REFERENCES students(id),
   FOREIGN KEY (section_id) REFERENCES sections(id)

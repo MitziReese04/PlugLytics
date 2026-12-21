@@ -49,7 +49,8 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 | Stellar Testnet payments, refunds, webhooks, API keys, reconciliation and settlement reports | Working on Testnet, covered by automated tests |
 | USDC, anchors, subscriptions | Planned |
 | Canvas LTI 1.3 launch (PlugLytics tab inside Canvas) | Working: tested end to end in an Instructure-hosted Canvas (Nov 22, 2026) and covered by automated tests ([install guide](./docs/pilot/canvas-lti-install.md)) |
-| LMS provider import (Canvas) | Documented, not implemented ([plan](./docs/pilot/lms-integration.md)) |
+| Metrics that follow the Canvas data model | Working on seeded demo data ([metric mapping](./docs/pilot/lms-integration.md#metrics-and-their-canvas-source)) |
+| LMS provider import (Canvas) | Documented, not implemented ([plan](./docs/pilot/lms-integration.md)); `npm run check:canvas` checks that a Canvas account provides the needed fields |
 | Continuous integration | GitHub Actions on every push and pull request to `main` |
 | Public deployment | Deployed on Vercel as a Testnet demo with seeded data |
 
@@ -115,20 +116,23 @@ PlugLytics answers these from one role-aware analytics surface backed by a versi
 - Course progress, quiz/assignment/exam averages, and GPA trend by term
 - Upcoming and overdue deadlines, with a monthly calendar of assignment due dates
 - Curriculum checklist grouped by year level, with completion percentage and remaining units
-- Attendance, time on platform, and plain-language at-risk indicators
+- Canvas current score, page views, participations, active days, and last activity by course
+- Plain-language check-in for missing work, low scores, and Canvas inactivity; attendance when the school records it
 - Pay an open invoice in XLM on the Stellar Testnet
 
 ### Instructors
 
 - Analytics limited to sections the signed-in instructor owns
-- Class folders with per-student grades, attendance, submissions, lateness, and missed work
-- Grade distribution, submission/late/missing rates, and hardest quiz questions
-- Engagement by weekday and hour, section comparisons, and a follow-up list
+- Class folders with per-student Canvas scores, submissions, lateness, missing work, and last activity
+- Grade distribution, on-time/late/missing/excused work, and hardest quiz questions
+- Grading status: work waiting for a grade, grades not yet posted, and average days to grade
+- Page views and participations by weekday and hour, section comparisons, and a follow-up list
 
 ### Administrators
 
 - Enrollment by term, specialization, program, and year level; waitlists and seat utilization
 - Retention and dropout rates; GPA, pass rates, instructor ratings, and course demand
+- Canvas activity by course: students who opened it, page views, participations, and time per student
 - Gross and net billed, scholarships and discounts, collected, collection rate, outstanding balances by aging bucket, and refunds
 - Invoice management with scholarship, discount, fee, and instructor-cost fields
 - Stellar payment requests, late and memo-less payment matching, refunds, webhooks, customer API keys, and daily and weekly settlement reports
@@ -297,6 +301,7 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | `BACKUP_KEEP` | Backup copies to keep | `7` | No |
 | `STELLAR_ENV` | `sandbox` selects the Stellar Testnet | - | For payments |
 | `LTI_PRIVATE_KEY`, `LTI_TOOL_URL`, `LTI_CLIENT_ID`, `LTI_DEPLOYMENT_IDS` | Canvas LTI 1.3 launch; see [canvas-lti-install.md](./docs/pilot/canvas-lti-install.md#settings) for all `LTI_` settings | - | For Canvas |
+| `CANVAS_BASE_URL`, `CANVAS_API_TOKEN` | Canvas address and access token, used only by `npm run check:canvas` | - | No |
 | `FRAME_ANCESTORS` | Sites allowed to show PlugLytics in a frame, for example `https://*.instructure.com` for Canvas | Only PlugLytics itself | For Canvas |
 | `REFUND_ISSUING_ENABLED` | Whether this server may send testnet refund payments | `false` | Set `true` locally to send testnet refunds; keep `false` on the public demo |
 
@@ -305,9 +310,10 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | `npm run dev` | Starts the server and restarts it on file changes |
 | `npm start` | Starts the server |
 | `npm run seed` | Rebuilds the demo database. **Replaces all data**; never run it on real data |
-| `npm run migrate` | Creates missing tables, indexes, views, and triggers; never deletes data |
+| `npm run migrate` | Creates missing tables, indexes, views, and triggers, and adds the Canvas columns to older databases; never deletes data |
 | `npm run backup` | Writes a checked copy of the database and keeps the newest `BACKUP_KEEP` copies |
 | `npm run reconcile` | Reconciles the Stellar Testnet merchant account and saves settlement reports (`-- daily YYYY-MM-DD` or `-- weekly [YYYY-MM-DD]`; default: yesterday). Read-only on Horizon; see [settlement.md](./docs/stellar/settlement.md#what-is-built) |
+| `npm run check:canvas [-- <course-id>]` | Read-only check that a Canvas account provides the fields the metrics need. Uses `CANVAS_BASE_URL` and `CANVAS_API_TOKEN` |
 | `npm run lti:keygen` | Prints a new `LTI_PRIVATE_KEY` for the Canvas LTI tool |
 | `npm run lti:link -- <email> <canvas-user-id>` | Links a Canvas user to a PlugLytics account by hand (needed for admins) |
 | `npm test` | Runs the Jest test suites |
@@ -351,7 +357,7 @@ Full interactive documentation is served at `/docs`. Every response uses the sam
 | GET | `/api/v1/student/grades` | Own grade and GPA trend |
 | GET | `/api/v1/student/deadlines` | Upcoming and overdue items |
 | GET | `/api/v1/student/attendance` | Own attendance summary |
-| GET | `/api/v1/student/activity-summary` | Own learning activity by course |
+| GET | `/api/v1/student/activity-summary` | Own Canvas page views, participations, and last activity by course |
 | GET | `/api/v1/student/risk` | Plain-language at-risk indicator |
 
 </details>
@@ -365,9 +371,10 @@ Full interactive documentation is served at `/docs`. Every response uses the sam
 | GET | `/api/v1/instructor/sections/:sectionId/roster` | Section grades, attendance, and assessment completion |
 | GET | `/api/v1/instructor/attendance` | Attendance rates for owned sections |
 | GET | `/api/v1/instructor/distribution` | Grade distribution |
-| GET | `/api/v1/instructor/assignments` | Assignment analytics |
+| GET | `/api/v1/instructor/assignments` | On-time, late, missing, and excused work by assessment |
+| GET | `/api/v1/instructor/grading` | Work waiting for a grade, unposted grades, and days to grade |
 | GET | `/api/v1/instructor/item-analysis` | Quiz item difficulty |
-| GET | `/api/v1/instructor/engagement` | Weekday/hour activity |
+| GET | `/api/v1/instructor/engagement` | Page views and participations by weekday and hour |
 | GET | `/api/v1/instructor/at-risk` | At-risk indicators for owned sections |
 | GET | `/api/v1/instructor/compare` | Section and term comparisons |
 
@@ -381,7 +388,7 @@ Full interactive documentation is served at `/docs`. Every response uses the sam
 | GET | `/api/v1/admin/enrollment/*` | Enrollment, retention, and seat analytics |
 | GET | `/api/v1/admin/finance/*` | Billing, collection, outstanding, and refund analytics |
 | GET | `/api/v1/admin/academics/*` | GPA, pass rates, and ratings |
-| GET | `/api/v1/admin/operations/*` | Course popularity |
+| GET | `/api/v1/admin/operations/*` | Course popularity and Canvas course activity |
 
 </details>
 
@@ -441,9 +448,13 @@ Analytics endpoints accept the role-permitted subset of `term`, `from`, `to`, `s
 
 | Metric | Formula |
 | --- | --- |
-| Course progress | Submitted or late items / total assigned items × 100 |
-| Submission rate | Submitted or late submissions / enrolled students × 100 |
-| Average score | Sum of (score / maximum score × 100) / score count |
+| Course progress | Submitted or late items / assigned items that are not excused × 100 |
+| Submission rate | Submitted or late submissions / enrolled students not excused × 100 |
+| Current score, final score | Taken from Canvas, never recalculated. Current ignores ungraded work; final counts it as zero |
+| GPA | Average Canvas current score for the term, on a 4.0 scale |
+| Average score | Sum of (score / maximum score × 100) / score count, without excused work. Students only see posted grades |
+| Days to grade | Average of graded time − submitted time |
+| Days inactive | Days since the last Canvas activity, up to today or the end of the term |
 | Gross billed | Sum of invoice base amounts |
 | Net billed | Gross billed − scholarships − discounts + fees |
 | Collection rate | Collected payments / net billed × 100 |
@@ -453,7 +464,7 @@ Analytics endpoints accept the role-permitted subset of `term`, `from`, `to`, `s
 | Dropout rate | Dropped or withdrawn enrollments / total enrollments × 100 |
 | Pass rate | Final grade ≥ 60 / graded enrollments × 100 |
 | Seat utilization | Enrolled students / section capacity × 100 |
-| At-risk | 2+ missing submissions and/or attendance below 75%, with plain-language reasons |
+| At-risk | Any of: 2+ missing submissions, attendance below 75%, or, in an active course, a current score below 60%, 7+ days without Canvas activity, or never opened. Always with plain-language reasons |
 
 Known gaps in these definitions (for example, retention for finished terms, and Stellar payments and refunds not yet counted in "collected") are tracked in [definitions.md](./docs/pilot/definitions.md) for review with the pilot school.
 

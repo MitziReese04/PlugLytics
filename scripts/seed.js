@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 const db = require("../src/db");
+const { ensureCanvasColumns } = require("../src/canvasMetrics");
 
 const schemaPath = path.resolve(__dirname, "../src/schema.sql");
 
@@ -50,6 +51,7 @@ db.exec(fs.readFileSync(schemaPath, "utf8"));
 if (!db.prepare("PRAGMA table_info(students)").all().some((c) => c.name === "school_id")) {
   db.exec("ALTER TABLE students ADD COLUMN school_id INTEGER REFERENCES schools(id)");
 }
+ensureCanvasColumns(db);
 db.exec("CREATE INDEX IF NOT EXISTS idx_students_school ON students(school_id)");
 
 const deleteOrder = [
@@ -205,7 +207,9 @@ const seed = db.transaction(() => {
     "INSERT INTO assignments (section_id, title, kind, max_score, due_at) VALUES (?, ?, ?, ?, ?)"
   );
   const addSubmission = db.prepare(
-    "INSERT INTO submissions (assignment_id, student_id, score, submitted_at, status) VALUES (?, ?, ?, ?, ?)"
+    `INSERT INTO submissions (assignment_id, student_id, score, submitted_at, status,
+       excused, seconds_late, points_deducted, graded_at, posted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   const addQuestion = db.prepare(
     "INSERT INTO quiz_questions (assignment_id, prompt, difficulty) VALUES (?, ?, ?)"
@@ -217,19 +221,47 @@ const seed = db.transaction(() => {
     "INSERT INTO attendance_logs (student_id, section_id, attended_at, present) VALUES (?, ?, ?, ?)"
   );
   const addActivity = db.prepare(
-    "INSERT INTO activity_logs (student_id, section_id, action, minutes, occurred_at) VALUES (?, ?, ?, ?, ?)"
+    `INSERT INTO activity_logs (student_id, section_id, action, page_views, participations, occurred_at)
+     VALUES (?, ?, 'canvas_activity', ?, ?, ?)`
   );
+  const setCanvasEnrollment = db.prepare(`
+    UPDATE enrollments
+    SET current_score = @currentScore, final_score = @finalScore,
+        final_grade = CASE WHEN status = 'completed' THEN @finalScore ELSE final_grade END,
+        total_activity_time = @seconds, last_activity_at = @lastActivityAt
+    WHERE student_id = @studentId AND section_id = @sectionId
+  `);
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const isoAfter = (start, ms) => `${new Date(new Date(start).getTime() + ms).toISOString().slice(0, 19)}Z`;
+  // Stands in for the scores Canvas calculates: weighted by assignment group.
+  // Current ignores ungraded and unposted work; final counts it as zero.
+  const GROUP_WEIGHTS = { quiz: 20, assignment: 50, exam: 30 };
+  const canvasScore = (work, asFinal) => {
+    let earned = 0;
+    let weights = 0;
+    for (const [kind, weight] of Object.entries(GROUP_WEIGHTS)) {
+      const items = work.filter((item) => item.kind === kind && !item.excused && (asFinal || item.posted));
+      if (!items.length) continue;
+      const points = items.reduce((sum, item) => sum + (item.posted ? item.score : 0), 0);
+      earned += weight * points / items.reduce((sum, item) => sum + item.maxScore, 0);
+      weights += weight;
+    }
+    return weights ? Math.round((earned / weights) * 1000) / 10 : null;
+  };
 
   for (const section of sectionRows.slice(0, 240)) {
     const term = termRows.find((row) => row.id === section.term_id);
+    const workByStudent = new Map();
     for (let j = 1; j <= 4; j++) {
       const kind = j === 4 ? "exam" : j === 1 ? "quiz" : "assignment";
+      const maxScore = kind === "exam" ? 100 : 50;
+      const dueAt = `${term.end_date.slice(0, 8)}${String(5 + j).padStart(2, "0")}T23:59:00Z`;
       const assignmentId = addAssignment.run(
         section.id,
         `${kind[0].toUpperCase()}${kind.slice(1)} ${j}`,
         kind,
-        kind === "exam" ? 100 : 50,
-        `${term.end_date.slice(0, 8)}${String(5 + j).padStart(2, "0")}T23:59:00Z`
+        maxScore,
+        dueAt
       ).lastInsertRowid;
 
       if (kind === "quiz") {
@@ -255,28 +287,62 @@ const seed = db.transaction(() => {
       for (const row of enrolled) {
         const roll = (row.student_id + j + section.id) % 12;
         const submitted = roll !== 0;
-        const score = submitted ? 20 + ((row.student_id * 5 + j * 7 + section.id) % 31) : null;
+        const late = roll === 1;
+        const daysLate = late ? 1 + (row.student_id % 3) : 0;
+        const secondsLate = daysLate * 24 * 60 * 60;
+        const submittedAt = submitted
+          ? isoAfter(dueAt, late ? secondsLate * 1000 : -(1 + (row.student_id % 4)) * 6 * 60 * 60 * 1000)
+          : null;
+        // Quizzes are graded on submission. In the current term a third of the exams
+        // still wait for a grade, and some assignment grades are not posted yet.
+        const graded = submitted && !(term.is_current && kind === "exam" && row.student_id % 3 === 0);
+        const rawPercent = (20 + ((row.student_id * 5 + j * 7 + section.id) % 31)) / 50;
+        // Late policy in the demo: 5% of the points possible per day.
+        const deducted = graded ? daysLate * 0.05 * maxScore : 0;
+        const score = graded ? Math.max(0, Math.round((rawPercent * maxScore - deducted) * 10) / 10) : null;
+        const excused = !submitted && row.student_id % 5 === 0;
+        const gradedAt = graded
+          ? isoAfter(submittedAt, kind === "quiz" ? 0 : (1 + ((section.id + j) % 6)) * DAY_MS)
+          : null;
+        const posted = graded && !(term.is_current && j === 3 && section.id % 4 === 0);
         addSubmission.run(
-          assignmentId,
-          row.student_id,
-          score,
-          submitted ? `${term.end_date.slice(0, 10)}T18:00:00Z` : null,
-          submitted ? (roll === 1 ? "late" : "submitted") : "missing"
+          assignmentId, row.student_id, score, submittedAt,
+          submitted ? (late ? "late" : "submitted") : "missing",
+          excused ? 1 : 0, secondsLate, deducted, gradedAt, posted ? gradedAt : null
         );
+        if (!workByStudent.has(row.student_id)) workByStudent.set(row.student_id, []);
+        workByStudent.get(row.student_id).push({ kind, maxScore, score, excused, posted });
         addAttendance.run(
           row.student_id,
           section.id,
           `${term.end_date.slice(0, 10)}T10:00:00Z`,
           roll !== 2 ? 1 : 0
         );
-        addActivity.run(
-          row.student_id,
-          section.id,
-          "lesson_view",
-          15 + ((row.student_id + section.id + j) % 75),
-          `${term.end_date.slice(0, 10)}T${String(8 + ((row.student_id + j) % 12)).padStart(2, "0")}:00:00Z`
-        );
       }
+    }
+
+    // Canvas activity: hourly page views and participations over the last weeks of the
+    // term. A few students stop early, and a few never open the course.
+    for (const [studentId, work] of workByStudent) {
+      const neverOpened = (studentId + section.id) % 41 === 0;
+      const stoppedEarly = (studentId + section.id) % 9 === 0 ? 10 : 0;
+      let pageViews = 0;
+      let lastActivityAt = null;
+      for (let k = 3; k >= 0 && !neverOpened; k--) {
+        const daysBeforeEnd = stoppedEarly + k * 7 + ((studentId + k) % 5);
+        const hour = 8 + ((studentId * 3 + section.id + k * 5) % 14);
+        const occurredAt = isoAfter(`${term.end_date}T00:00:00Z`, -daysBeforeEnd * DAY_MS + hour * 60 * 60 * 1000);
+        const views = 5 + ((studentId * 3 + section.id + k * 11) % 36);
+        addActivity.run(studentId, section.id, views, (studentId + section.id + k) % 4, occurredAt);
+        pageViews += views;
+        lastActivityAt = occurredAt;
+      }
+      setCanvasEnrollment.run({
+        studentId, sectionId: section.id, lastActivityAt,
+        seconds: pageViews * (60 + (studentId % 60)),
+        currentScore: canvasScore(work, false),
+        finalScore: canvasScore(work, true),
+      });
     }
   }
 
@@ -359,9 +425,9 @@ const seed = db.transaction(() => {
     "INSERT INTO dashboard_preferences (user_id, name, layout_json, is_default) VALUES (?, 'default', ?, 1)"
   );
   const defaultLayouts = [
-    [demoStudentUser, ["student-grades", "student-deadlines", "student-attendance", "student-activity", "student-risk"]],
-    [demoInstructorUser, ["instructor-sections", "section-performance", "assignment-rate", "instructor-attendance", "instructor-at-risk"]],
-    [demoAdmin, ["enrollment-summary", "enrollment-specialization", "enrollment-year-level", "seat-utilization", "finance-overview", "finance-outstanding", "academic-quality"]],
+    [demoStudentUser, ["student-grades", "student-deadlines", "student-activity", "student-risk"]],
+    [demoInstructorUser, ["instructor-sections", "section-performance", "assignment-rate", "grading-status", "instructor-at-risk"]],
+    [demoAdmin, ["enrollment-summary", "enrollment-specialization", "enrollment-year-level", "seat-utilization", "finance-overview", "finance-outstanding", "academic-quality", "canvas-course-activity"]],
   ];
   for (const [userId, widgetIds] of defaultLayouts) {
     const widgets = widgetIds.map((id) => ({ id, chartType: "bar" }));

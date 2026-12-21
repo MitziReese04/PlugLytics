@@ -123,6 +123,7 @@ function endpointForWidget(id) {
     "assignment-rate": "/instructor/assignments",
     "item-analysis": "/instructor/item-analysis",
     "engagement": "/instructor/engagement",
+    "grading-status": "/instructor/grading",
     "instructor-attendance": "/instructor/attendance",
     "instructor-at-risk": "/instructor/at-risk",
     "enrollment-summary": "/admin/enrollment/summary",
@@ -138,6 +139,7 @@ function endpointForWidget(id) {
     "pass-rates": "/admin/academics/pass-rates",
     "instructor-ratings": "/admin/academics/ratings",
     "course-popularity": "/admin/operations/course-popularity",
+    "canvas-course-activity": "/admin/operations/canvas-activity",
   };
   return map[id];
 }
@@ -288,8 +290,31 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function tableHtml(rows) {
+// Columns to show for tables whose most useful values are not the first five keys.
+const WIDGET_COLUMNS = {
+  "assignment-rate": [["courseCode", "Course"], ["title", "Assessment"], ["onTime", "On time"], ["late", "Late"], ["missing", "Missing"], ["excused", "Excused"], ["submissionRate", "Submitted %"]],
+  "grading-status": [["courseCode", "Course"], ["title", "Assessment"], ["submitted", "Submitted"], ["needsGrading", "Needs grading"], ["gradedNotPosted", "Not posted"], ["averageDaysToGrade", "Days to grade"]],
+  "instructor-at-risk": [["studentName", "Student"], ["courseCode", "Course"], ["currentGrade", "Current score %"], ["daysInactive", "Days inactive"], ["reasons", "Why"]],
+  "engagement": [["weekday", "Day"], ["hour", "Hour (UTC)"], ["pageViews", "Page views"], ["participations", "Participations"]],
+  "canvas-course-activity": [["courseCode", "Course"], ["students", "Students"], ["openedPercent", "Opened course %"], ["pageViewsPerStudent", "Page views / student"], ["participationsPerStudent", "Participations / student"], ["averageActivityMinutes", "Avg. minutes"]],
+};
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function cellText(row, key) {
+  if (key === "weekday") return WEEKDAYS[Number(row.weekdayIndex)];
+  return Array.isArray(row[key]) ? row[key].join(" · ") : row[key] ?? "—";
+}
+
+function tableHtml(rows, columns) {
   if (!rows.length) return `<div class="widget-card-empty">No data for these filters</div>`;
+  if (columns) {
+    return `<div class="widget-table-wrap" role="region" aria-label="Scrollable report table" tabindex="0">
+      <table><thead><tr>${columns.map(([, label]) => `<th>${escapeHtml(label)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.slice(0, 8).map((row) =>
+          `<tr>${columns.map(([key]) => `<td>${escapeHtml(cellText(row, key))}</td>`).join("")}</tr>`
+        ).join("")}</tbody></table>
+    </div>`;
+  }
   const keys = Object.keys(rows[0]).slice(0, 5);
   return `<div class="widget-table-wrap" role="region" aria-label="Scrollable report table" tabindex="0">
     <table><thead><tr>${keys.map((key) => `<th>${escapeHtml(key)}</th>`).join("")}</tr></thead>
@@ -330,6 +355,11 @@ function addSummary(widgetId, data) {
           : "—",
         detail: `${rows.length} ${rows.length === 1 ? "course" : "courses"}`,
       },
+      "student-activity": {
+        label: "Canvas participations",
+        value: rows.length ? rows.reduce((total, row) => total + (Number(row.participations) || 0), 0) : "—",
+        detail: `${rows.reduce((total, row) => total + (Number(row.pageViews) || 0), 0)} page views`,
+      },
       "student-risk": {
         label: "Progress check-in",
         value: data.atRisk ? "Needs attention" : "On track",
@@ -346,6 +376,12 @@ function addSummary(widgetId, data) {
         label: "Average submission rate",
         value: rates.length ? `${(rates.reduce((total, row) => total + row.submissionRate, 0) / rates.length).toFixed(1)}%` : "—",
         detail: `${rows.length} assessments`,
+      };
+    } else if (widgetId === "grading-status" && rows.length) {
+      item = {
+        label: "Needs grading",
+        value: rows.reduce((total, row) => total + row.needsGrading, 0),
+        detail: `${rows.reduce((total, row) => total + row.gradedNotPosted, 0)} graded but not posted`,
       };
     } else if (widgetId === "instructor-attendance" && rows.length) {
       const rates = rows.filter((row) => Number.isFinite(row.attendanceRate));
@@ -581,7 +617,7 @@ function renderScheduleCard(card, rows) {
     return `<li class="schedule-item">
       <div class="schedule-date"><span>${escapeHtml(month)}</span><strong>${escapeHtml(day)}</strong></div>
       <div class="schedule-details"><strong>${escapeHtml(row.assignment)}</strong>
-        <small>${escapeHtml(row.title || row.courseCode)}${row.status === "submitted" ? " · Submitted" : ""}</small>
+        <small>${escapeHtml(row.title || row.courseCode)}${{ submitted: " · Submitted", excused: " · Excused" }[row.status] || ""}</small>
       </div>
       ${row.status === "overdue" ? '<span class="status-badge overdue">Overdue</span>' : ""}
     </li>`;
@@ -717,6 +753,7 @@ function renderInstructorSections(card, rows, widget) {
           <td>${escapeHtml(student.studentName)}</td>
           <td>${escapeHtml(student.currentGrade == null ? "—" : `${student.currentGrade}%`)}</td>
           <td>${escapeHtml(student.quizAverage == null ? "—" : `${student.quizAverage}%`)}</td>
+          <td>${escapeHtml(student.lastActivityAt ? new Date(student.lastActivityAt).toLocaleDateString() : "—")}</td>
           <td>${escapeHtml(student.attendanceRate == null ? "—" : `${student.attendanceRate}%`)}</td>
           <td>${escapeHtml(student.assignmentsSubmitted)} / ${escapeHtml(student.assignmentCount)}</td>
           <td>${escapeHtml(student.assignmentsLate)}</td>
@@ -725,7 +762,7 @@ function renderInstructorSections(card, rows, widget) {
           <td>${escapeHtml(student.quizzesMissed)}</td>
         </tr>`).join("");
         content.innerHTML = students.length
-          ? `<div class="roster-table-wrap"><table><thead><tr><th>Student</th><th>Current grade</th><th>Quiz average</th><th>Attendance</th><th>Assignments submitted</th><th>Assignments late</th><th>Assignments missed</th><th>Quizzes submitted</th><th>Quizzes missed</th></tr></thead><tbody>${rosterRows}</tbody></table></div>`
+          ? `<div class="roster-table-wrap"><table><thead><tr><th>Student</th><th>Current grade</th><th>Quiz average</th><th>Last Canvas activity</th><th>Attendance</th><th>Assignments submitted</th><th>Assignments late</th><th>Assignments missed</th><th>Quizzes submitted</th><th>Quizzes missed</th></tr></thead><tbody>${rosterRows}</tbody></table></div>`
           : `<p>No enrolled students match this class.</p>`;
       } catch (error) {
         folder.dataset.loaded = "false";
@@ -817,7 +854,12 @@ async function renderWidgets() {
       }
 
       const canvas = card.querySelector("canvas");
-      if (["assignment-rate", "instructor-attendance", "instructor-at-risk", "finance-outstanding", "income-specialization", "enrollment-retention", "seat-utilization", "pass-rates", "instructor-ratings", "course-popularity"].includes(widget.id)) {
+      if (WIDGET_COLUMNS[widget.id]) {
+        card.innerHTML += tableHtml(rows, WIDGET_COLUMNS[widget.id]);
+        card.querySelector("canvas").remove();
+        continue;
+      }
+      if (["instructor-attendance", "finance-outstanding", "income-specialization", "enrollment-retention", "seat-utilization", "pass-rates", "instructor-ratings", "course-popularity"].includes(widget.id)) {
         card.innerHTML += tableHtml(rows);
         canvas.remove();
         continue;
@@ -877,9 +919,8 @@ async function renderWidgets() {
       const preferredValueKeys = {
         "student-grades": "gpa",
         "student-attendance": "attendancePercent",
-        "student-activity": "minutesLearning",
+        "student-activity": "pageViews",
         "section-performance": "averageScore",
-        "assignment-rate": "submissionRate",
         "instructor-attendance": "attendanceRate",
         "enrollment-specialization": "enrolledStudents",
         "enrollment-year-level": "enrolledStudents",

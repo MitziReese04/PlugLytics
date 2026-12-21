@@ -67,9 +67,9 @@ ROUND(SUM(CASE WHEN e.status IN ('active','completed') THEN 1 ELSE 0 END) * 100.
 | Term | Current code | Proposed pilot definition | Confirm with |
 | --- | --- | --- | --- |
 | Pass rate | Final grade ≥ 60 ÷ graded enrollments × 100 | Final grade ≥ the school's passing mark ÷ graded enrollments × 100. TODO: passing mark and grading scale (percent or 1.00–5.00) | Registrar, program head |
-| Course progress | Submitted or late items ÷ assigned items × 100 | Same. Only items already due count as assigned | Program head |
-| Submission rate | Submitted or late ÷ enrolled students × 100 | Same, using counted enrollments only | Program head |
-| At-risk student | 2+ missing submissions and/or attendance below 75% | Same thresholds, but make both settings. If the school has no attendance data in Canvas, use missing submissions only (see [lms-integration.md](./lms-integration.md#gaps-data-canvas-does-not-have)) | Program head, guidance office |
+| Course progress | Submitted or late items ÷ assigned items that are not excused × 100 | Same. Only items already due count as assigned | Program head |
+| Submission rate | Submitted or late ÷ enrolled students not excused × 100 | Same, using counted enrollments only | Program head |
+| At-risk student | 2+ missing submissions, attendance below 75%, or, in an active course, a Canvas current score below 60%, 7+ days without Canvas activity, or never opened | Same thresholds, but make them settings. Attendance is optional (see [lms-integration.md](./lms-integration.md#gaps-data-canvas-does-not-have)) | Program head, guidance office |
 | Minimum cohort | 5 students | Same. Required for privacy | DPO |
 
 ## Financial definitions

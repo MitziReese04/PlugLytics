@@ -20,7 +20,7 @@ const post = (body, token = adminToken) =>
 const patch = (id, body, token = adminToken) =>
   request(app).patch(`/api/v1/invoices/${id}`).set("Authorization", `Bearer ${token}`).send(body);
 
-const base = () => ({ studentId: student.id, termId: term.id, basePrice: 3000, dueAt: "2026-12-15T23:59:00Z" });
+const base = () => ({ studentId: student.id, termId: term.id, basePrice: 3000, dueAt: "2099-12-15T23:59:00Z" });
 
 async function create(fields = {}) {
   const response = await post({ ...base(), ...fields });
@@ -172,10 +172,10 @@ describe("POST /api/v1/invoices", () => {
 describe("PATCH /api/v1/invoices/:id", () => {
   test("changes only the fields sent and recomputes the final amount", async () => {
     const invoice = await create({ discountPercent: 10, discountCode: "EARLY10" });
-    const response = await patch(invoice.id, { platformFee: 50, dueAt: "2026-12-31T23:59:00Z" });
+    const response = await patch(invoice.id, { platformFee: 50, dueAt: "2099-12-31T23:59:00Z" });
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({
-      discountPercent: 10, discountCode: "EARLY10", platformFee: 50, dueAt: "2026-12-31T23:59:00Z",
+      discountPercent: 10, discountCode: "EARLY10", platformFee: 50, dueAt: "2099-12-31T23:59:00Z",
       finalAmount: 3000 - 300 + 50,
     });
     expect(db.prepare("SELECT final_amount FROM invoices WHERE id = ?").get(invoice.id).final_amount).toBe(2750);

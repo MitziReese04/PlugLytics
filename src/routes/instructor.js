@@ -4,6 +4,7 @@ const { authenticate, authorize } = require("../middleware/auth");
 const { readQueryFilters } = require("../middleware/queryFilters");
 const { sendSuccess, sendError } = require("../utils/envelope");
 const { sendTableOrCsv } = require("../utils/export");
+const { DAYS_INACTIVE_SQL, NEVER_OPENED_SQL, workReasons, enrollmentReasons } = require("../canvasMetrics");
 
 const router = express.Router();
 router.use(authenticate, authorize("instructor"), readQueryFilters("instructor"));
@@ -82,6 +83,10 @@ router.get("/sections/:sectionId/roster", (req, res) => {
   const rows = db.prepare(`
     SELECT u.name AS studentName, e.status AS enrollmentStatus,
            COUNT(DISTINCT a.id) AS assessments,
+           (SELECT COUNT(*) FROM submissions x JOIN assignments xa ON xa.id = x.assignment_id
+            WHERE xa.section_id = e.section_id AND x.student_id = e.student_id AND x.excused = 1
+              AND (@fromDate = '' OR date(xa.due_at) >= date(@fromDate))
+              AND (@toDate = '' OR date(xa.due_at) <= date(@toDate))) AS excused,
            COUNT(DISTINCT CASE WHEN sub.status IN ('submitted','late') THEN a.id END) AS submitted,
            COUNT(DISTINCT CASE WHEN sub.status = 'late' THEN a.id END) AS late,
            COUNT(DISTINCT CASE WHEN sub.status = 'missing' THEN a.id END) AS missed,
@@ -93,8 +98,10 @@ router.get("/sections/:sectionId/roster", (req, res) => {
            COUNT(DISTINCT CASE WHEN a.kind = 'assignment' AND sub.status = 'missing' THEN a.id END) AS assignmentsMissed,
            ROUND(AVG(CASE WHEN a.kind = 'quiz' AND sub.score IS NOT NULL
                           THEN sub.score * 100.0 / a.max_score END), 1) AS quizAverage,
-           ROUND(AVG(CASE WHEN sub.score IS NOT NULL
-                          THEN sub.score * 100.0 / a.max_score END), 1) AS currentGrade,
+           COALESCE(ROUND(e.current_score, 1), ROUND(AVG(CASE WHEN sub.score IS NOT NULL
+                          THEN sub.score * 100.0 / a.max_score END), 1)) AS currentGrade,
+           ROUND(e.total_activity_time / 60.0) AS totalActivityMinutes,
+           e.last_activity_at AS lastActivityAt,
            COALESCE(att.sessions, 0) AS attendanceSessions,
            CASE WHEN att.sessions IS NULL THEN NULL
                 ELSE ROUND(att.present * 100.0 / att.sessions, 1) END AS attendanceRate
@@ -104,7 +111,7 @@ router.get("/sections/:sectionId/roster", (req, res) => {
     LEFT JOIN assignments a ON a.section_id = e.section_id
       AND (@fromDate = '' OR date(a.due_at) >= date(@fromDate))
       AND (@toDate = '' OR date(a.due_at) <= date(@toDate))
-    LEFT JOIN submissions sub ON sub.assignment_id = a.id AND sub.student_id = e.student_id
+    LEFT JOIN submissions sub ON sub.assignment_id = a.id AND sub.student_id = e.student_id AND sub.excused = 0
     LEFT JOIN (
       SELECT student_id, section_id, COUNT(*) AS sessions, SUM(present) AS present
       FROM attendance_logs
@@ -163,7 +170,7 @@ router.get("/distribution", (req, res) => {
     JOIN sections sec ON sec.id = a.section_id
     JOIN courses c ON c.id = sec.course_id
     JOIN terms t ON t.id = sec.term_id
-    WHERE sub.score IS NOT NULL AND ${filter.sql}
+    WHERE sub.score IS NOT NULL AND sub.excused = 0 AND ${filter.sql}
     GROUP BY c.code, sec.name, gradeBand
     HAVING COUNT(*) >= 5
   `).all(filter.params);
@@ -175,12 +182,15 @@ router.get("/assignments", (req, res) => {
   const rows = db.prepare(`
     SELECT c.code AS courseCode, sec.name AS section, a.id AS assignmentId,
            a.title, a.kind, COUNT(DISTINCT e.student_id) AS enrolledStudents,
-           COUNT(DISTINCT CASE WHEN sub.status IN ('submitted','late') THEN e.student_id END) AS submitted,
-           COUNT(DISTINCT CASE WHEN sub.status = 'late' THEN e.student_id END) AS late,
-           COUNT(DISTINCT CASE WHEN sub.status = 'missing' THEN e.student_id END) AS missing,
-           ROUND(COUNT(DISTINCT CASE WHEN sub.status IN ('submitted','late') THEN e.student_id END) * 100.0 /
-             NULLIF(COUNT(DISTINCT e.student_id), 0), 1) AS submissionRate,
-           ROUND(AVG(sub.score / a.max_score * 100), 1) AS averageScore
+           COUNT(DISTINCT CASE WHEN sub.excused = 0 AND sub.status IN ('submitted','late') THEN e.student_id END) AS submitted,
+           COUNT(DISTINCT CASE WHEN sub.excused = 0 AND sub.status = 'submitted' THEN e.student_id END) AS onTime,
+           COUNT(DISTINCT CASE WHEN sub.excused = 0 AND sub.status = 'late' THEN e.student_id END) AS late,
+           COUNT(DISTINCT CASE WHEN sub.excused = 0 AND sub.status = 'missing' THEN e.student_id END) AS missing,
+           COUNT(DISTINCT CASE WHEN sub.excused = 1 THEN e.student_id END) AS excused,
+           ROUND(COUNT(DISTINCT CASE WHEN sub.excused = 0 AND sub.status IN ('submitted','late') THEN e.student_id END) * 100.0 /
+             NULLIF(COUNT(DISTINCT CASE WHEN COALESCE(sub.excused, 0) = 0 THEN e.student_id END), 0), 1) AS submissionRate,
+           ROUND(AVG(CASE WHEN sub.excused = 0 AND sub.status = 'late' THEN sub.seconds_late / 86400.0 END), 1) AS averageDaysLate,
+           ROUND(AVG(CASE WHEN sub.excused = 0 THEN sub.score / a.max_score * 100 END), 1) AS averageScore
     FROM assignments a
     JOIN sections sec ON sec.id = a.section_id
     JOIN courses c ON c.id = sec.course_id
@@ -191,6 +201,32 @@ router.get("/assignments", (req, res) => {
       AND (@fromDate = '' OR date(a.due_at) >= date(@fromDate))
       AND (@toDate = '' OR date(a.due_at) <= date(@toDate))
     GROUP BY c.code, sec.name, a.id, a.title, a.kind
+  `).all({ ...filter.params, fromDate: req.filters.from || "", toDate: req.filters.to || "" });
+  return sendTableOrCsv(req, res, rows, { filtersApplied: req.filters, total: rows.length });
+});
+
+// Grading workload and turnaround, from the Canvas submitted, graded and posted times.
+router.get("/grading", (req, res) => {
+  const filter = sectionFilter(req);
+  const rows = db.prepare(`
+    SELECT c.code AS courseCode, sec.name AS section, t.name AS term,
+           a.id AS assignmentId, a.title, a.kind,
+           COUNT(sub.id) AS submitted,
+           SUM(CASE WHEN sub.graded_at IS NULL THEN 1 ELSE 0 END) AS needsGrading,
+           SUM(CASE WHEN sub.graded_at IS NOT NULL AND sub.posted_at IS NULL THEN 1 ELSE 0 END) AS gradedNotPosted,
+           ROUND(AVG(julianday(sub.graded_at) - julianday(sub.submitted_at)), 1) AS averageDaysToGrade
+    FROM assignments a
+    JOIN sections sec ON sec.id = a.section_id
+    JOIN courses c ON c.id = sec.course_id
+    JOIN terms t ON t.id = sec.term_id
+    JOIN enrollments e ON e.section_id = sec.id AND e.status IN ('active','completed')
+    JOIN submissions sub ON sub.assignment_id = a.id AND sub.student_id = e.student_id
+      AND sub.excused = 0 AND sub.submitted_at IS NOT NULL
+    WHERE ${filter.sql}
+      AND (@fromDate = '' OR date(a.due_at) >= date(@fromDate))
+      AND (@toDate = '' OR date(a.due_at) <= date(@toDate))
+    GROUP BY a.id
+    ORDER BY needsGrading DESC, gradedNotPosted DESC, a.due_at DESC, a.id
   `).all({ ...filter.params, fromDate: req.filters.from || "", toDate: req.filters.to || "" });
   return sendTableOrCsv(req, res, rows, { filtersApplied: req.filters, total: rows.length });
 });
@@ -220,7 +256,8 @@ router.get("/engagement", (req, res) => {
   const rows = db.prepare(`
     SELECT strftime('%w', al.occurred_at) AS weekdayIndex,
            strftime('%H', al.occurred_at) AS hour,
-           SUM(al.minutes) AS minutes
+           SUM(al.page_views) AS pageViews,
+           SUM(al.participations) AS participations
     FROM activity_logs al
     JOIN sections sec ON sec.id = al.section_id
     JOIN courses c ON c.id = sec.course_id
@@ -229,6 +266,7 @@ router.get("/engagement", (req, res) => {
       AND (@fromDate = '' OR date(al.occurred_at) >= date(@fromDate))
       AND (@toDate = '' OR date(al.occurred_at) <= date(@toDate))
     GROUP BY weekdayIndex, hour
+    ORDER BY pageViews DESC, weekdayIndex, hour
   `).all({ ...filter.params, fromDate: req.filters.from || "", toDate: req.filters.to || "" });
   return sendTableOrCsv(req, res, rows, { filtersApplied: req.filters, total: rows.length });
 });
@@ -237,7 +275,7 @@ router.get("/at-risk", (req, res) => {
   const filter = sectionFilter(req);
   const rows = db.prepare(`
     WITH matching_sections AS (
-      SELECT sec.id, c.code AS courseCode, sec.name AS section
+      SELECT sec.id, c.code AS courseCode, sec.name AS section, sec.term_id
       FROM sections sec
       JOIN courses c ON c.id = sec.course_id
       JOIN terms t ON t.id = sec.term_id
@@ -246,11 +284,12 @@ router.get("/at-risk", (req, res) => {
     work AS (
       SELECT e.student_id, sec.id AS sectionId,
              COUNT(DISTINCT CASE WHEN sub.status = 'missing' THEN a.id END) AS missedSubmissions,
-             ROUND(AVG(CASE WHEN sub.score IS NOT NULL THEN sub.score * 100.0 / a.max_score END), 1) AS currentGrade
+             COALESCE(ROUND(e.current_score, 1),
+               ROUND(AVG(CASE WHEN sub.score IS NOT NULL THEN sub.score * 100.0 / a.max_score END), 1)) AS currentGrade
       FROM enrollments e
       JOIN matching_sections sec ON sec.id = e.section_id
       LEFT JOIN assignments a ON a.section_id = sec.id
-      LEFT JOIN submissions sub ON sub.assignment_id = a.id AND sub.student_id = e.student_id
+      LEFT JOIN submissions sub ON sub.assignment_id = a.id AND sub.student_id = e.student_id AND sub.excused = 0
       WHERE e.status IN ('active','completed')
       GROUP BY e.student_id, sec.id
     ),
@@ -261,21 +300,23 @@ router.get("/at-risk", (req, res) => {
     )
     SELECT u.name AS studentName, ms.courseCode, ms.section,
            COALESCE(w.missedSubmissions, 0) AS missedSubmissions,
-           w.currentGrade,
+           w.currentGrade, e.status, e.last_activity_at AS lastActivityAt,
+           ${DAYS_INACTIVE_SQL} AS daysInactive, ${NEVER_OPENED_SQL} AS neverOpened,
            CASE WHEN att.sessions IS NULL THEN NULL
                 ELSE ROUND(att.present * 100.0 / att.sessions, 1) END AS attendancePercent
     FROM work w
     JOIN students st ON st.id = w.student_id
     JOIN users u ON u.id = st.user_id
     JOIN matching_sections ms ON ms.id = w.sectionId
+    JOIN terms t ON t.id = ms.term_id
+    JOIN enrollments e ON e.student_id = w.student_id AND e.section_id = w.sectionId
     LEFT JOIN attendance att ON att.student_id = w.student_id AND att.section_id = w.sectionId
-    WHERE COALESCE(w.missedSubmissions, 0) >= 2
-       OR (att.sessions > 0 AND att.present * 100.0 / att.sessions < 75)
     ORDER BY ms.courseCode, ms.section, u.name
   `).all(filter.params).map((row) => {
-    const reasons = [];
-    if (row.missedSubmissions >= 2) reasons.push(`${row.missedSubmissions} missed submissions`);
-    if (row.attendancePercent !== null && row.attendancePercent < 75) reasons.push(`Attendance is ${row.attendancePercent}%`);
+    const reasons = [
+      ...workReasons({ missing: row.missedSubmissions, attendancePercent: row.attendancePercent }),
+      ...enrollmentReasons({ ...row, currentScore: row.currentGrade }),
+    ];
     return {
       studentName: row.studentName,
       courseCode: row.courseCode,
@@ -283,6 +324,8 @@ router.get("/at-risk", (req, res) => {
       missedSubmissions: row.missedSubmissions,
       attendancePercent: row.attendancePercent,
       currentGrade: row.currentGrade,
+      lastActivityAt: row.lastActivityAt,
+      daysInactive: row.daysInactive,
       atRisk: reasons.length > 0,
       reasons,
     };
@@ -295,9 +338,9 @@ router.get("/compare", (req, res) => {
   const filter = sectionFilter(req);
   const rows = db.prepare(`
     SELECT t.name AS term, sec.name AS section,
-           ROUND(AVG(CASE WHEN sub.score IS NOT NULL THEN sub.score / a.max_score * 100 END), 1) AS averageScore,
-           ROUND(SUM(CASE WHEN sub.status IN ('submitted','late') THEN 1 ELSE 0 END) * 100.0 /
-             NULLIF(COUNT(DISTINCT a.id) * COUNT(DISTINCT e.student_id), 0), 1) AS submissionRate
+           ROUND(AVG(CASE WHEN sub.score IS NOT NULL AND sub.excused = 0 THEN sub.score / a.max_score * 100 END), 1) AS averageScore,
+           ROUND(SUM(CASE WHEN sub.excused = 0 AND sub.status IN ('submitted','late') THEN 1 ELSE 0 END) * 100.0 /
+             NULLIF(SUM(CASE WHEN a.id IS NOT NULL AND e.id IS NOT NULL AND COALESCE(sub.excused, 0) = 0 THEN 1 ELSE 0 END), 0), 1) AS submissionRate
     FROM sections sec
     JOIN courses c ON c.id = sec.course_id
     JOIN terms t ON t.id = sec.term_id

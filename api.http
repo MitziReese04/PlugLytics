@@ -115,6 +115,10 @@ Authorization: Bearer {{instructorToken}}
 GET {{baseUrl}}/instructor/assignments?term=2025-1
 Authorization: Bearer {{instructorToken}}
 
+### Instructor grading status
+GET {{baseUrl}}/instructor/grading?term=2025-1
+Authorization: Bearer {{instructorToken}}
+
 ### Instructor item analysis
 GET {{baseUrl}}/instructor/item-analysis?term=2025-1
 Authorization: Bearer {{instructorToken}}
@@ -173,6 +177,10 @@ Authorization: Bearer {{adminToken}}
 
 ### Admin instructor ratings
 GET {{baseUrl}}/admin/academics/ratings?term=2025-1
+Authorization: Bearer {{adminToken}}
+
+### Admin Canvas course activity
+GET {{baseUrl}}/admin/operations/canvas-activity?term=2025-1
 Authorization: Bearer {{adminToken}}
 
 ### Admin course popularity

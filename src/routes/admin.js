@@ -317,6 +317,41 @@ operations.get("/course-popularity", (req, res) => {
   `).all(filter.params);
   return sendTableOrCsv(req, res, rows, { filtersApplied: req.filters, total: rows.length });
 });
+
+// How much each course is used in Canvas. Courses with fewer than five students are withheld.
+operations.get("/canvas-activity", (req, res) => {
+  const filter = termParams(req, { course: true, section: true });
+  const rows = db.prepare(`
+    WITH matching AS (
+      SELECT e.student_id, e.section_id, e.total_activity_time, e.last_activity_at,
+             c.id AS course_id, c.code, c.title
+      FROM enrollments e
+      JOIN sections sec ON sec.id = e.section_id
+      JOIN courses c ON c.id = sec.course_id
+      JOIN terms t ON t.id = sec.term_id
+      JOIN students st ON st.id = e.student_id
+      JOIN programs p ON p.id = st.program_id
+      JOIN specializations sp ON sp.id = p.specialization_id
+      WHERE e.status IN ('active','completed') ${filter.sql}
+    ),
+    activity AS (
+      SELECT student_id, section_id, SUM(page_views) AS page_views, SUM(participations) AS participations
+      FROM activity_logs GROUP BY student_id, section_id
+    )
+    SELECT m.code AS courseCode, m.title, COUNT(DISTINCT m.student_id) AS students,
+           ROUND(COUNT(DISTINCT CASE WHEN m.last_activity_at IS NOT NULL THEN m.student_id END) * 100.0 /
+             COUNT(DISTINCT m.student_id), 1) AS openedPercent,
+           ROUND(COALESCE(SUM(a.page_views), 0) * 1.0 / COUNT(DISTINCT m.student_id), 1) AS pageViewsPerStudent,
+           ROUND(COALESCE(SUM(a.participations), 0) * 1.0 / COUNT(DISTINCT m.student_id), 1) AS participationsPerStudent,
+           ROUND(AVG(m.total_activity_time) / 60.0, 1) AS averageActivityMinutes
+    FROM matching m
+    LEFT JOIN activity a ON a.student_id = m.student_id AND a.section_id = m.section_id
+    GROUP BY m.course_id, m.code, m.title
+    HAVING COUNT(DISTINCT m.student_id) >= 5
+    ORDER BY pageViewsPerStudent, m.code
+  `).all(filter.params);
+  return sendTableOrCsv(req, res, rows, { filtersApplied: req.filters, total: rows.length });
+});
 router.use("/operations", operations);
 
 module.exports = router;

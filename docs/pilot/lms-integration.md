@@ -8,6 +8,7 @@
 - [How PlugLytics connects to Canvas](#how-pluglytics-connects-to-canvas)
 - [What to ask the Canvas administrator](#what-to-ask-the-canvas-administrator)
 - [Data mapping: Canvas to PlugLytics](#data-mapping-canvas-to-pluglytics)
+- [Metrics and their Canvas source](#metrics-and-their-canvas-source)
 - [Canvas API endpoints the importer will use](#canvas-api-endpoints-the-importer-will-use)
 - [Sync schedule](#sync-schedule)
 - [Gaps: data Canvas does not have](#gaps-data-canvas-does-not-have)
@@ -57,15 +58,36 @@ Store the client ID, secret and tokens only in Render environment variables, nev
 | `sections` | Course sections | `capacity` is not in Canvas: take it from the registrar (TODO) |
 | `instructors` | Users with a teacher enrollment | |
 | `students` | Users with a student enrollment | `program_id` and `year_level` are not in Canvas: take them from the registrar or the SIS ID format (TODO) |
-| `enrollments` | Student enrollments | Canvas `active` → `active`, `completed` → `completed`, `inactive` or `deleted` → `dropped`. Canvas has no `withdrawn` or `waitlisted`: take those from the registrar. `final_grade` from the enrollment's final score |
+| `enrollments` | Student enrollments | Canvas `active` → `active`, `completed` → `completed`, `inactive` or `deleted` → `dropped`. Canvas has no `withdrawn` or `waitlisted`: take those from the registrar. `current_score` and `final_score` from `grades`; `total_activity_time` (seconds) and `last_activity_at` as they are. `final_grade` is the final score once the course has ended |
 | `assignments` | Assignments | `kind`: quiz if it is an online quiz, exam if the assignment group is named like an exam (TODO: agree on a rule), otherwise assignment. `max_score` = points possible |
-| `submissions` | Submissions | `submitted` when submitted on time, `late` when Canvas marks it late, `missing` when Canvas marks it missing |
+| `submissions` | Submissions | `submitted` when submitted on time, `late` when Canvas marks it late, `missing` when Canvas marks it missing. Also `excused`, `seconds_late`, `points_deducted`, `graded_at` and `posted_at`. Work that is not submitted and not yet missing gets no row |
 | `quiz_questions`, `quiz_responses` | Classic Quizzes statistics, or New Quizzes reports | TODO: depends on the quiz engine |
 | `attendance_logs` | Roll Call Attendance reports, or registrar attendance | Not in the core Canvas API (see [Gaps](#gaps-data-canvas-does-not-have)) |
-| `activity_logs` | Course analytics: page views and participations per student | Daily totals are enough for the engagement heatmap |
+| `activity_logs` | Course analytics: page views and participations per student | One row per student, section and hour. Hourly data needs the per-user activity endpoint. `minutes` is not used |
 | `invoices`, `payments`, `refunds` | Not in Canvas | From the school's accounting system (see [accounting-and-ledger.md](./accounting-and-ledger.md)) |
 
 Each imported row keeps its Canvas ID in an external-ID column (TODO: add these columns), so re-running the import updates rows instead of duplicating them.
+
+## Metrics and their Canvas source
+
+These metrics are built and run on seeded demo data. The importer will fill the same columns. The rules are in `src/canvasMetrics.js`.
+
+| Metric | Canvas source | Why it is done this way |
+| --- | --- | --- |
+| Current score, GPA | Enrollment `grades.current_score` | Canvas already applies group weights, drop rules, late policies and excused work. Recalculating would disagree with the Canvas gradebook |
+| On-time, late, missing, excused | Submission `late`, `missing`, `excused`, `seconds_late` | Excused work never counts against a student in Canvas, so it is left out of every rate |
+| Scores shown to students | Submission `score` and `posted_at` | An unposted grade is hidden in Canvas, so PlugLytics hides it too |
+| Grading status | Submission `submitted_at`, `graded_at`, `posted_at` | Shows work waiting for a grade and grades not yet released |
+| Canvas activity, engagement | Course analytics `page_views`, `participations` | Canvas does not report minutes per visit |
+| Total activity time | Enrollment `total_activity_time` | Only a total for the whole course, so date filters do not change it |
+| Inactivity | Enrollment `last_activity_at` | No activity and zero time means the student never opened the course |
+| Attendance | Not in core Canvas | Optional widget; at-risk rules work without it |
+
+Known limits: page view counts from the analytics API can differ from Canvas's own New Analytics page, so treat them as a guide. Canvas assignments may have no due date, but `assignments.due_at` is required here; the importer must handle that.
+
+### Checking a real Canvas account
+
+Set `CANVAS_BASE_URL` and `CANVAS_API_TOKEN` in `.env`, using a teacher or admin account in a course with at least one student and one submission, then run `npm run check:canvas` (or `npm run check:canvas -- <course id>`). It only reads, saves nothing, and prints field names and counts. Delete the token in Canvas afterwards.
 
 ## Canvas API endpoints the importer will use
 
@@ -81,6 +103,7 @@ All are `GET` requests. Canvas pages its results with `Link` headers, so the imp
 | Submissions for all students | `/api/v1/courses/:course_id/students/submissions` |
 | Per-student activity and on-time/late summary | `/api/v1/courses/:course_id/analytics/student_summaries` |
 | Daily course activity | `/api/v1/courses/:course_id/analytics/activity` |
+| Hourly activity for one student | `/api/v1/courses/:course_id/analytics/users/:student_id/activity` |
 
 TODO: confirm each endpoint and its scope against the pilot school's Canvas instance before building.
 
@@ -98,7 +121,7 @@ The importer must slow down when Canvas reports a low remaining rate limit, and 
 
 | PlugLytics needs | Why it is missing | Where to get it |
 | --- | --- | --- |
-| Attendance below 75% (at-risk rule) | Core Canvas has no attendance records | Roll Call Attendance reports, or the registrar. Without attendance, the at-risk rule uses missing submissions only. TODO |
+| Attendance below 75% (at-risk rule) | Core Canvas has no attendance records | Roll Call Attendance reports, or the registrar. Without attendance, the at-risk rule uses missing submissions, current score and Canvas inactivity. TODO: confirm the source |
 | Withdrawn and waitlisted status | Canvas tracks course access, not registration | Registrar |
 | Section capacity (seat utilization) | Not a Canvas field | Registrar |
 | Program, specialization, year level | Not standard Canvas fields | Registrar or SIS |
