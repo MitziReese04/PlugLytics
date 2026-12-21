@@ -50,7 +50,7 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 | USDC, anchors, subscriptions | Planned |
 | Canvas LTI 1.3 launch (PlugLytics tab inside Canvas) | Working: tested end to end in an Instructure-hosted Canvas (Nov 22, 2026) and covered by automated tests ([install guide](./docs/pilot/canvas-lti-install.md)) |
 | Metrics that follow the Canvas data model | Working on seeded demo data ([metric mapping](./docs/pilot/lms-integration.md#metrics-and-their-canvas-source)) |
-| LMS provider import (Canvas) | Documented, not implemented ([plan](./docs/pilot/lms-integration.md)); `npm run check:canvas` checks that a Canvas account provides the needed fields |
+| Canvas data import | Built: courses, enrollments, scores, submissions, page views, and participations ([guide](./docs/pilot/lms-integration.md#importing-canvas-data)). Tested against a simulated Canvas; not yet run with a real Canvas account. Quiz questions and attendance are not imported |
 | Continuous integration | GitHub Actions on every push and pull request to `main` |
 | Public deployment | Deployed on Vercel as a Testnet demo with seeded data |
 
@@ -301,7 +301,8 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | `BACKUP_KEEP` | Backup copies to keep | `7` | No |
 | `STELLAR_ENV` | `sandbox` selects the Stellar Testnet | - | For payments |
 | `LTI_PRIVATE_KEY`, `LTI_TOOL_URL`, `LTI_CLIENT_ID`, `LTI_DEPLOYMENT_IDS` | Canvas LTI 1.3 launch; see [canvas-lti-install.md](./docs/pilot/canvas-lti-install.md#settings) for all `LTI_` settings | - | For Canvas |
-| `CANVAS_BASE_URL`, `CANVAS_API_TOKEN` | Canvas address and access token, used only by `npm run check:canvas` | - | No |
+| `CANVAS_BASE_URL`, `CANVAS_API_TOKEN` | Canvas address and access token, used to read data for `check:canvas` and `import:canvas` | - | For Canvas data |
+| `CANVAS_COURSE_IDS` | Canvas courses the server imports at start and every 24 hours (not on Vercel) | - | No |
 | `FRAME_ANCESTORS` | Sites allowed to show PlugLytics in a frame, for example `https://*.instructure.com` for Canvas | Only PlugLytics itself | For Canvas |
 | `REFUND_ISSUING_ENABLED` | Whether this server may send testnet refund payments | `false` | Set `true` locally to send testnet refunds; keep `false` on the public demo |
 
@@ -313,6 +314,7 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | `npm run migrate` | Creates missing tables, indexes, views, and triggers, and adds the Canvas columns to older databases; never deletes data |
 | `npm run backup` | Writes a checked copy of the database and keeps the newest `BACKUP_KEEP` copies |
 | `npm run reconcile` | Reconciles the Stellar Testnet merchant account and saves settlement reports (`-- daily YYYY-MM-DD` or `-- weekly [YYYY-MM-DD]`; default: yesterday). Read-only on Horizon; see [settlement.md](./docs/stellar/settlement.md#what-is-built) |
+| `npm run import:canvas [-- <course-id> ...]` | Imports Canvas courses into the database. Only reads from Canvas; safe to run again |
 | `npm run check:canvas [-- <course-id>]` | Read-only check that a Canvas account provides the fields the metrics need. Uses `CANVAS_BASE_URL` and `CANVAS_API_TOKEN` |
 | `npm run lti:keygen` | Prints a new `LTI_PRIVATE_KEY` for the Canvas LTI tool |
 | `npm run lti:link -- <email> <canvas-user-id>` | Links a Canvas user to a PlugLytics account by hand (needed for admins) |
@@ -542,7 +544,8 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 - [x] Canvas LTI 1.3 launch: a PlugLytics tab inside Canvas, tested in an Instructure-hosted Canvas ([install guide](./docs/pilot/canvas-lti-install.md))
 - [ ] "Link my account" page: users connect their Canvas and PlugLytics accounts themselves by signing in once, instead of an admin running `npm run lti:link`
 - [ ] Account provisioning from Canvas or a registrar CSV, so new students and teachers can open PlugLytics from Canvas with no setup
-- [ ] Provider-specific LMS integration (Canvas) for enrollments, courses, grades, attendance, and events
+- [x] Canvas import for courses, enrollments, scores, submissions, and activity ([guide](./docs/pilot/lms-integration.md#importing-canvas-data))
+- [ ] Run the Canvas import with a real Canvas account; add quiz questions, attendance, and calendar events
 - [ ] Revenue forecast and course-margin reporting
 - [ ] Code-quality (lint) workflow
 - [ ] VS Code Marketplace publication
@@ -558,7 +561,7 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 | 1 | Hosting provider and domain ([deployment](./docs/pilot/deployment.md#1-hosting-provider-and-domain)) | Documented, partly built | Vercel demo deployed; custom domain, account owner, and production hosting decisions remain |
 | 2 | Public API and Swagger URLs ([deployment](./docs/pilot/deployment.md#2-public-api-and-swagger-urls)) | Live on Vercel demo | Production/public API URL strategy remains |
 | 3 | Production database and backups ([deployment](./docs/pilot/deployment.md#3-production-database-strategy)) | Partly built (`migrate`, `backup`) | Scheduled and off-site backups, versioned migrations, PostgreSQL plan |
-| 4 | Pilot LMS provider ([LMS integration](./docs/pilot/lms-integration.md)) | Canvas chosen; LTI 1.3 launch working, tested in an Instructure-hosted Canvas ([install guide](./docs/pilot/canvas-lti-install.md)) | Install in the pilot school's Canvas; account provisioning; school's quiz engine and attendance source; importer |
+| 4 | Pilot LMS provider ([LMS integration](./docs/pilot/lms-integration.md)) | Canvas chosen; LTI 1.3 launch working, tested in an Instructure-hosted Canvas ([install guide](./docs/pilot/canvas-lti-install.md)) | Install in the pilot school's Canvas; account provisioning; school's quiz engine and attendance source; importer run with a real Canvas account |
 | 5 | Pilot institution and contact ([template](./docs/pilot/pilot-institution.md)) | Template only | No school has agreed yet |
 | 6 | Enrollment, retention, and finance definitions ([definitions](./docs/pilot/definitions.md)) | Documented | Confirmation by the school's registrar and finance office |
 | 7 | Ledger and accounting system ([accounting](./docs/pilot/accounting-and-ledger.md)) | Documented, not decided | School's accounting system, account codes, journal export |

@@ -12,6 +12,7 @@ router.use(authenticate, authorize("student"), readQueryFilters("student"));
 const VISIBLE_SCORE = "s.score IS NOT NULL AND s.excused = 0 AND s.posted_at IS NOT NULL";
 
 const DEADLINE_STATUS = `CASE WHEN s.excused = 1 THEN 'excused'
+                WHEN s.status IN ('submitted','late') THEN 'submitted'
                 WHEN s.submitted_at IS NULL AND a.due_at < datetime('now') THEN 'overdue'
                 WHEN s.submitted_at IS NULL THEN 'upcoming'
                 ELSE 'submitted' END`;

@@ -1,6 +1,6 @@
 # PlugLytics LMS Integration: Canvas
 
-> **Status: LTI launch built, importer not built.** This covers README item 4: the LMS used by the pilot institution. The pilot targets **Canvas LMS**. The LTI 1.3 launch (a PlugLytics tab inside Canvas) is built and was tested in an Instructure-hosted Canvas on Nov 22, 2026; see [canvas-lti-install.md](./canvas-lti-install.md). The Canvas data importer described here is still planned, so the dashboard shows PlugLytics' own data. Values marked **TODO** must be confirmed with the pilot school's Canvas administrator.
+> **Status: LTI launch and data importer built.** This covers README item 4: the LMS used by the pilot institution. The pilot targets **Canvas LMS**. The LTI 1.3 launch (a PlugLytics tab inside Canvas) is built and was tested in an Instructure-hosted Canvas on Nov 22, 2026; see [canvas-lti-install.md](./canvas-lti-install.md). The data importer is built and tested against a simulated Canvas, but has not been run with a real Canvas account yet. Until a course is imported, the dashboard shows PlugLytics' own demo data. Values marked **TODO** must be confirmed with the pilot school's Canvas administrator.
 
 ## Contents
 
@@ -70,7 +70,7 @@ Each imported row keeps its Canvas ID in an external-ID column (TODO: add these 
 
 ## Metrics and their Canvas source
 
-These metrics are built and run on seeded demo data. The importer will fill the same columns. The rules are in `src/canvasMetrics.js`.
+These metrics read the same columns from the demo data and from imported Canvas data. The rules are in `src/canvasMetrics.js`.
 
 | Metric | Canvas source | Why it is done this way |
 | --- | --- | --- |
@@ -83,11 +83,22 @@ These metrics are built and run on seeded demo data. The importer will fill the 
 | Inactivity | Enrollment `last_activity_at` | No activity and zero time means the student never opened the course |
 | Attendance | Not in core Canvas | Optional widget; at-risk rules work without it |
 
-Known limits: page view counts from the analytics API can differ from Canvas's own New Analytics page, so treat them as a guide. Canvas assignments may have no due date, but `assignments.due_at` is required here; the importer must handle that.
+Known limits: page view counts from the analytics API can differ from Canvas's own New Analytics page, so treat them as a guide. Canvas assignments may have no due date, but `assignments.due_at` is required here, so the importer uses the lock date or the end of the course instead.
 
 ### Checking a real Canvas account
 
 Set `CANVAS_BASE_URL` and `CANVAS_API_TOKEN` in `.env`, using a teacher or admin account in a course with at least one student and one submission, then run `npm run check:canvas` (or `npm run check:canvas -- <course id>`). It only reads, saves nothing, and prints field names and counts. Delete the token in Canvas afterwards.
+
+### Importing Canvas data
+
+Connecting the LTI tool only signs people in. To bring in data, set `CANVAS_BASE_URL`, `CANVAS_API_TOKEN` and `CANVAS_COURSE_IDS` in `.env`, then run `npm run import:canvas`. A running server with these settings also imports at start and every 24 hours.
+
+- Canvas is only read. Running it again updates the same rows. A course that fails to download is left unchanged.
+- People are matched by email, so students and teachers who open PlugLytics from Canvas see their imported data. An existing account with another role is never changed.
+- Program, year level and section capacity are not in Canvas. Imported students get the program "Canvas import (program not set)" and year level 1, and sections get a capacity of 40, until the registrar's data is added. Do not rely on those three for imported courses.
+- A student in several sections of one course is counted once.
+- Quiz questions and attendance are not imported yet.
+- The server needs a permanent database. The Vercel demo stores its database in temporary storage, so the import does not run there; use a host with a disk (see [deployment.md](./deployment.md)).
 
 ## Canvas API endpoints the importer will use
 
