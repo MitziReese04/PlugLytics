@@ -85,7 +85,7 @@ Open the dashboard through the running server, not from the file system: sign-in
 
 The live demo runs on seeded synthetic data and Stellar Testnet only, with no real money.
 
-Vercel deploys the `main` branch of [chantalcoflor/pluglytics](https://github.com/chantalcoflor/pluglytics). After each push, check that the commit has a green **Vercel** status there. If it has no Vercel status, create the deployment by hand in Vercel: **Deployments > Create Deployment > `main`**.
+Vercel deploys the `main` branch of [chantalcoflor/pluglytics](https://github.com/chantalcoflor/pluglytics). That repository is kept the same as [MitziReese04/PlugLytics](https://github.com/MitziReese04/PlugLytics): the [Sync live repo](./.github/workflows/sync-live-repo.yml) workflow checks for new commits about every 15 minutes, so changes merged there also go live. Changes to workflow files are the exception and must be pushed to both by hand. After each push, check that the commit has a green **Vercel** status there. If it has no Vercel status, create the deployment by hand in Vercel: **Deployments > Create Deployment > `main`**.
 
 Saved changes, including dashboard layouts and Testnet payment requests, can reset because the SQLite database is copied into `/tmp` on each Vercel instance.
 
