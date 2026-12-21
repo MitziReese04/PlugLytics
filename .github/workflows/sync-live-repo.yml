@@ -1,0 +1,41 @@
+name: Sync live repo
+
+# Keeps chantalcoflor/pluglytics (which Vercel deploys) equal to MitziReese04/PlugLytics.
+# Only moves forward: if the two have different commits it stops with an error, so
+# nobody's work is overwritten. Changes to workflow files must be pushed by a person,
+# because GitHub does not let this job push them.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: sync-live-repo
+
+jobs:
+  sync:
+    if: github.repository == 'chantalcoflor/pluglytics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Bring in new commits from the team repo
+        run: |
+          git fetch https://github.com/MitziReese04/PlugLytics.git main
+          if [ "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse HEAD)" ]; then
+            echo "Both repositories are the same."
+          elif git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "::error::MitziReese04/PlugLytics is missing commits from this repository. Push main to it."
+            exit 1
+          elif git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            git push origin FETCH_HEAD:refs/heads/main
+          else
+            echo "::error::The two repositories have different commits. Merge them by hand and push to both."
+            exit 1
+          fi
