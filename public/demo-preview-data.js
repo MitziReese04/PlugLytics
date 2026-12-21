@@ -10,7 +10,7 @@ window.PLUGLYTICS_DEMO_DATA = {
       { date: "2026-11-23", time: "11:00", title: "Quiz review window", type: "class", courseCode: "COURSE-104" },
       { date: "2026-11-25", time: "17:00", title: "Assignment feedback due", type: "deadline", courseCode: "COURSE-104" },
       { date: "2026-11-30", time: "13:30", title: "Section A office hours", type: "meeting", courseCode: "COURSE-104" },
-      { date: "2026-12-02", time: "09:00", title: "Attendance and progress review", type: "meeting" },
+      { date: "2026-12-02", time: "09:00", title: "Canvas activity and progress review", type: "meeting" },
     ],
     admin: [
       { date: "2026-11-24", time: "10:00", title: "Term enrollment review", type: "meeting" },

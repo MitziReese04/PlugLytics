@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Learning progress, made clear.</strong><br />
-  Privacy-conscious LMS analytics for students, instructors, and administrators, with Stellar Testnet tuition payments.
+  Learning analytics tailored for Canvas LMS, for students, instructors, and administrators, with Stellar Testnet tuition payments.
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 ## Overview
 
-PlugLytics is a zero-setup Learning Management System (LMS) analytics API and role-aware web dashboard. Students see their own progress, instructors see only the sections they teach, and administrators see enrollment, finance, and academic-quality reports. Invoices can be paid in XLM on the **Stellar Testnet**, confirmed through Horizon, and reconciled against the institution's records.
+PlugLytics is an analytics API and role-aware web dashboard tailored for **Canvas LMS**. Its metrics follow Canvas's own scores, submission statuses, and activity data. Students see their own progress, instructors see only the sections they teach, and administrators see enrollment, finance, and academic-quality reports. Invoices can be paid in XLM on the **Stellar Testnet**, confirmed through Horizon, and reconciled against the institution's records.
 
 Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, plus a companion VS Code extension. The demo runs entirely on synthetic seeded data: 500+ students, 25 instructors, 60 courses, 6 specializations, and 4 academic terms.
 
