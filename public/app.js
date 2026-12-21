@@ -933,7 +933,7 @@ async function renderWidgets() {
       ) : [];
       const labelKey = Object.keys(rows[0] || {}).find((key) => typeof rows[0][key] === "string") || "label";
       const preferredValueKeys = {
-        "student-grades": "gpa",
+        "student-grades": "currentScore",
         "student-attendance": "attendancePercent",
         "section-performance": "averageScore",
         "instructor-attendance": "attendanceRate",
@@ -964,7 +964,7 @@ async function renderWidgets() {
         data: {
           labels: PlugLyticsCharts.chartLabels(rows, labelKey, valueKey),
           datasets: [{
-            label: valueKey,
+            label: valueKey === "currentScore" ? "Canvas current score %" : valueKey,
             data: rows.map((row) => row[valueKey]),
             backgroundColor: "#45a29e",
             borderRadius: 5,
