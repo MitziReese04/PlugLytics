@@ -148,6 +148,7 @@ PlugLytics answers these from one role-aware analytics surface backed by a versi
 
 ### Platform
 
+- Widgets that follow Canvas measures carry a **Canvas metric** badge
 - Role-aware widget catalog, custom layouts, named presets, and dark/light mode
 - Universal filters, pagination, and CSV export
 - Interactive Student, Instructor, and Admin previews on the public website
@@ -362,6 +363,7 @@ Full interactive documentation is served at `/docs`. Every response uses the sam
 | GET | `/api/v1/student/deadlines` | Upcoming and overdue items |
 | GET | `/api/v1/student/attendance` | Own attendance summary |
 | GET | `/api/v1/student/activity-summary` | Own Canvas page views, participations, and last activity by course |
+| GET | `/api/v1/student/canvas-summary` | Canvas scores, submission status, and activity by course |
 | GET | `/api/v1/student/risk` | Plain-language at-risk indicator |
 
 </details>

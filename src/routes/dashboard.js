@@ -8,9 +8,9 @@ const router = express.Router();
 router.use(authenticate);
 
 const defaultWidgets = {
-  student: ["student-grades", "student-deadlines", "student-activity", "student-risk"],
-  instructor: ["instructor-sections", "section-performance", "assignment-rate", "grading-status", "instructor-at-risk"],
-  admin: ["enrollment-summary", "enrollment-specialization", "enrollment-year-level", "seat-utilization", "finance-overview", "finance-outstanding", "academic-quality", "canvas-course-activity"],
+  student: ["student-canvas-summary", "student-grades", "student-deadlines", "student-activity", "student-risk"],
+  instructor: ["instructor-sections", "section-performance", "assignment-rate", "grading-status", "instructor-at-risk", "engagement"],
+  admin: ["canvas-course-activity", "enrollment-summary", "enrollment-specialization", "enrollment-year-level", "seat-utilization", "finance-overview", "finance-outstanding", "academic-quality"],
 };
 
 router.get("/filter-options", (req, res) => {

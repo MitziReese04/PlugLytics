@@ -351,6 +351,46 @@ router.get("/activity-summary", (req, res) => {
   return sendSuccess(res, rows, { filtersApplied: req.filters, total: rows.length });
 });
 
+// One row per course with the figures Canvas keeps for a student.
+router.get("/canvas-summary", (req, res) => {
+  const studentId = getStudentId(req.user.id);
+  if (!studentId) return sendError(res, 404, "STUDENT_NOT_FOUND", "Student profile was not found");
+  const termFilter = filterTermClause(req.filters, "t");
+  const courseFilter = courseSectionClause(req.filters);
+  const rows = db.prepare(`
+    WITH work AS (
+      SELECT a.section_id,
+             SUM(CASE WHEN s.excused = 0 AND s.status = 'submitted' THEN 1 ELSE 0 END) AS onTime,
+             SUM(CASE WHEN s.excused = 0 AND s.status = 'late' THEN 1 ELSE 0 END) AS late,
+             SUM(CASE WHEN s.excused = 0 AND s.status = 'missing' THEN 1 ELSE 0 END) AS missing,
+             SUM(s.excused) AS excused
+      FROM submissions s JOIN assignments a ON a.id = s.assignment_id
+      WHERE s.student_id = @studentId GROUP BY a.section_id
+    ),
+    activity AS (
+      SELECT section_id, SUM(page_views) AS pageViews, SUM(participations) AS participations
+      FROM activity_logs WHERE student_id = @studentId GROUP BY section_id
+    )
+    SELECT c.code AS courseCode, c.title, sec.name AS section, t.name AS term, e.status AS enrollmentStatus,
+           ROUND(e.current_score, 1) AS currentScore, ROUND(e.final_score, 1) AS finalScore,
+           COALESCE(w.onTime, 0) AS onTime, COALESCE(w.late, 0) AS late,
+           COALESCE(w.missing, 0) AS missing, COALESCE(w.excused, 0) AS excused,
+           COALESCE(act.pageViews, 0) AS pageViews, COALESCE(act.participations, 0) AS participations,
+           ROUND(e.total_activity_time / 60.0) AS totalActivityMinutes, e.last_activity_at AS lastActivityAt
+    FROM enrollments e
+    JOIN sections sec ON sec.id = e.section_id
+    JOIN courses c ON c.id = sec.course_id
+    JOIN terms t ON t.id = sec.term_id
+    LEFT JOIN work w ON w.section_id = sec.id
+    LEFT JOIN activity act ON act.section_id = sec.id
+    WHERE e.student_id = @studentId AND e.status IN ('active','completed')
+      ${termFilter.sql}
+      ${courseFilter.sql}
+    ORDER BY t.start_date DESC, c.code, sec.name
+  `).all({ studentId, ...termFilter.params, ...courseFilter.params });
+  return sendSuccess(res, rows, { filtersApplied: req.filters, total: rows.length });
+});
+
 router.get("/risk", (req, res) => {
   const studentId = getStudentId(req.user.id);
   if (!studentId) return sendError(res, 404, "STUDENT_NOT_FOUND", "Student profile was not found");

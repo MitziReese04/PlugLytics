@@ -203,6 +203,14 @@ const seed = db.transaction(() => {
     }
   }
 
+  // The demo student also takes five courses in the current term, so the dashboard
+  // shows running courses with on-time, late, missing and excused work.
+  const currentSections = sectionRows.filter((row) => termRows.find((term) => term.id === row.term_id).is_current);
+  for (const section of currentSections.slice(28, 33)) {
+    const term = termRows.find((row) => row.id === section.term_id);
+    addEnrollment.run(demoStudentUser, section.id, "active", `${term.start_date}T08:00:00Z`, null);
+  }
+
   const addAssignment = db.prepare(
     "INSERT INTO assignments (section_id, title, kind, max_score, due_at) VALUES (?, ?, ?, ?, ?)"
   );
@@ -300,7 +308,7 @@ const seed = db.transaction(() => {
         // Late policy in the demo: 5% of the points possible per day.
         const deducted = graded ? daysLate * 0.05 * maxScore : 0;
         const score = graded ? Math.max(0, Math.round((rawPercent * maxScore - deducted) * 10) / 10) : null;
-        const excused = !submitted && row.student_id % 5 === 0;
+        const excused = !submitted && (row.student_id % 5 === 0 || (row.student_id === demoStudentUser && j === 2));
         const gradedAt = graded
           ? isoAfter(submittedAt, kind === "quiz" ? 0 : (1 + ((section.id + j) % 6)) * DAY_MS)
           : null;
@@ -425,9 +433,9 @@ const seed = db.transaction(() => {
     "INSERT INTO dashboard_preferences (user_id, name, layout_json, is_default) VALUES (?, 'default', ?, 1)"
   );
   const defaultLayouts = [
-    [demoStudentUser, ["student-grades", "student-deadlines", "student-activity", "student-risk"]],
-    [demoInstructorUser, ["instructor-sections", "section-performance", "assignment-rate", "grading-status", "instructor-at-risk"]],
-    [demoAdmin, ["enrollment-summary", "enrollment-specialization", "enrollment-year-level", "seat-utilization", "finance-overview", "finance-outstanding", "academic-quality", "canvas-course-activity"]],
+    [demoStudentUser, ["student-canvas-summary", "student-grades", "student-deadlines", "student-activity", "student-risk"]],
+    [demoInstructorUser, ["instructor-sections", "section-performance", "assignment-rate", "grading-status", "instructor-at-risk", "engagement"]],
+    [demoAdmin, ["canvas-course-activity", "enrollment-summary", "enrollment-specialization", "enrollment-year-level", "seat-utilization", "finance-overview", "finance-outstanding", "academic-quality"]],
   ];
   for (const [userId, widgetIds] of defaultLayouts) {
     const widgets = widgetIds.map((id) => ({ id, chartType: "bar" }));

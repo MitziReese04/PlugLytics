@@ -23,7 +23,7 @@ These were found by reading `src/routes/admin.js` and running the queries on the
 | # | Metric | Problem today | Effect on the demo data | Proposed fix |
 | --- | --- | --- | --- | --- |
 | 1 | Retention rate | Counts only `active` enrollments as retained. When a term ends, everyone who finished becomes `completed` and counts as **not** retained | Shows **0%** for Fall 2023, Spring 2024 and Fall 2024, and 90% for Spring 2025. The proposed formula gives **94.7%** for every term | Count `active` + `completed` as retained, and leave `waitlisted` out of the total |
-| 2 | Retention, dropout, enrolled students | `waitlisted` students are counted as enrolled | Inflates the denominators: 125 of 2,500 demo enrollments are waitlisted | Leave `waitlisted` out of every enrollment count |
+| 2 | Retention, dropout, enrolled students | `waitlisted` students are counted as enrolled | Inflates the denominators: 125 of 2,505 demo enrollments are waitlisted | Leave `waitlisted` out of every enrollment count |
 | 3 | Seat utilization | Counts every status except `dropped`, so `waitlisted` and `withdrawn` students fill seats | Overstates how full sections are | Count only `active` and `completed` |
 | 4 | Collected and collection rate | Only the `payments` table counts. Completed Stellar payments (`payment_requests`) are never added to it, and refunds are not subtracted | Once Stellar or refunds are used, collected amounts are wrong | Collected = payments + completed Stellar payments − refunds |
 | 5 | Outstanding balance and aging | Refunds are not added back. Invoices not yet due land in the `0-30` overdue bucket | Not-yet-due balances look overdue | Add a `not yet due` bucket and handle refunds |

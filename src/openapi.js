@@ -23,6 +23,7 @@ module.exports = {
     "/student/deadlines": { get: { summary: "Student deadlines", responses: { "200": { description: "Deadline rows" } } } },
     "/student/attendance": { get: { summary: "Student attendance by course", responses: { "200": { description: "Attendance rates and recorded sessions" } } } },
     "/student/activity-summary": { get: { summary: "Student Canvas activity by course", responses: { "200": { description: "Canvas page views, participations, active days, total activity time, and last activity" } } } },
+    "/student/canvas-summary": { get: { summary: "Student Canvas summary by course", responses: { "200": { description: "Canvas scores, submission status, page views, participations, and last activity" } } } },
     "/student/risk": { get: { summary: "Student risk indicator", responses: { "200": { description: "Risk reasons" } } } },
     "/instructor/sections": { get: { summary: "Own sections", responses: { "200": { description: "Section rows" } } } },
     "/instructor/sections/{sectionId}/roster": { get: { summary: "Student progress in an instructor-owned section", responses: { "200": { description: "Section roster with Canvas current scores, assessment status, last activity, and attendance" } } } },

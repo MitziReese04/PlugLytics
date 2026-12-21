@@ -102,6 +102,10 @@ router.get("/sections/:sectionId/roster", (req, res) => {
                           THEN sub.score * 100.0 / a.max_score END), 1)) AS currentGrade,
            ROUND(e.total_activity_time / 60.0) AS totalActivityMinutes,
            e.last_activity_at AS lastActivityAt,
+           (SELECT COALESCE(SUM(al.page_views), 0) FROM activity_logs al
+            WHERE al.student_id = e.student_id AND al.section_id = e.section_id) AS pageViews,
+           (SELECT COALESCE(SUM(al.participations), 0) FROM activity_logs al
+            WHERE al.student_id = e.student_id AND al.section_id = e.section_id) AS participations,
            COALESCE(att.sessions, 0) AS attendanceSessions,
            CASE WHEN att.sessions IS NULL THEN NULL
                 ELSE ROUND(att.present * 100.0 / att.sessions, 1) END AS attendanceRate
@@ -201,6 +205,7 @@ router.get("/assignments", (req, res) => {
       AND (@fromDate = '' OR date(a.due_at) >= date(@fromDate))
       AND (@toDate = '' OR date(a.due_at) <= date(@toDate))
     GROUP BY c.code, sec.name, a.id, a.title, a.kind
+    ORDER BY t.start_date DESC, c.code, a.due_at, a.id
   `).all({ ...filter.params, fromDate: req.filters.from || "", toDate: req.filters.to || "" });
   return sendTableOrCsv(req, res, rows, { filtersApplied: req.filters, total: rows.length });
 });

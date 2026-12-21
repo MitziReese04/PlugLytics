@@ -99,6 +99,26 @@ describe("student metrics", () => {
     });
   });
 
+  test("the Canvas summary matches the stored Canvas data and shows every submission status", async () => {
+    const { data } = (await get("/student/canvas-summary?term=2025-1", token)).body;
+    expect(data).toHaveLength(5);
+    for (const row of data) {
+      const stored = db.prepare(`SELECT e.* FROM enrollments e JOIN sections sec ON sec.id = e.section_id
+        JOIN courses c ON c.id = sec.course_id JOIN terms t ON t.id = sec.term_id
+        WHERE e.student_id = ? AND c.code = ? AND t.code = '2025-1'`).get(studentId, row.courseCode);
+      const work = db.prepare(`SELECT s.status, s.excused FROM submissions s JOIN assignments a ON a.id = s.assignment_id
+        WHERE s.student_id = ? AND a.section_id = ?`).all(studentId, stored.section_id);
+      const count = (status) => work.filter((item) => !item.excused && item.status === status).length;
+      expect(row).toMatchObject({
+        currentScore: stored.current_score, finalScore: stored.final_score, onTime: count("submitted"),
+        late: count("late"), missing: count("missing"), excused: work.filter((item) => item.excused).length,
+      });
+    }
+    for (const key of ["onTime", "late", "missing", "excused", "pageViews", "participations"]) {
+      expect(data.reduce((total, row) => total + row[key], 0)).toBeGreaterThan(0);
+    }
+  });
+
   test("activity reports page views and participations for every course", async () => {
     const response = await get("/student/activity-summary", token);
     const expected = db.prepare("SELECT SUM(page_views) AS v, SUM(participations) AS p FROM activity_logs WHERE student_id = ?").get(studentId);
