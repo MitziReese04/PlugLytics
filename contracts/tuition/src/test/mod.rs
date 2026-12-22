@@ -10,6 +10,7 @@ use crate::{storage, Invoice, TuitionContract, TuitionContractClient};
 
 mod constructor;
 mod pay;
+mod refund;
 mod register_invoice;
 
 pub const INVOICE: &str = "PL-7K3M9QXA";
@@ -69,6 +70,12 @@ impl Setup {
                 .mint(&wallet, &amount);
         }
         wallet
+    }
+
+    /// The treasury lets the contract return up to `amount` XLM for 1,000 ledgers.
+    pub fn approve_refunds(&self, amount: i128) {
+        let until = self.env.ledger().sequence() + 1_000;
+        TokenClient::new(&self.env, &self.xlm).approve(&self.treasury, &self.id, &amount, &until);
     }
 
     pub fn balance(&self, wallet: &Address) -> i128 {

@@ -163,6 +163,48 @@ impl TuitionContract {
         Ok(())
     }
 
+    /// Admin only. Returns money from the treasury to a wallet that paid.
+    ///
+    /// Who signs: the admin signs each refund. The treasury signs only once, earlier,
+    /// by calling `approve` on the token with this contract as the spender, a limit
+    /// and an end date. Without that allowance, refunds fail.
+    ///
+    /// A refund does not reopen the invoice for payment.
+    pub fn refund(env: Env, invoice_id: String, payer: Address, amount: i128) -> Result<(), Error> {
+        let config = storage::config(&env);
+        config.admin.require_auth();
+        let mut invoice = storage::invoice(&env, &invoice_id).ok_or(Error::InvoiceNotFound)?;
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let mut record = invoice
+            .payers
+            .get(payer.clone())
+            .ok_or(Error::PayerNotFound)?;
+        if amount > record.paid - record.refunded {
+            return Err(Error::RefundTooLarge);
+        }
+        let token = TokenClient::new(&env, &invoice.asset);
+        let contract = env.current_contract_address();
+        if token.allowance(&config.treasury, &contract) < amount {
+            return Err(Error::AllowanceTooLow);
+        }
+        record.refunded += amount;
+        invoice.payers.set(payer.clone(), record);
+        invoice.refunded += amount;
+        storage::save_invoice(&env, &invoice_id, &invoice);
+
+        token.transfer_from(&contract, &config.treasury, &payer, &amount);
+        RefundIssued {
+            invoice_id,
+            payer,
+            asset: invoice.asset,
+            amount,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
     /// The version of the contract code that is running.
     pub fn version() -> u32 {
         VERSION

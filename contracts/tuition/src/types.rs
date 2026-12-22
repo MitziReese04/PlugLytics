@@ -26,6 +26,12 @@ pub enum Error {
     TooManyPayers = 10,
     /// The treasury cannot pay itself: no money would move.
     InvalidPayer = 11,
+    /// This wallet did not pay this invoice.
+    PayerNotFound = 12,
+    /// The refund is more than this wallet paid and has not got back yet.
+    RefundTooLarge = 13,
+    /// The treasury must approve a larger or newer refund allowance first.
+    AllowanceTooLow = 14,
 }
 
 #[contracttype]
@@ -92,6 +98,17 @@ pub struct InvoiceRegistered {
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PaymentReceived {
+    #[topic]
+    pub invoice_id: String,
+    #[topic]
+    pub payer: Address,
+    pub asset: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RefundIssued {
     #[topic]
     pub invoice_id: String,
     #[topic]
