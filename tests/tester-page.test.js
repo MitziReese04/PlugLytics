@@ -1,0 +1,51 @@
+const fs = require("fs");
+const path = require("path");
+const request = require("supertest");
+const app = require("../src/app");
+
+const PUBLIC = path.join(__dirname, "../public");
+const testerFiles = () => fs.readdirSync(PUBLIC).filter((name) => name === "pay.html" || name.startsWith("tester"));
+
+describe("tester page", () => {
+  let html;
+  beforeAll(async () => {
+    const response = await request(app).get("/public/pay.html");
+    expect(response.status).toBe(200);
+    html = response.text;
+  });
+
+  test("warns testers to never share a recovery phrase or secret key", () => {
+    expect(html).toContain("Never share your recovery phrase or secret key with anyone.");
+  });
+
+  test("says clearly that the money is not real", () => {
+    expect(html).toContain("This is free test money, not real money.");
+  });
+
+  test("has numbered steps, starting with the Varial wallet", () => {
+    expect(html).toMatch(/<ol class="tester-steps"/);
+    expect(html.indexOf('id="stepInstall"')).toBeGreaterThan(-1);
+    expect(html).toContain("Varial was called <strong>Freighter</strong> before");
+  });
+
+  test("the short link keeps the invoice ID", async () => {
+    const response = await request(app).get("/pay?invoice=PL-7K3M9QXA");
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/public/pay.html?invoice=PL-7K3M9QXA");
+    expect((await request(app).get("/pay")).headers.location).toBe("/public/pay.html");
+    expect((await request(app).get("/pay?invoice=//evil.example&invoice=x")).headers.location).toBe("/public/pay.html");
+  });
+
+  test("outside scripts have an exact version and an integrity hash", () => {
+    for (const tag of html.match(/<script[^>]*src="https:[^>]*>/g) || []) {
+      expect(tag).toMatch(/@\d+\.\d+\.\d+\//);
+      expect(tag).toMatch(/integrity="sha384-[^"]+" crossorigin="anonymous"/);
+    }
+  });
+
+  test("no page file contains a secret key", () => {
+    for (const name of testerFiles()) {
+      expect(fs.readFileSync(path.join(PUBLIC, name), "utf8")).not.toMatch(/\bS[A-Z2-7]{55}\b/);
+    }
+  });
+});

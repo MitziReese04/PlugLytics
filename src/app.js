@@ -53,6 +53,11 @@ app.use("/public", (req, res, next) => {
 }, express.static(path.join(__dirname, "../public"), { etag: false, maxAge: 0 }));
 app.get("/", (req, res) => res.redirect("/public"));
 app.get("/dashboard", (req, res) => res.redirect("/public/dashboard.html"));
+// Short link for testers: /pay?invoice=PL-7K3M9QXA
+app.get("/pay", (req, res) => {
+  const { invoice } = req.query;
+  res.redirect(`/public/pay.html${typeof invoice === "string" ? `?invoice=${encodeURIComponent(invoice)}` : ""}`);
+});
 app.get("/proposal", (req, res) => res.download(path.join(__dirname, "../PROPOSAL.md")));
 // Canvas LTI 1.3 launch (see docs/pilot/canvas-lti-install.md).
 app.use("/lti", ltiRoutes);
