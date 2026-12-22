@@ -107,6 +107,17 @@
           </div>
           <p class="tester-message" id="payMessage" role="status" hidden></p>
         </li>
+
+        <li class="tester-step" id="stepSuccess" hidden>
+          <h2>Payment successful!</h2>
+          <p>Your payment is saved on Stellar Testnet. This code is your receipt. It is called a <strong>transaction hash</strong>.</p>
+          <p class="tester-fact"><code id="successHash"></code></p>
+          <div class="tester-actions">
+            <button class="tester-button" id="copyButton" type="button">Copy the code</button>
+            <a class="tester-button light" id="successLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">View on Stellar Expert</a>
+          </div>
+          <p class="tester-message" id="copyMessage" role="status" hidden></p>
+        </li>
       </ol>
     </div>
   </main>
@@ -126,5 +137,6 @@
   <script src="./tester-money.js?v=1"></script>
   <script src="./tester-contract.js?v=1"></script>
   <script src="./tester-pay.js?v=1"></script>
+  <script src="./tester-success.js?v=1"></script>
 </body>
 </html>
