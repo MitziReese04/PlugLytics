@@ -47,7 +47,7 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 | --- | --- |
 | Analytics API, dashboard, and public website | Working locally and on the [Vercel demo](https://pluglytics.xyz) |
 | Stellar Testnet payments, refunds, webhooks, API keys, reconciliation and settlement reports | Working on Testnet, covered by automated tests |
-| Tuition smart contract ([guide](./contracts/tuition/README.md)) | Built and covered by automated tests; not deployed to Testnet yet |
+| Tuition smart contract ([guide](./contracts/tuition/README.md)) | Deployed on Stellar Testnet and covered by automated tests ([evidence](./docs/week1-evidence.md)) |
 | USDC, anchors, subscriptions | Planned |
 | Canvas LTI 1.3 launch (PlugLytics tab inside Canvas) | Working: tested end to end in an Instructure-hosted Canvas (Nov 22, 2026) and covered by automated tests ([install guide](./docs/pilot/canvas-lti-install.md)) |
 | Metrics that follow the Canvas data model | Working on seeded demo data ([metric mapping](./docs/pilot/lms-integration.md#metrics-and-their-canvas-source)) |
