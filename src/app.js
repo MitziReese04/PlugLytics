@@ -21,6 +21,7 @@ const { sendError } = require("./utils/envelope");
 const swaggerUi = require("swagger-ui-express");
 const openApi = require("./openapi");
 const config = require("./config");
+const testerConfig = require("../public/tester-config");
 
 const app = express();
 const contentSecurityPolicy = helmet.contentSecurityPolicy.getDefaultDirectives();
@@ -35,6 +36,13 @@ app.use(helmet({
   contentSecurityPolicy: { directives: contentSecurityPolicy },
   // X-Frame-Options cannot list other sites, so it is dropped when frame-ancestors allows them.
   frameguard: config.frameAncestors.length > 0 ? false : { action: "sameorigin" },
+}));
+// Only the tester page may contact Stellar Testnet. Every other page keeps the rules above.
+app.use("/public/pay.html", helmet.contentSecurityPolicy({
+  directives: {
+    ...contentSecurityPolicy,
+    "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.friendbotUrl],
+  },
 }));
 app.use(express.json({ limit: "1mb" }));
 app.use(
@@ -53,6 +61,11 @@ app.use("/public", (req, res, next) => {
 }, express.static(path.join(__dirname, "../public"), { etag: false, maxAge: 0 }));
 app.get("/", (req, res) => res.redirect("/public"));
 app.get("/dashboard", (req, res) => res.redirect("/public/dashboard.html"));
+// Short link for testers: /pay?invoice=PL-7K3M9QXA
+app.get("/pay", (req, res) => {
+  const { invoice } = req.query;
+  res.redirect(`/public/pay.html${typeof invoice === "string" ? `?invoice=${encodeURIComponent(invoice)}` : ""}`);
+});
 app.get("/proposal", (req, res) => res.download(path.join(__dirname, "../PROPOSAL.md")));
 // Canvas LTI 1.3 launch (see docs/pilot/canvas-lti-install.md).
 app.use("/lti", ltiRoutes);

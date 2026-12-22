@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try a sample PlugLytics tuition payment on Stellar Testnet with free test money.">
+  <title>Try a test payment | PlugLytics</title>
+  <link rel="stylesheet" href="./styles.css?v=14">
+  <link rel="stylesheet" href="./tester.css?v=1">
+</head>
+<body class="marketing-page tester-page">
+  <header class="marketing-nav" id="top">
+    <a class="wordmark" href="./index.html" aria-label="PlugLytics home">
+      <img class="brand-logo" src="./pluglytics-logo-horizontal-dark.png" alt="PlugLytics">
+    </a>
+    <nav aria-label="Page navigation">
+      <a href="#steps">Steps</a>
+      <a href="#results">Results</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="product-hero tester-hero">
+      <div class="hero-copy">
+        <p class="kicker"><span class="status-dot"></span> Stellar Testnet</p>
+        <h1>Try a <em>test payment.</em></h1>
+        <p class="hero-lede">Help us test PlugLytics. You will pay a sample school invoice in about 10 minutes. You do not need to know anything about Stellar.</p>
+        <p class="tester-free">This is free test money, not real money.</p>
+      </div>
+    </section>
+
+    <div class="tester-content">
+      <section class="tester-warning" aria-label="Safety warning">
+        <h2>Keep your wallet safe</h2>
+        <p><strong>Never share your recovery phrase or secret key with anyone.</strong> We will never ask for them, and this page has no box for them. If someone asks you for them, it is a scam.</p>
+      </section>
+
+      <section class="tester-words" aria-label="New words">
+        <h2>Three new words</h2>
+        <dl>
+          <div><dt>Wallet</dt><dd>An app that holds your digital money, like a GCash app for Stellar.</dd></div>
+          <div><dt>Testnet</dt><dd>A practice copy of Stellar. The money in it is not worth anything.</dd></div>
+          <div><dt>XLM</dt><dd>The money used on Stellar. Here, you use free test XLM.</dd></div>
+        </dl>
+      </section>
+
+      <ol class="tester-steps" id="steps">
+        <li class="tester-step" id="stepInstall">
+          <h2>Install the Varial (Freighter) wallet</h2>
+          <p><strong>Varial</strong> is the new name of <strong>Freighter</strong>. In Firefox, it is still called Freighter. Both names mean the same wallet. Please use a laptop with Chrome, Edge, Brave or Firefox.</p>
+          <ol class="tester-substeps">
+            <li>Click a button below and add the extension to your browser.</li>
+            <li>Open it and create a <strong>new</strong> wallet just for this test.</li>
+            <li>Write your recovery phrase on paper. Do not show it to anyone.</li>
+          </ol>
+          <div class="tester-actions">
+            <a class="tester-button" href="https://chromewebstore.google.com/detail/freighter/bcacfldlkkdogcmkkibnjlakofdplcbk" target="_blank" rel="noopener noreferrer">Get it for Chrome, Edge or Brave</a>
+            <a class="tester-button light" href="https://addons.mozilla.org/en-US/firefox/addon/freighter/" target="_blank" rel="noopener noreferrer">Get it for Firefox (named Freighter)</a>
+          </div>
+          <h3>Switch to Test Net before you connect</h3>
+          <p>New wallets start on Main Net, which is for real money. Change it first:</p>
+          <ol class="tester-substeps">
+            <li>Click the <strong>puzzle icon</strong> in your browser's toolbar, then click the wallet's name.</li>
+            <li>In the wallet, click the <strong>globe icon</strong> at the top left.</li>
+            <li>Choose <strong>Test Net</strong>.</li>
+            <li>Come back here and reload this page.</li>
+          </ol>
+        </li>
+
+        <li class="tester-step" id="stepConnect">
+          <h2>Connect your wallet</h2>
+          <p>This lets the page see your public address. It cannot take money without your approval.</p>
+          <div class="tester-actions"><button class="tester-button" id="connectButton" type="button">Connect my wallet</button></div>
+          <p class="tester-fact" id="walletInfo" hidden><span>Your public address</span><code id="walletAddress"></code></p>
+          <p class="tester-message" id="walletMessage" role="status" hidden></p>
+        </li>
+
+        <li class="tester-step" id="stepMoney">
+          <h2>Get free test XLM</h2>
+          <p>You need test XLM to pay the invoice and a network fee. It is free and is not real money.</p>
+          <p class="tester-caution"><strong>Do not click "Add XLM" in your wallet.</strong> That is for buying with real money. Use only the "Get free test XLM" button on this page. It appears here after you connect.</p>
+          <p class="tester-fact" id="balanceInfo" hidden><span>You can spend</span><strong id="balanceAmount"></strong></p>
+          <div class="tester-actions">
+            <button class="tester-button" id="faucetButton" type="button" hidden>Get free test XLM</button>
+            <button class="tester-button light" id="balanceButton" type="button" hidden>Check again</button>
+          </div>
+          <p class="tester-message info" id="moneyMessage" role="status">Connect your wallet in step 2 first.</p>
+        </li>
+
+        <li class="tester-step" id="stepPay">
+          <h2>Pay your invoice</h2>
+          <p>Your own link already has your invoice ID. If the box is empty, type the ID we sent you.</p>
+          <form class="tester-form" id="invoiceForm">
+            <label for="invoiceInput">Invoice ID</label>
+            <div>
+              <input id="invoiceInput" type="text" placeholder="PL-7K3M9QXA" maxlength="20" autocomplete="off" spellcheck="false">
+              <button class="tester-button light" id="invoiceButton" type="button">Find invoice</button>
+            </div>
+          </form>
+          <dl class="tester-bill" id="invoiceInfo" hidden>
+            <div><dt>Invoice</dt><dd id="invoiceNumber"></dd></div>
+            <div><dt>Amount to pay</dt><dd id="invoiceAmount"></dd></div>
+          </dl>
+          <div id="payArea" hidden>
+            <dl class="tester-bill">
+              <div><dt>Estimated network fee</dt><dd id="feeAmount"></dd></div>
+            </dl>
+            <p class="tester-free">This is free test money, not real money.</p>
+            <p>Click the button. Your wallet will open and ask you to confirm.</p>
+            <div class="tester-actions"><button class="tester-button" id="payButton" type="button">Pay</button></div>
+          </div>
+          <div class="tester-actions">
+            <button class="tester-button light" id="priceButton" type="button" hidden>Try again</button>
+            <button class="tester-button" id="checkButton" type="button" hidden>Check again</button>
+          </div>
+          <p class="tester-message" id="payMessage" role="status" hidden></p>
+        </li>
+
+        <li class="tester-step" id="stepSuccess" hidden>
+          <h2>Payment successful!</h2>
+          <p>Your payment is saved on Stellar Testnet. This code is your receipt. It is called a <strong>transaction hash</strong>.</p>
+          <p class="tester-fact"><code id="successHash"></code></p>
+          <div class="tester-actions">
+            <button class="tester-button" id="copyButton" type="button">Copy the code</button>
+            <a class="tester-button light" id="successLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">View on Stellar Expert</a>
+          </div>
+          <p class="tester-message" id="copyMessage" role="status" hidden></p>
+        </li>
+
+        <li class="tester-step" id="stepFeedback">
+          <h2>Tell us what you think</h2>
+          <p>What was easy? What was confusing? Your answers help us improve. Please do not write your recovery phrase or secret key in the form.</p>
+          <div class="tester-actions"><a class="tester-button" href="https://forms.gle/kfyND5cQxQc4zpJ29" target="_blank" rel="noopener noreferrer">Give feedback</a></div>
+        </li>
+      </ol>
+
+      <section class="tester-results" id="results">
+        <p class="kicker">From the contract</p>
+        <h2>Live Testnet results</h2>
+        <div class="tester-numbers">
+          <p><strong id="resultWallets">...</strong><span>different wallets paid</span></p>
+          <p><strong id="resultPayments">...</strong><span>successful payments</span></p>
+        </div>
+        <p class="tester-note">Includes testers and the PlugLytics team.</p>
+        <div class="tester-actions">
+          <button class="tester-button light" id="resultButton" type="button">Update numbers</button>
+          <a class="tester-link" id="contractLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">See the contract on Stellar Expert</a>
+        </div>
+        <p class="tester-message" id="resultMessage" role="status" hidden></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="marketing-footer">
+    <a class="wordmark" href="./index.html"><img class="brand-logo" src="./pluglytics-logo-horizontal.png" alt="PlugLytics"></a>
+    <span>Test payments run on Stellar Testnet only.</span>
+    <a href="#top">Back to top</a>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
+  <script src="./tester-config.js?v=1"></script>
+  <script src="./tester-messages.js?v=1"></script>
+  <script src="./tester-app.js?v=1"></script>
+  <script src="./tester-wallet.js?v=1"></script>
+  <script src="./tester-stellar.js?v=1"></script>
+  <script src="./tester-money.js?v=1"></script>
+  <script src="./tester-contract.js?v=1"></script>
+  <script src="./tester-pay.js?v=1"></script>
+  <script src="./tester-success.js?v=1"></script>
+  <script src="./tester-results.js?v=1"></script>
+</body>
+</html>
