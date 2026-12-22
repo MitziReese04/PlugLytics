@@ -11,6 +11,7 @@ use crate::{storage, Invoice, TuitionContract, TuitionContractClient};
 mod anchor_report;
 mod constructor;
 mod pay;
+mod reads;
 mod refund;
 mod register_invoice;
 

@@ -261,6 +261,27 @@ impl TuitionContract {
     pub fn get_config(env: Env) -> Config {
         storage::config(&env)
     }
+
+    /// Amount due, paid and refunded, and what each wallet paid.
+    pub fn get_invoice(env: Env, invoice_id: String) -> Result<Invoice, Error> {
+        storage::invoice(&env, &invoice_id).ok_or(Error::InvoiceNotFound)
+    }
+
+    /// How many versions of a day's report are saved. 0 means none.
+    pub fn get_report_versions(env: Env, date: u32) -> u32 {
+        storage::report_versions(&env, date)
+    }
+
+    /// One version of a day's report. Version 1 is the original.
+    pub fn get_report(env: Env, date: u32, version: u32) -> Result<Report, Error> {
+        storage::report(&env, date, version).ok_or(Error::ReportNotFound)
+    }
+
+    /// The newest version of a day's report.
+    pub fn get_latest_report(env: Env, date: u32) -> Result<Report, Error> {
+        let version = storage::report_versions(&env, date);
+        storage::report(&env, date, version).ok_or(Error::ReportNotFound)
+    }
 }
 
 #[cfg(test)]

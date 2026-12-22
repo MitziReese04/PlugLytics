@@ -36,6 +36,7 @@ pub enum Error {
     InvalidDate = 15,
     /// This hash is already the newest version for the date.
     ReportUnchanged = 16,
+    ReportNotFound = 17,
 }
 
 #[contracttype]
