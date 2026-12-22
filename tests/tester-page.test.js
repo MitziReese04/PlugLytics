@@ -31,6 +31,7 @@ describe("tester page", () => {
   test("explains how to switch to Test Net before connecting", () => {
     const help = html.indexOf("Switch to Test Net before you connect");
     expect(help).toBeGreaterThan(-1);
+    expect(help).toBeGreaterThan(html.indexOf("chromewebstore.google.com"));
     expect(help).toBeLessThan(html.indexOf('id="connectButton"'));
     for (const word of ["puzzle icon", "globe icon", "Main Net"]) expect(html).toContain(word);
   });
