@@ -35,6 +35,11 @@ describe("tester page", () => {
     for (const word of ["puzzle icon", "globe icon", "Main Net"]) expect(html).toContain(word);
   });
 
+  test("warns testers not to buy real XLM in the wallet", () => {
+    expect(html).toContain('Do not click "Add XLM" in your wallet.');
+    expect(html).toContain('Use only the "Get free test XLM" button on this page.');
+  });
+
   test("the short link keeps the invoice ID", async () => {
     const response = await request(app).get("/pay?invoice=PL-7K3M9QXA");
     expect(response.status).toBe(302);

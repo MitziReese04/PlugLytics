@@ -43,6 +43,8 @@
 .tester-message.good { border-color: #287c77; background: #dff8f5; }
 .tester-message.error { border-color: #c93636; background: #fff0f0; }
 
+.tester-caution { padding: 13px 16px; border-left: 5px solid #c98a1b; border-radius: 8px; background: #fff6e0; }
+
 .tester-form label { margin-bottom: 7px; color: #0b0c10; font-size: 16px; }
 .tester-form div { display: flex; flex-wrap: wrap; gap: 12px; }
 .tester-form input { flex: 1 1 220px; min-height: 56px; border: 2px solid #9da8ad; background: #fff; color: #0b0c10; font: inherit; font-size: 20px; font-weight: 700; text-transform: uppercase; }
