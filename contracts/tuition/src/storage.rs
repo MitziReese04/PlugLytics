@@ -6,14 +6,19 @@ use crate::{Config, DataKey, Invoice, Report};
 
 /// About one day: a ledger closes roughly every 5 seconds.
 const DAY_IN_LEDGERS: u32 = 17_280;
-/// When less than 30 days are left, renew to 90 days.
-pub const TTL_THRESHOLD: u32 = DAY_IN_LEDGERS * 30;
-pub const TTL_EXTEND: u32 = DAY_IN_LEDGERS * 90;
+/// Data is renewed to 30 days, but only when less than 7 days are left. So a payer
+/// never pays for renewal while there is still enough time.
+pub const TTL_THRESHOLD: u32 = DAY_IN_LEDGERS * 7;
+pub const TTL_EXTEND: u32 = DAY_IN_LEDGERS * 30;
 
+/// Renews the settings only. The contract code is much larger and costs far more to
+/// renew, so the school does that separately (see README.md), never the payer.
 pub fn extend_instance(env: &Env) {
-    env.storage()
-        .instance()
-        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
+    env.deployer().extend_ttl_for_contract_instance(
+        env.current_contract_address(),
+        TTL_THRESHOLD,
+        TTL_EXTEND,
+    );
 }
 
 pub fn config(env: &Env) -> Config {

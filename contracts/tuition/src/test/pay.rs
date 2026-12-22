@@ -1,14 +1,11 @@
 use soroban_sdk::{
-    testutils::{
-        storage::Persistent as _, Address as _, AuthorizedFunction, AuthorizedInvocation,
-        Events as _, Ledger as _,
-    },
+    testutils::{Address as _, AuthorizedFunction, AuthorizedInvocation, Events as _},
     token::TokenClient,
     Address, Event as _, IntoVal, Symbol,
 };
 
-use super::{Setup, INVOICE};
-use crate::{storage::TTL_EXTEND, DataKey, Error, PayerRecord, PaymentReceived};
+use super::{Setup, DAY, INVOICE};
+use crate::{Error, PayerRecord, PaymentReceived};
 
 #[test]
 fn full_payment_goes_to_the_treasury() {
@@ -107,19 +104,27 @@ fn emits_event() {
 }
 
 #[test]
-fn renews_ttl() {
+fn payer_does_not_pay_for_renewal_while_there_is_time() {
     let s = Setup::with_invoice(50);
     let payer = s.wallet(80);
-    // 70 days later, less than 30 days are left, so the payment renews it.
-    s.env
-        .ledger()
-        .with_mut(|l| l.sequence_number += 17_280 * 70);
+    s.skip_days(22);
+    let before = s.ttls();
+    assert_eq!((before.0, before.2), (8 * DAY, 8 * DAY));
     s.client.pay(&payer, &s.str(INVOICE), &s.xlm, &10);
-    let key = DataKey::Invoice(s.str(INVOICE));
-    let ttl = s
-        .env
-        .as_contract(&s.id, || s.env.storage().persistent().get_ttl(&key));
-    assert_eq!(ttl, TTL_EXTEND);
+    assert_eq!(s.ttls(), before);
+}
+
+#[test]
+fn renews_data_but_never_code_when_time_is_short() {
+    let s = Setup::with_invoice(50);
+    let payer = s.wallet(80);
+    s.env
+        .deployer()
+        .extend_ttl_for_code(s.id.clone(), 40 * DAY, 40 * DAY);
+    s.skip_days(24);
+    assert_eq!(s.ttls(), (6 * DAY, 16 * DAY, 6 * DAY));
+    s.client.pay(&payer, &s.str(INVOICE), &s.xlm, &10);
+    assert_eq!(s.ttls(), (30 * DAY, 16 * DAY, 30 * DAY));
 }
 
 /// Tries a payment that must fail, and checks that no money moved and nothing was saved.

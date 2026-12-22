@@ -1,12 +1,15 @@
 extern crate std;
 
 use soroban_sdk::{
-    testutils::{Address as _, MockAuth, MockAuthInvoke},
+    testutils::{
+        storage::Persistent as _, Address as _, Deployer as _, Ledger as _, MockAuth,
+        MockAuthInvoke,
+    },
     token::{StellarAssetClient, TokenClient},
     vec, Address, Env, String, Val, Vec,
 };
 
-use crate::{storage, Invoice, TuitionContract, TuitionContractClient};
+use crate::{storage, DataKey, Invoice, TuitionContract, TuitionContractClient};
 
 mod anchor_report;
 mod constructor;
@@ -16,6 +19,7 @@ mod refund;
 mod register_invoice;
 mod upgrade;
 
+pub const DAY: u32 = 17_280;
 pub const INVOICE: &str = "PL-7K3M9QXA";
 
 /// A deployed contract with two allowed assets.
@@ -31,6 +35,11 @@ pub struct Setup {
 
 pub fn setup() -> Setup {
     let env = Env::default();
+    // Same as Testnet: new data lasts 7 days unless the contract renews it.
+    env.ledger().with_mut(|l| {
+        l.min_persistent_entry_ttl = 7 * DAY;
+        l.max_entry_ttl = 180 * DAY;
+    });
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
     let issuer = Address::generate(&env);
@@ -55,6 +64,26 @@ pub fn setup() -> Setup {
 }
 
 impl Setup {
+    /// How long the settings, the code and `INVOICE` will still be stored.
+    pub fn ttls(&self) -> (u32, u32, u32) {
+        let deployer = self.env.deployer();
+        let key = DataKey::Invoice(self.str(INVOICE));
+        let invoice = self
+            .env
+            .as_contract(&self.id, || self.env.storage().persistent().get_ttl(&key));
+        (
+            deployer.get_contract_instance_ttl(&self.id),
+            deployer.get_contract_code_ttl(&self.id),
+            invoice,
+        )
+    }
+
+    pub fn skip_days(&self, days: u32) {
+        self.env
+            .ledger()
+            .with_mut(|l| l.sequence_number += days * DAY);
+    }
+
     /// Everyone's signature is accepted, and `INVOICE` is ready to be paid in XLM.
     pub fn with_invoice(amount_due: i128) -> Setup {
         let s = setup();

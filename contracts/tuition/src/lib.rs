@@ -1,6 +1,8 @@
 #![no_std]
 //! PlugLytics tuition contract. Stellar Testnet only.
 //! Never store names, emails or student data here: everything is public.
+//!
+//! Comments use `//`, not `///`, because `///` text is stored on the network and costs rent.
 
 use soroban_sdk::{
     contract, contractimpl, token::TokenClient, Address, BytesN, ContractExecutable, Env, Map,
@@ -12,17 +14,17 @@ mod types;
 
 pub use types::*;
 
-/// Goes up by one each time the contract code is upgraded.
+// Goes up by one each time the contract code is upgraded.
 const VERSION: u32 = 1;
-/// Keeps the settings small, because every call reads them.
+// Keeps the settings small, because every call reads them.
 const MAX_ASSETS: u32 = 10;
-/// Keeps each invoice small enough to read and write in one call.
+// Keeps each invoice small enough to read and write in one call.
 const MAX_PAYERS: u32 = 10;
 
 const INVOICE_ID_PREFIX: &[u8] = b"PL-";
 const INVOICE_ID_LEN: usize = 11;
 
-/// Only random-looking codes are allowed, so a name or email cannot be saved by mistake.
+// Only random-looking codes are allowed, so a name or email cannot be saved by mistake.
 fn check_invoice_id(invoice_id: &String) -> Result<(), Error> {
     if invoice_id.len() as usize != INVOICE_ID_LEN {
         return Err(Error::InvalidInvoiceId);
@@ -40,7 +42,7 @@ fn check_invoice_id(invoice_id: &String) -> Result<(), Error> {
     Ok(())
 }
 
-/// Checks a YYYYMMDD date, including leap years.
+// Checks a YYYYMMDD date, including leap years.
 fn check_date(date: u32) -> Result<(), Error> {
     let (year, month, day) = (date / 10_000, date / 100 % 100, date % 100);
     let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
@@ -62,7 +64,7 @@ pub struct TuitionContract;
 
 #[contractimpl]
 impl TuitionContract {
-    /// Runs once, during deployment, so nobody else can set the admin first.
+    // Runs once, during deployment, so nobody else can set the admin first.
     pub fn __constructor(
         env: Env,
         admin: Address,
@@ -89,7 +91,7 @@ impl TuitionContract {
         Ok(())
     }
 
-    /// Admin only. Saves a new invoice. The ID must be a random code, never personal data.
+    // Admin only. Saves a new invoice. The ID must be a random code, never personal data.
     pub fn register_invoice(
         env: Env,
         invoice_id: String,
@@ -129,8 +131,8 @@ impl TuitionContract {
         Ok(())
     }
 
-    /// Anyone may pay an invoice, in full or in part. The payer signs, and the
-    /// tokens go straight to the treasury. If any step fails, nothing changes.
+    // Anyone may pay an invoice, in full or in part. The payer signs, and the
+    // tokens go straight to the treasury. If any step fails, nothing changes.
     pub fn pay(
         env: Env,
         payer: Address,
@@ -183,13 +185,13 @@ impl TuitionContract {
         Ok(())
     }
 
-    /// Admin only. Returns money from the treasury to a wallet that paid.
-    ///
-    /// Who signs: the admin signs each refund. The treasury signs only once, earlier,
-    /// by calling `approve` on the token with this contract as the spender, a limit
-    /// and an end date. Without that allowance, refunds fail.
-    ///
-    /// A refund does not reopen the invoice for payment.
+    // Admin only. Returns money from the treasury to a wallet that paid.
+    //
+    // Who signs: the admin signs each refund. The treasury signs only once, earlier,
+    // by calling `approve` on the token with this contract as the spender, a limit
+    // and an end date. Without that allowance, refunds fail.
+    //
+    // A refund does not reopen the invoice for payment.
     pub fn refund(env: Env, invoice_id: String, payer: Address, amount: i128) -> Result<(), Error> {
         let config = storage::config(&env);
         config.admin.require_auth();
@@ -225,10 +227,10 @@ impl TuitionContract {
         Ok(())
     }
 
-    /// Admin only. Saves the SHA-256 hash of a day's report, and returns its version.
-    ///
-    /// To correct a report, call this again with the same date. The new hash becomes the
-    /// next version. Older versions are never replaced or deleted.
+    // Admin only. Saves the SHA-256 hash of a day's report, and returns its version.
+    //
+    // To correct a report, call this again with the same date. The new hash becomes the
+    // next version. Older versions are never replaced or deleted.
     pub fn anchor_report(env: Env, date: u32, hash: BytesN<32>) -> Result<u32, Error> {
         storage::config(&env).admin.require_auth();
         check_date(date)?;
@@ -253,8 +255,8 @@ impl TuitionContract {
         Ok(version)
     }
 
-    /// Admin only. Replaces the contract code, and keeps the contract ID and saved data.
-    /// The new code must already be uploaded, and must keep an `upgrade` function.
+    // Admin only. Replaces the contract code, and keeps the contract ID and saved data.
+    // The new code must already be uploaded, and must keep an `upgrade` function.
     pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
         storage::config(&env).admin.require_auth();
         storage::extend_instance(&env);
@@ -263,32 +265,32 @@ impl TuitionContract {
         Upgraded { new_wasm_hash }.publish(&env);
     }
 
-    /// The version of the contract code that is running.
+    // The version of the contract code that is running.
     pub fn version() -> u32 {
         VERSION
     }
 
-    /// The admin, treasury and allowed assets.
+    // The admin, treasury and allowed assets.
     pub fn get_config(env: Env) -> Config {
         storage::config(&env)
     }
 
-    /// Amount due, paid and refunded, and what each wallet paid.
+    // Amount due, paid and refunded, and what each wallet paid.
     pub fn get_invoice(env: Env, invoice_id: String) -> Result<Invoice, Error> {
         storage::invoice(&env, &invoice_id).ok_or(Error::InvoiceNotFound)
     }
 
-    /// How many versions of a day's report are saved. 0 means none.
+    // How many versions of a day's report are saved. 0 means none.
     pub fn get_report_versions(env: Env, date: u32) -> u32 {
         storage::report_versions(&env, date)
     }
 
-    /// One version of a day's report. Version 1 is the original.
+    // One version of a day's report. Version 1 is the original.
     pub fn get_report(env: Env, date: u32, version: u32) -> Result<Report, Error> {
         storage::report(&env, date, version).ok_or(Error::ReportNotFound)
     }
 
-    /// The newest version of a day's report.
+    // The newest version of a day's report.
     pub fn get_latest_report(env: Env, date: u32) -> Result<Report, Error> {
         let version = storage::report_versions(&env, date);
         storage::report(&env, date, version).ok_or(Error::ReportNotFound)

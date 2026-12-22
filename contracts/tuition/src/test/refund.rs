@@ -1,11 +1,11 @@
 use soroban_sdk::{
-    testutils::{storage::Persistent as _, Address as _, Events as _, Ledger as _},
+    testutils::{Address as _, Events as _, Ledger as _},
     token::TokenClient,
     Address, Event as _, IntoVal,
 };
 
-use super::{Setup, INVOICE};
-use crate::{storage::TTL_EXTEND, DataKey, Error, PayerRecord, RefundIssued};
+use super::{Setup, DAY, INVOICE};
+use crate::{Error, PayerRecord, RefundIssued};
 
 /// An invoice of 50 XLM, fully paid by one wallet that started with 80.
 fn paid() -> (Setup, Address) {
@@ -75,18 +75,13 @@ fn emits_event() {
 }
 
 #[test]
-fn renews_ttl() {
+fn renews_data_when_time_is_short() {
     let (s, payer) = paid();
-    s.env
-        .ledger()
-        .with_mut(|l| l.sequence_number += 17_280 * 70);
+    s.skip_days(24);
     s.approve_refunds(100);
     s.client.refund(&s.str(INVOICE), &payer, &20);
-    let key = DataKey::Invoice(s.str(INVOICE));
-    let ttl = s
-        .env
-        .as_contract(&s.id, || s.env.storage().persistent().get_ttl(&key));
-    assert_eq!(ttl, TTL_EXTEND);
+    let (settings, _, invoice) = s.ttls();
+    assert_eq!((settings, invoice), (30 * DAY, 30 * DAY));
 }
 
 /// Tries a refund that must fail, and checks that no money moved and nothing was saved.

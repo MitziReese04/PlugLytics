@@ -26,7 +26,8 @@ Amounts are whole numbers in the asset's smallest unit: 1 XLM is `10000000`. Dat
 - A refund never returns more than that wallet paid, and it does not reopen the invoice.
 - A saved report hash is never replaced or deleted. A correction for the same date becomes version 2, 3, and so on.
 - Every change emits an event. Payment events hold the invoice ID, payer, asset and amount.
-- Saved data expires if nobody renews it. When less than 30 days are left, a change to that data renews it to about 90 days.
+- Saved data expires if nobody renews it. New data lasts about 30 days. When less than 7 days are left, the next change to it renews it to about 30 days.
+- The contract code expires too, and is much more expensive to renew. Payments never renew it: the school does that from its own wallet.
 
 ## Who signs a refund
 
