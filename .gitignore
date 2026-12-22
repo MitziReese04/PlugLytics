@@ -27,3 +27,14 @@ Thumbs.db
 
 # Duplicate of the root PROPOSAL.md (the website links to /proposal instead)
 public/PROPOSAL.md
+
+# Rust build files, and the local setting that keeps them outside OneDrive
+target/
+/.cargo/
+
+# Stellar CLI folders, which can hold wallet secret keys
+.stellar/
+.soroban/
+
+# Records the contract tests write automatically
+test_snapshots/
