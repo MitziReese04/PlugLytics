@@ -2,7 +2,7 @@
 //! PlugLytics tuition contract. Stellar Testnet only.
 //! Never store names, emails or student data here: everything is public.
 
-use soroban_sdk::{contract, contractimpl, Address, Env, Map, String, Vec};
+use soroban_sdk::{contract, contractimpl, token::TokenClient, Address, Env, Map, String, Vec};
 
 mod storage;
 mod types;
@@ -13,6 +13,8 @@ pub use types::*;
 const VERSION: u32 = 1;
 /// Keeps the settings small, because every call reads them.
 const MAX_ASSETS: u32 = 10;
+/// Keeps each invoice small enough to read and write in one call.
+const MAX_PAYERS: u32 = 10;
 
 const INVOICE_ID_PREFIX: &[u8] = b"PL-";
 const INVOICE_ID_LEN: usize = 11;
@@ -102,6 +104,60 @@ impl TuitionContract {
             invoice_id,
             asset,
             amount_due,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Anyone may pay an invoice, in full or in part. The payer signs, and the
+    /// tokens go straight to the treasury. If any step fails, nothing changes.
+    pub fn pay(
+        env: Env,
+        payer: Address,
+        invoice_id: String,
+        asset: Address,
+        amount: i128,
+    ) -> Result<(), Error> {
+        payer.require_auth();
+        let treasury = storage::config(&env).treasury;
+        if payer == treasury {
+            return Err(Error::InvalidPayer);
+        }
+        let mut invoice = storage::invoice(&env, &invoice_id).ok_or(Error::InvoiceNotFound)?;
+        if asset != invoice.asset {
+            return Err(Error::WrongAsset);
+        }
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let remaining = invoice.amount_due - invoice.paid;
+        if remaining == 0 {
+            return Err(Error::AlreadyPaid);
+        }
+        if amount > remaining {
+            return Err(Error::Overpayment);
+        }
+        let mut record = match invoice.payers.get(payer.clone()) {
+            Some(record) => record,
+            None if invoice.payers.len() >= MAX_PAYERS => return Err(Error::TooManyPayers),
+            None => PayerRecord {
+                paid: 0,
+                refunded: 0,
+                payments: 0,
+            },
+        };
+        record.paid += amount;
+        record.payments += 1;
+        invoice.payers.set(payer.clone(), record);
+        invoice.paid += amount;
+        storage::save_invoice(&env, &invoice_id, &invoice);
+
+        TokenClient::new(&env, &asset).transfer(&payer, &treasury, &amount);
+        PaymentReceived {
+            invoice_id,
+            payer,
+            asset,
+            amount,
         }
         .publish(&env);
         Ok(())

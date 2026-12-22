@@ -15,6 +15,17 @@ pub enum Error {
     AssetNotAllowed = 4,
     /// Amounts must be more than zero.
     InvalidAmount = 5,
+    InvoiceNotFound = 6,
+    /// The asset is not the one this invoice uses.
+    WrongAsset = 7,
+    /// The invoice is already paid in full.
+    AlreadyPaid = 8,
+    /// The payment is more than what is left to pay.
+    Overpayment = 9,
+    /// The invoice already has `MAX_PAYERS` different payers.
+    TooManyPayers = 10,
+    /// The treasury cannot pay itself: no money would move.
+    InvalidPayer = 11,
 }
 
 #[contracttype]
@@ -76,4 +87,15 @@ pub struct InvoiceRegistered {
     pub invoice_id: String,
     pub asset: Address,
     pub amount_due: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PaymentReceived {
+    #[topic]
+    pub invoice_id: String,
+    #[topic]
+    pub payer: Address,
+    pub asset: Address,
+    pub amount: i128,
 }

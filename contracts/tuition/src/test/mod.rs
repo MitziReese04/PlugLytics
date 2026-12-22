@@ -2,12 +2,14 @@ extern crate std;
 
 use soroban_sdk::{
     testutils::{Address as _, MockAuth, MockAuthInvoke},
+    token::{StellarAssetClient, TokenClient},
     vec, Address, Env, String, Val, Vec,
 };
 
 use crate::{storage, Invoice, TuitionContract, TuitionContractClient};
 
 mod constructor;
+mod pay;
 mod register_invoice;
 
 pub const INVOICE: &str = "PL-7K3M9QXA";
@@ -49,6 +51,30 @@ pub fn setup() -> Setup {
 }
 
 impl Setup {
+    /// Everyone's signature is accepted, and `INVOICE` is ready to be paid in XLM.
+    pub fn with_invoice(amount_due: i128) -> Setup {
+        let s = setup();
+        s.env.mock_all_auths();
+        s.client
+            .register_invoice(&s.str(INVOICE), &s.xlm, &amount_due);
+        s
+    }
+
+    /// A new wallet holding `amount` of both assets.
+    pub fn wallet(&self, amount: i128) -> Address {
+        let wallet = Address::generate(&self.env);
+        for asset in [&self.xlm, &self.usdc] {
+            StellarAssetClient::new(&self.env, asset)
+                .mock_all_auths()
+                .mint(&wallet, &amount);
+        }
+        wallet
+    }
+
+    pub fn balance(&self, wallet: &Address) -> i128 {
+        TokenClient::new(&self.env, &self.xlm).balance(wallet)
+    }
+
     pub fn str(&self, text: &str) -> String {
         String::from_str(&self.env, text)
     }
