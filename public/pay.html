@@ -63,6 +63,9 @@
         <li class="tester-step" id="stepConnect">
           <h2>Connect your wallet</h2>
           <p>This lets the page see your public address. It cannot take money without your approval.</p>
+          <div class="tester-actions"><button class="tester-button" id="connectButton" type="button">Connect my wallet</button></div>
+          <p class="tester-fact" id="walletInfo" hidden><span>Your public address</span><code id="walletAddress"></code></p>
+          <p class="tester-message" id="walletMessage" role="status" hidden></p>
         </li>
 
         <li class="tester-step" id="stepMoney">
@@ -83,5 +86,10 @@
     <span>Test payments run on Stellar Testnet only.</span>
     <a href="#top">Back to top</a>
   </footer>
+  <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
+  <script src="./tester-config.js?v=1"></script>
+  <script src="./tester-messages.js?v=1"></script>
+  <script src="./tester-app.js?v=1"></script>
+  <script src="./tester-wallet.js?v=1"></script>
 </body>
 </html>
