@@ -2,6 +2,7 @@
 // Wallets are used by name. Their secret keys stay in the Stellar CLI's own folder
 // and are never read, printed or saved by these scripts.
 const { execFile } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -82,6 +83,12 @@ async function confirm(hash) {
   throw new Error(`Transaction ${hash} was not found on Testnet`);
 }
 
+// A random invoice ID such as PL-7K3M9QXA. Leaves out 0, 1, I and O, which are easy to mix up.
+function newInvoiceId() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return `PL-${Array.from({ length: 8 }, () => letters[crypto.randomInt(letters.length)]).join("")}`;
+}
+
 // testnet.json holds public details only: contract ID, addresses and transaction hashes.
 const loadState = () => (fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) : null);
 const saveState = (state) => fs.writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
@@ -100,6 +107,6 @@ function main(fn) {
 }
 
 module.exports = {
-  CONTRACT_DIR, RPC_URL, NETWORK, WALLETS, XLM, run, stellar, publicKey, rpc, send, invoke, read, confirm,
+  CONTRACT_DIR, RPC_URL, NETWORK, WALLETS, XLM, run, stellar, publicKey, rpc, send, invoke, read, confirm, newInvoiceId,
   loadState, saveState, requireState, main,
 };
