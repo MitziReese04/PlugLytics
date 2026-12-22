@@ -21,6 +21,7 @@ const { sendError } = require("./utils/envelope");
 const swaggerUi = require("swagger-ui-express");
 const openApi = require("./openapi");
 const config = require("./config");
+const testerConfig = require("../public/tester-config");
 
 const app = express();
 const contentSecurityPolicy = helmet.contentSecurityPolicy.getDefaultDirectives();
@@ -35,6 +36,13 @@ app.use(helmet({
   contentSecurityPolicy: { directives: contentSecurityPolicy },
   // X-Frame-Options cannot list other sites, so it is dropped when frame-ancestors allows them.
   frameguard: config.frameAncestors.length > 0 ? false : { action: "sameorigin" },
+}));
+// Only the tester page may contact Stellar Testnet. Every other page keeps the rules above.
+app.use("/public/pay.html", helmet.contentSecurityPolicy({
+  directives: {
+    ...contentSecurityPolicy,
+    "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.friendbotUrl],
+  },
 }));
 app.use(express.json({ limit: "1mb" }));
 app.use(

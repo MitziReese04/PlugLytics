@@ -1,0 +1,49 @@
+const fs = require("fs");
+const path = require("path");
+const request = require("supertest");
+const app = require("../src/app");
+const config = require("../public/tester-config");
+const deployed = require("../contracts/tuition/testnet.json");
+
+async function rule(url, name) {
+  const { headers } = await request(app).get(url);
+  const part = headers["content-security-policy"].split(";").map((item) => item.trim()).find((item) => item.startsWith(`${name} `));
+  return part && part.split(" ").slice(1);
+}
+
+describe("tester page security rules", () => {
+  test("the tester page may contact only our site, Testnet and the free XLM service", async () => {
+    expect(await rule("/public/pay.html", "connect-src")).toEqual([
+      "'self'", "https://soroban-testnet.stellar.org", "https://friendbot.stellar.org",
+    ]);
+  });
+
+  test("the other rules are the same as on the other pages", async () => {
+    for (const name of ["default-src", "script-src", "frame-ancestors", "object-src"]) {
+      expect(await rule("/public/pay.html", name)).toEqual(await rule("/public/index.html", name));
+    }
+  });
+
+  test("other pages may not contact Stellar", async () => {
+    for (const url of ["/public/index.html", "/public/dashboard.html"]) expect(await rule(url, "connect-src")).toBeUndefined();
+  });
+});
+
+describe("tester page settings", () => {
+  test("use Testnet, and the contract we deployed", () => {
+    expect(config.networkPassphrase).toBe("Test SDF Network ; September 2015");
+    expect(config.contractId).toBe(deployed.contractId);
+    expect(config.xlmAssetId).toBe(deployed.assets.XLM);
+  });
+
+  test("18 invoices for testers and 2 for the team, all registered on Testnet", () => {
+    expect(config.testerInvoices).toHaveLength(18);
+    expect(config.teamInvoices).toHaveLength(2);
+    expect([...config.testerInvoices, ...config.teamInvoices].sort()).toEqual(deployed.sampleInvoices.map(({ id }) => id).sort());
+  });
+
+  test("leave out our own wallets, and every wallet is a valid public address", () => {
+    expect([...config.projectWallets].sort()).toEqual([deployed.admin, deployed.treasury, deployed.student].sort());
+    for (const wallet of [...config.projectWallets, ...config.teamWallets]) expect(wallet).toMatch(/^G[A-Z2-7]{55}$/);
+  });
+});
