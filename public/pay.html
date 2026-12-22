@@ -82,6 +82,30 @@
         <li class="tester-step" id="stepPay">
           <h2>Pay your invoice</h2>
           <p>Your own link already has your invoice ID. If the box is empty, type the ID we sent you.</p>
+          <form class="tester-form" id="invoiceForm">
+            <label for="invoiceInput">Invoice ID</label>
+            <div>
+              <input id="invoiceInput" type="text" placeholder="PL-7K3M9QXA" maxlength="20" autocomplete="off" spellcheck="false">
+              <button class="tester-button light" id="invoiceButton" type="button">Find invoice</button>
+            </div>
+          </form>
+          <dl class="tester-bill" id="invoiceInfo" hidden>
+            <div><dt>Invoice</dt><dd id="invoiceNumber"></dd></div>
+            <div><dt>Amount to pay</dt><dd id="invoiceAmount"></dd></div>
+          </dl>
+          <div id="payArea" hidden>
+            <dl class="tester-bill">
+              <div><dt>Estimated network fee</dt><dd id="feeAmount"></dd></div>
+            </dl>
+            <p class="tester-free">This is free test money, not real money.</p>
+            <p>Click the button. Your wallet will open and ask you to confirm.</p>
+            <div class="tester-actions"><button class="tester-button" id="payButton" type="button">Pay</button></div>
+          </div>
+          <div class="tester-actions">
+            <button class="tester-button light" id="priceButton" type="button" hidden>Try again</button>
+            <button class="tester-button" id="checkButton" type="button" hidden>Check again</button>
+          </div>
+          <p class="tester-message" id="payMessage" role="status" hidden></p>
         </li>
       </ol>
     </div>
@@ -100,5 +124,7 @@
   <script src="./tester-wallet.js?v=1"></script>
   <script src="./tester-stellar.js?v=1"></script>
   <script src="./tester-money.js?v=1"></script>
+  <script src="./tester-contract.js?v=1"></script>
+  <script src="./tester-pay.js?v=1"></script>
 </body>
 </html>
