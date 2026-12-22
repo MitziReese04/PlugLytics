@@ -28,6 +28,13 @@ describe("tester page", () => {
     expect(html).toContain("In Firefox, it is still called Freighter.");
   });
 
+  test("explains how to switch to Test Net before connecting", () => {
+    const help = html.indexOf("Switch to Test Net before you connect");
+    expect(help).toBeGreaterThan(-1);
+    expect(help).toBeLessThan(html.indexOf('id="connectButton"'));
+    for (const word of ["puzzle icon", "globe icon", "Main Net"]) expect(html).toContain(word);
+  });
+
   test("the short link keeps the invoice ID", async () => {
     const response = await request(app).get("/pay?invoice=PL-7K3M9QXA");
     expect(response.status).toBe(302);

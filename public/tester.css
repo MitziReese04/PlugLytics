@@ -22,6 +22,7 @@
 .tester-step::before { position: absolute; top: 24px; left: 24px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #1f2833; color: #66fcf1; font-size: 19px; font-weight: 800; content: counter(step); }
 .tester-step.done { border-color: #45a29e; }
 .tester-step.done::before { background: #45a29e; color: #0b0c10; content: "\2713"; }
+.tester-step h3 { margin: 20px 0 6px; font-size: 18px; }
 .tester-substeps { margin: 0 0 16px; padding-left: 22px; }
 .tester-substeps li { margin-bottom: 6px; }
 
