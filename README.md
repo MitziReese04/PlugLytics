@@ -47,6 +47,7 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 | --- | --- |
 | Analytics API, dashboard, and public website | Working locally and on the [Vercel demo](https://pluglytics.xyz) |
 | Stellar Testnet payments, refunds, webhooks, API keys, reconciliation and settlement reports | Working on Testnet, covered by automated tests |
+| Tuition smart contract ([guide](./contracts/tuition/README.md)) | Built and covered by automated tests; not deployed to Testnet yet |
 | USDC, anchors, subscriptions | Planned |
 | Canvas LTI 1.3 launch (PlugLytics tab inside Canvas) | Working: tested end to end in an Instructure-hosted Canvas (Nov 22, 2026) and covered by automated tests ([install guide](./docs/pilot/canvas-lti-install.md)) |
 | Metrics that follow the Canvas data model | Working on seeded demo data ([metric mapping](./docs/pilot/lms-integration.md#metrics-and-their-canvas-source)) |
@@ -267,6 +268,7 @@ Every API request passes through the same checks:
 ```text
 PlugLytics/
 ├── .github/workflows/   CI workflow
+├── contracts/tuition/   Tuition smart contract (Rust, Soroban) and its tests
 ├── docs/
 │   ├── pilot/           Deployment, Canvas LMS, pilot school, definitions, accounting
 │   └── stellar/         Payments API, webhooks, settlement, refunds, budget
@@ -515,6 +517,8 @@ npm test                          # API test suites (Jest + Supertest)
 cd pluglytics-vscode && npm test  # VS Code extension tests
 ```
 
+The tuition contract has its own tests: run `cargo test` in `contracts/tuition`. They are not part of GitHub Actions yet.
+
 The suites in [`tests/`](./tests) cover authentication and role boundaries, filters, dashboard layouts, finance and pricing calculations, invoices, payment requests, Horizon confirmation, late and memo-less matching, refunds and the refund issuing switch, reconciliation and settlement reports, webhook registration and delivery, customer API keys, payment-policy settings, Canvas LTI 1.3 launches against a simulated Canvas, and dashboard assets. Horizon and the refund signer are replaced with test doubles, so the tests never call the real Stellar network.
 
 [GitHub Actions](./.github/workflows/ci.yml) runs install, seed, the API tests, and the extension tests on Node.js 22 for every push and pull request to `main`. CI does not deploy.
@@ -524,6 +528,7 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 | Document | Contents |
 | --- | --- |
 | [PROPOSAL.md](./PROPOSAL.md) | Grant proposal, roadmap, impact, and evaluation metrics |
+| [Tuition contract](./contracts/tuition/README.md) | Smart contract functions, rules, who signs, build and tests |
 | [Payments API](./docs/stellar/payments-api.md) | Payment flow, endpoints, API keys, error codes, sandbox vs production |
 | [Webhooks](./docs/stellar/webhooks.md) | Event types, payloads, signature verification, retries |
 | [Settlement](./docs/stellar/settlement.md) | Accepted assets, reconciliation, settlement reports, mismatches |
@@ -584,3 +589,5 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 ## License
 
 A license has not been selected yet. Until one is added, all rights are reserved by the authors.
+
+The tuition contract adapts patterns from [Doqtri](https://github.com/armlynobinguar/doqtri), used under the MIT License. The full notice is in the [contract guide](./contracts/tuition/README.md#credit).
