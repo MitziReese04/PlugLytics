@@ -3,7 +3,7 @@
   const app = window.TesterApp;
   const { TesterError } = window.TesterMessages;
   const { formatXlm, shortXlm } = window.TesterStellar;
-  const { cleanInvoiceId, paymentProblem, createContract } = window.TesterContract;
+  const { cleanInvoiceId, paymentProblem, whoPaid, createContract } = window.TesterContract;
   const contract = app.stellar && createContract(window.StellarSdk, window.TesterConfig, window.TesterMessages, app.stellar.server);
   app.contract = contract;
   let shown = null; // The payment whose amount and fee are on the screen.
@@ -26,8 +26,10 @@
     if (!invoice || sent || app.state.paidHash) return;
     const problem = paymentProblem(invoice, address);
     if (problem) {
-      const mine = problem === "ALREADY_PAID" && invoice.payers.some((payer) => payer.address === address);
-      if (mine) app.say("payMessage", "You already paid this invoice. Thank you!", "good");
+      const payer = problem === "ALREADY_PAID" ? whoPaid(invoice, address) : null;
+      app.done("stepPay", payer === "me");
+      if (payer === "me") app.say("payMessage", "You already paid this invoice. Thank you!", "good");
+      else if (payer === "unknown") app.say("payMessage", "This invoice is already paid. Was it you? Connect your wallet in step 2 to check.");
       else app.fail("payMessage", new TesterError(problem));
       return;
     }
@@ -54,6 +56,7 @@
     if (sent) return;
     app.state.invoice = null;
     app.state.paidHash = null;
+    app.done("stepPay", false);
     app.show("invoiceInfo", false);
     app.show("payArea", false);
     app.show("priceButton", false);
@@ -74,6 +77,7 @@
     const invoice = await contract.getInvoice(app.state.invoice.id);
     if (!invoice) throw new TesterError("INVOICE_NOT_FOUND");
     showInvoice(invoice);
+    if (paymentProblem(invoice, app.state.address)) return showPrice(); // Shows the right message.
     const payment = await contract.preparePayment(invoice, app.state.address);
     const amountChanged = payment.amount !== before.amount;
     if (amountChanged || payment.fee > (before.fee * 3n) / 2n) {

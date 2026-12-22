@@ -1,4 +1,4 @@
-const { cleanInvoiceId, toInvoice, paymentProblem, createContract } = require("../public/tester-contract");
+const { cleanInvoiceId, toInvoice, paymentProblem, whoPaid, createContract } = require("../public/tester-contract");
 const messages = require("../public/tester-messages");
 
 const invoice = (changes = {}) => ({ id: "PL-7K3M9QXA", due: 50n, paid: 0n, refunded: 0n, remaining: 50n, payers: [], ...changes });
@@ -28,6 +28,13 @@ test("problems are found before the wallet opens", () => {
   expect(paymentProblem(invoice({ payers: payers(10) }), "GNEW")).toBe("TOO_MANY_PAYERS");
   expect(paymentProblem(invoice({ payers: payers(10) }), "G3")).toBeNull();
   expect(paymentProblem(invoice(), "G")).toBeNull();
+});
+
+test("a wallet that already paid is recognized", () => {
+  const paid = invoice({ remaining: 0n, payers: payers(2) });
+  expect(whoPaid(paid, "G1")).toBe("me");
+  expect(whoPaid(paid, "GNEW")).toBe("someone else");
+  expect(whoPaid(paid, null)).toBe("unknown");
 });
 
 describe("sending a payment", () => {

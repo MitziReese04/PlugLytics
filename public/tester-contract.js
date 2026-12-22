@@ -27,6 +27,12 @@
     return null;
   }
 
+  // For a paid invoice: did this wallet pay it? "unknown" until a wallet is connected.
+  function whoPaid(invoice, address) {
+    if (!address) return "unknown";
+    return invoice.payers.some((payer) => payer.address === address) ? "me" : "someone else";
+  }
+
   function createContract(sdk, config, { TesterError, contractError }, server) {
     const { xdr, Address, nativeToScVal, scValToNative } = sdk;
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -109,7 +115,7 @@
     return { getInvoices, getInvoice, preparePayment, send, waitForResult };
   }
 
-  const api = { cleanInvoiceId, toInvoice, paymentProblem, createContract };
+  const api = { cleanInvoiceId, toInvoice, paymentProblem, whoPaid, createContract };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TesterContract = api;
 })(typeof window !== "undefined" ? window : globalThis);
