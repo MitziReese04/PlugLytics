@@ -15,6 +15,7 @@
     </a>
     <nav aria-label="Page navigation">
       <a href="#steps">Steps</a>
+      <a href="#results">Results</a>
     </nav>
   </header>
 
@@ -119,6 +120,21 @@
           <p class="tester-message" id="copyMessage" role="status" hidden></p>
         </li>
       </ol>
+
+      <section class="tester-results" id="results">
+        <p class="kicker">From the contract</p>
+        <h2>Live Testnet results</h2>
+        <div class="tester-numbers">
+          <p><strong id="resultWallets">...</strong><span>different wallets paid</span></p>
+          <p><strong id="resultPayments">...</strong><span>successful payments</span></p>
+        </div>
+        <p class="tester-note">These numbers come from our contract on Stellar Testnet. Payments by the PlugLytics team are not counted.</p>
+        <div class="tester-actions">
+          <button class="tester-button light" id="resultButton" type="button">Update numbers</button>
+          <a class="tester-link" id="contractLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">See the contract on Stellar Expert</a>
+        </div>
+        <p class="tester-message" id="resultMessage" role="status" hidden></p>
+      </section>
     </div>
   </main>
 
@@ -138,5 +154,6 @@
   <script src="./tester-contract.js?v=1"></script>
   <script src="./tester-pay.js?v=1"></script>
   <script src="./tester-success.js?v=1"></script>
+  <script src="./tester-results.js?v=1"></script>
 </body>
 </html>
