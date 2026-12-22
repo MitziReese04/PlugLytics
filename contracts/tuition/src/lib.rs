@@ -3,7 +3,8 @@
 //! Never store names, emails or student data here: everything is public.
 
 use soroban_sdk::{
-    contract, contractimpl, token::TokenClient, Address, BytesN, Env, Map, String, Vec,
+    contract, contractimpl, token::TokenClient, Address, BytesN, ContractExecutable, Env, Map,
+    String, Vec,
 };
 
 mod storage;
@@ -250,6 +251,16 @@ impl TuitionContract {
         }
         .publish(&env);
         Ok(version)
+    }
+
+    /// Admin only. Replaces the contract code, and keeps the contract ID and saved data.
+    /// The new code must already be uploaded, and must keep an `upgrade` function.
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        storage::config(&env).admin.require_auth();
+        storage::extend_instance(&env);
+        env.deployer()
+            .update_current_contract(ContractExecutable::Wasm(new_wasm_hash.clone()));
+        Upgraded { new_wasm_hash }.publish(&env);
     }
 
     /// The version of the contract code that is running.

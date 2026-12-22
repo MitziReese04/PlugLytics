@@ -143,3 +143,9 @@ pub struct ReportAnchored {
     pub version: u32,
     pub hash: BytesN<32>,
 }
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Upgraded {
+    pub new_wasm_hash: BytesN<32>,
+}

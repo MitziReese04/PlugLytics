@@ -14,6 +14,7 @@ mod pay;
 mod reads;
 mod refund;
 mod register_invoice;
+mod upgrade;
 
 pub const INVOICE: &str = "PL-7K3M9QXA";
 
