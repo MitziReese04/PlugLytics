@@ -1,10 +1,16 @@
 extern crate std;
 
-use soroban_sdk::{testutils::Address as _, vec, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, MockAuth, MockAuthInvoke},
+    vec, Address, Env, String, Val, Vec,
+};
 
-use crate::{TuitionContract, TuitionContractClient};
+use crate::{storage, Invoice, TuitionContract, TuitionContractClient};
 
 mod constructor;
+mod register_invoice;
+
+pub const INVOICE: &str = "PL-7K3M9QXA";
 
 /// A deployed contract with two allowed assets.
 pub struct Setup {
@@ -39,5 +45,31 @@ pub fn setup() -> Setup {
         treasury,
         xlm,
         usdc,
+    }
+}
+
+impl Setup {
+    pub fn str(&self, text: &str) -> String {
+        String::from_str(&self.env, text)
+    }
+
+    /// Reads an invoice straight from storage.
+    pub fn stored(&self, invoice_id: &str) -> Option<Invoice> {
+        let id = self.str(invoice_id);
+        self.env
+            .as_contract(&self.id, || storage::invoice(&self.env, &id))
+    }
+
+    /// From now on, only `signer` signs, and only this exact call.
+    pub fn only_signer(&self, signer: &Address, fn_name: &str, args: Vec<Val>) {
+        self.env.mock_auths(&[MockAuth {
+            address: signer,
+            invoke: &MockAuthInvoke {
+                contract: &self.id,
+                fn_name,
+                args,
+                sub_invokes: &[],
+            },
+        }]);
     }
 }

@@ -1,6 +1,6 @@
 //! Saved data, errors and events.
 
-use soroban_sdk::{contracterror, contractevent, contracttype, Address, Vec};
+use soroban_sdk::{contracterror, contractevent, contracttype, Address, Map, String, Vec};
 
 // Add new errors and keys at the end, so old numbers and saved data keep working after an upgrade.
 #[contracterror]
@@ -9,12 +9,19 @@ use soroban_sdk::{contracterror, contractevent, contracttype, Address, Vec};
 pub enum Error {
     /// The allowed asset list is empty or has more than `MAX_ASSETS`.
     InvalidAssetList = 1,
+    /// Invoice IDs look like `PL-7K3M9QXA`: `PL-` and 8 capital letters or digits.
+    InvalidInvoiceId = 2,
+    InvoiceExists = 3,
+    AssetNotAllowed = 4,
+    /// Amounts must be more than zero.
+    InvalidAmount = 5,
 }
 
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
     Config,
+    Invoice(String),
 }
 
 /// Set once by the constructor.
@@ -29,6 +36,30 @@ pub struct Config {
     pub assets: Vec<Address>,
 }
 
+/// One invoice. Amounts are in the asset's smallest unit (1 XLM = 10,000,000).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Invoice {
+    pub asset: Address,
+    pub amount_due: i128,
+    /// Total ever paid. A refund does not lower it.
+    pub paid: i128,
+    pub refunded: i128,
+    pub payers: Map<Address, PayerRecord>,
+    /// Unix time, in seconds.
+    pub created_at: u64,
+}
+
+/// What one wallet paid on one invoice.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PayerRecord {
+    pub paid: i128,
+    pub refunded: i128,
+    /// How many successful payments this wallet made.
+    pub payments: u32,
+}
+
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Initialized {
@@ -36,4 +67,13 @@ pub struct Initialized {
     pub admin: Address,
     pub treasury: Address,
     pub assets: Vec<Address>,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InvoiceRegistered {
+    #[topic]
+    pub invoice_id: String,
+    pub asset: Address,
+    pub amount_due: i128,
 }

@@ -1,8 +1,8 @@
 //! Reads and writes saved data, and keeps it from expiring.
 
-use soroban_sdk::Env;
+use soroban_sdk::{Env, String};
 
-use crate::{Config, DataKey};
+use crate::{Config, DataKey, Invoice};
 
 /// About one day: a ledger closes roughly every 5 seconds.
 const DAY_IN_LEDGERS: u32 = 17_280;
@@ -23,5 +23,20 @@ pub fn config(env: &Env) -> Config {
 
 pub fn save_config(env: &Env, config: &Config) {
     env.storage().instance().set(&DataKey::Config, config);
+    extend_instance(env);
+}
+
+pub fn invoice(env: &Env, invoice_id: &String) -> Option<Invoice> {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Invoice(invoice_id.clone()))
+}
+
+pub fn save_invoice(env: &Env, invoice_id: &String, invoice: &Invoice) {
+    let key = DataKey::Invoice(invoice_id.clone());
+    env.storage().persistent().set(&key, invoice);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
     extend_instance(env);
 }
