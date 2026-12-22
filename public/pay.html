@@ -71,6 +71,12 @@
         <li class="tester-step" id="stepMoney">
           <h2>Get free test XLM</h2>
           <p>You need test XLM to pay the invoice and a network fee. It is free and is not real money.</p>
+          <p class="tester-fact" id="balanceInfo" hidden><span>You can spend</span><strong id="balanceAmount"></strong></p>
+          <div class="tester-actions">
+            <button class="tester-button" id="faucetButton" type="button" hidden>Get free test XLM</button>
+            <button class="tester-button light" id="balanceButton" type="button" hidden>Check again</button>
+          </div>
+          <p class="tester-message info" id="moneyMessage" role="status">Connect your wallet in step 2 first.</p>
         </li>
 
         <li class="tester-step" id="stepPay">
@@ -86,10 +92,13 @@
     <span>Test payments run on Stellar Testnet only.</span>
     <a href="#top">Back to top</a>
   </footer>
+  <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
   <script src="./tester-config.js?v=1"></script>
   <script src="./tester-messages.js?v=1"></script>
   <script src="./tester-app.js?v=1"></script>
   <script src="./tester-wallet.js?v=1"></script>
+  <script src="./tester-stellar.js?v=1"></script>
+  <script src="./tester-money.js?v=1"></script>
 </body>
 </html>
