@@ -1,6 +1,6 @@
 //! Saved data, errors and events.
 
-use soroban_sdk::{contracterror, contractevent, contracttype, Address, Map, String, Vec};
+use soroban_sdk::{contracterror, contractevent, contracttype, Address, BytesN, Map, String, Vec};
 
 // Add new errors and keys at the end, so old numbers and saved data keep working after an upgrade.
 #[contracterror]
@@ -32,6 +32,10 @@ pub enum Error {
     RefundTooLarge = 13,
     /// The treasury must approve a larger or newer refund allowance first.
     AllowanceTooLow = 14,
+    /// Dates are written as YYYYMMDD, such as 20261223.
+    InvalidDate = 15,
+    /// This hash is already the newest version for the date.
+    ReportUnchanged = 16,
 }
 
 #[contracttype]
@@ -39,6 +43,10 @@ pub enum Error {
 pub enum DataKey {
     Config,
     Invoice(String),
+    /// Date -> how many versions are saved for it.
+    ReportVersions(u32),
+    /// Date and version (1, 2, 3...) -> report. Never overwritten.
+    Report(u32, u32),
 }
 
 /// Set once by the constructor.
@@ -75,6 +83,15 @@ pub struct PayerRecord {
     pub refunded: i128,
     /// How many successful payments this wallet made.
     pub payments: u32,
+}
+
+/// The fingerprint (SHA-256 hash) of one version of a day's report.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Report {
+    pub hash: BytesN<32>,
+    /// Unix time, in seconds.
+    pub anchored_at: u64,
 }
 
 #[contractevent]
@@ -115,4 +132,13 @@ pub struct RefundIssued {
     pub payer: Address,
     pub asset: Address,
     pub amount: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReportAnchored {
+    #[topic]
+    pub date: u32,
+    pub version: u32,
+    pub hash: BytesN<32>,
 }

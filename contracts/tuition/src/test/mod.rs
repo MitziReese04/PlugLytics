@@ -8,6 +8,7 @@ use soroban_sdk::{
 
 use crate::{storage, Invoice, TuitionContract, TuitionContractClient};
 
+mod anchor_report;
 mod constructor;
 mod pay;
 mod refund;

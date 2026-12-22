@@ -2,7 +2,9 @@
 //! PlugLytics tuition contract. Stellar Testnet only.
 //! Never store names, emails or student data here: everything is public.
 
-use soroban_sdk::{contract, contractimpl, token::TokenClient, Address, Env, Map, String, Vec};
+use soroban_sdk::{
+    contract, contractimpl, token::TokenClient, Address, BytesN, Env, Map, String, Vec,
+};
 
 mod storage;
 mod types;
@@ -33,6 +35,23 @@ fn check_invoice_id(invoice_id: &String) -> Result<(), Error> {
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
     {
         return Err(Error::InvalidInvoiceId);
+    }
+    Ok(())
+}
+
+/// Checks a YYYYMMDD date, including leap years.
+fn check_date(date: u32) -> Result<(), Error> {
+    let (year, month, day) = (date / 10_000, date / 100 % 100, date % 100);
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return Err(Error::InvalidDate),
+    };
+    if !(2000..=9999).contains(&year) || day == 0 || day > days {
+        return Err(Error::InvalidDate);
     }
     Ok(())
 }
@@ -203,6 +222,34 @@ impl TuitionContract {
         }
         .publish(&env);
         Ok(())
+    }
+
+    /// Admin only. Saves the SHA-256 hash of a day's report, and returns its version.
+    ///
+    /// To correct a report, call this again with the same date. The new hash becomes the
+    /// next version. Older versions are never replaced or deleted.
+    pub fn anchor_report(env: Env, date: u32, hash: BytesN<32>) -> Result<u32, Error> {
+        storage::config(&env).admin.require_auth();
+        check_date(date)?;
+        let latest = storage::report(&env, date, storage::report_versions(&env, date));
+        if latest.is_some_and(|report| report.hash == hash) {
+            return Err(Error::ReportUnchanged);
+        }
+        let version = storage::add_report(
+            &env,
+            date,
+            &Report {
+                hash: hash.clone(),
+                anchored_at: env.ledger().timestamp(),
+            },
+        );
+        ReportAnchored {
+            date,
+            version,
+            hash,
+        }
+        .publish(&env);
+        Ok(version)
     }
 
     /// The version of the contract code that is running.
