@@ -2,14 +2,14 @@
 (function (root) {
   const SAFE = "No money was taken.";
   const MESSAGES = {
-    NO_WALLET: "We cannot find the Varial wallet in this browser. Do step 1 first, then reload this page.",
+    NO_WALLET: "We cannot find the Varial (Freighter) wallet in this browser. Do step 1 first, then reload this page.",
     WALLET_REFUSED: "You closed or refused the request in your wallet. That is okay. Click the button again when you are ready.",
-    WALLET_ERROR: "Your wallet did not answer correctly. Open Varial, unlock it with your password, then try again.",
-    WRONG_NETWORK: "Your wallet is not on Testnet. Open Varial, choose the network at the top, and pick \"Test Net\". Then click the button again.",
+    WALLET_ERROR: "Your wallet did not answer correctly. Open Varial (Freighter), unlock it with your password, then try again.",
+    WRONG_NETWORK: "Your wallet is not on Testnet. Open Varial (Freighter), choose the network at the top, and pick \"Test Net\". Then click the button again.",
     WALLET_CHANGED: `Your wallet switched to a different account. ${SAFE} Check the account in step 2, then try again.`,
     NO_TEST_XLM: "This wallet has no test XLM yet. Click \"Get free test XLM\" in step 3.",
     LOW_BALANCE: `This wallet does not have enough test XLM for the invoice and the network fee. ${SAFE} Click "Get free test XLM" in step 3, then try again.`,
-    FAUCET_USED: "This wallet already got its free test XLM. If it is not enough, create a new account in Varial and connect that one.",
+    FAUCET_USED: "This wallet already got its free test XLM. If it is not enough, create a new account in Varial (Freighter) and connect that one.",
     FAUCET_BUSY: "The free test XLM service is busy. Wait one minute, then click the button again.",
     INVALID_ID: "That invoice ID does not look right. It should look like PL-7K3M9QXA. Check your link or message from us.",
     INVOICE_NOT_FOUND: "We cannot find this invoice. Check the ID, or ask the PlugLytics team for a new link.",

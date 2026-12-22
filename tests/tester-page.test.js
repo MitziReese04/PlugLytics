@@ -22,10 +22,10 @@ describe("tester page", () => {
     expect(html).toContain("This is free test money, not real money.");
   });
 
-  test("has numbered steps, starting with the Varial wallet", () => {
+  test("has numbered steps, starting with the wallet and both of its names", () => {
     expect(html).toMatch(/<ol class="tester-steps"/);
     expect(html.indexOf('id="stepInstall"')).toBeGreaterThan(-1);
-    expect(html).toContain("Varial was called <strong>Freighter</strong> before");
+    expect(html).toContain("In Firefox, it is still called Freighter.");
   });
 
   test("the short link keeps the invoice ID", async () => {
