@@ -31,6 +31,17 @@ The upload was paid twice, because the first version could not be used.
 - The contract code must be renewed again and again while we need it. The next date is in [week1-evidence.md](./week1-evidence.md#storage-that-must-be-renewed).
 - Testnet prices can change at any time, so check them again before inviting testers.
 
+## Tester page tests (December 23, 2026)
+
+We tested the page in Microsoft Edge with a stand-in for the Varial wallet and new throwaway Testnet accounts. These are our own tests, not testers. They used two extra invoices, which are not part of the 20 and are never counted:
+
+| Invoice | Payment transaction | Fee (test XLM) |
+| --- | --- | --- |
+| `PL-RCVHDHJR` | `81f23fee2b6c34d19d054fadf5df41d3c375496a487188dac11ab930843b508d` | 22.93 |
+| `PL-SRSDLV73` | `0d617623d4a7ac4675a674080f84701943f830676c84ebb68f12b4a81ad57179` | 22.93 |
+
+The page showed an estimated fee of 26.37 test XLM. The estimate is a maximum, so the real fee is a little lower.
+
 ## To include in docs/next-weeks.md
 
 - Run contract tests on GitHub. Our SOW needs it by the final version.

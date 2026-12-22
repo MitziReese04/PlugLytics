@@ -48,6 +48,7 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 | Analytics API, dashboard, and public website | Working locally and on the [Vercel demo](https://pluglytics.xyz) |
 | Stellar Testnet payments, refunds, webhooks, API keys, reconciliation and settlement reports | Working on Testnet, covered by automated tests |
 | Tuition smart contract ([guide](./contracts/tuition/README.md)) | Deployed on Stellar Testnet and covered by automated tests ([evidence](./docs/week1-evidence.md)) |
+| Tester page for sample invoices (`/pay`) | Built and tested on Stellar Testnet; not live on the website yet |
 | USDC, anchors, subscriptions | Planned |
 | Canvas LTI 1.3 launch (PlugLytics tab inside Canvas) | Working: tested end to end in an Instructure-hosted Canvas (Nov 22, 2026) and covered by automated tests ([install guide](./docs/pilot/canvas-lti-install.md)) |
 | Metrics that follow the Canvas data model | Working on seeded demo data ([metric mapping](./docs/pilot/lms-integration.md#metrics-and-their-canvas-source)) |
@@ -529,6 +530,7 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 | --- | --- |
 | [PROPOSAL.md](./PROPOSAL.md) | Grant proposal, roadmap, impact, and evaluation metrics |
 | [Tuition contract](./contracts/tuition/README.md) | Smart contract functions, rules, who signs, build and tests |
+| [Tester links](./docs/week1-tester-links.md) | One sample invoice link for each Week 1 tester |
 | [Payments API](./docs/stellar/payments-api.md) | Payment flow, endpoints, API keys, error codes, sandbox vs production |
 | [Webhooks](./docs/stellar/webhooks.md) | Event types, payloads, signature verification, retries |
 | [Settlement](./docs/stellar/settlement.md) | Accepted assets, reconciliation, settlement reports, mismatches |
