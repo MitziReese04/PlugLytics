@@ -27,7 +27,7 @@ Do not write names or emails here. This file is public. Keep your own private li
 
 ## For the PlugLytics team
 
-Payments on these two are never counted in the results.
+Payments on these two are counted in the total on the page, together with the testers.
 
 | Team | Link |
 | --- | --- |

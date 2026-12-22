@@ -42,8 +42,9 @@ describe("tester page settings", () => {
     expect([...config.testerInvoices, ...config.teamInvoices].sort()).toEqual(deployed.sampleInvoices.map(({ id }) => id).sort());
   });
 
-  test("leave out our own wallets, and every wallet is a valid public address", () => {
-    expect([...config.projectWallets].sort()).toEqual([deployed.admin, deployed.treasury, deployed.student].sort());
-    for (const wallet of [...config.projectWallets, ...config.teamWallets]) expect(wallet).toMatch(/^G[A-Z2-7]{55}$/);
+  test("leave out our own test wallets, and every wallet is a valid public address", () => {
+    expect(config.notPeople).toEqual(expect.arrayContaining([deployed.admin, deployed.treasury, deployed.student]));
+    expect(config).not.toHaveProperty("teamWallets"); // The team list is private (see .gitignore).
+    for (const wallet of config.notPeople) expect(wallet).toMatch(/^G[A-Z2-7]{55}$/);
   });
 });

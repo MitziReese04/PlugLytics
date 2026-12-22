@@ -1,15 +1,15 @@
 // The "Live Testnet results" box. The numbers come from the contract itself, not from our
-// own database. Wallets and invoices of the PlugLytics team are not counted.
+// own database. Testers and the PlugLytics team are counted together.
 (function (root) {
   function countResults(invoices, config) {
-    const ours = new Set([...config.projectWallets, ...config.teamWallets]);
-    const testerInvoices = new Set(config.testerInvoices);
+    const notPeople = new Set(config.notPeople);
+    const counted = new Set([...config.testerInvoices, ...config.teamInvoices]);
     const wallets = new Set();
     let payments = 0;
     for (const invoice of invoices) {
-      if (!testerInvoices.has(invoice.id)) continue;
+      if (!counted.has(invoice.id)) continue;
       for (const payer of invoice.payers) {
-        if (ours.has(payer.address)) continue;
+        if (notPeople.has(payer.address)) continue;
         wallets.add(payer.address);
         payments += payer.payments;
       }
@@ -30,8 +30,9 @@
     app.text("resultPayments", "...");
     app.say("resultMessage", "");
     try {
-      const invoices = await app.contract.getInvoices(config.testerInvoices);
-      if (invoices.length !== config.testerInvoices.length) throw new Error("Some invoices are missing");
+      const ids = [...config.testerInvoices, ...config.teamInvoices];
+      const invoices = await app.contract.getInvoices(ids);
+      if (invoices.length !== ids.length) throw new Error("Some invoices are missing");
       const results = countResults(invoices, config);
       app.text("resultWallets", String(results.wallets));
       app.text("resultPayments", String(results.payments));
