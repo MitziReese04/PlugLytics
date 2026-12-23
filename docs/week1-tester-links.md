@@ -1,5 +1,13 @@
 # Links for Week 1 testers
 
+## Public link, for everyone
+
+https://www.pluglytics.xyz/pay
+
+This one link can be shared with many people. The page gives each person a random unpaid invoice from a separate list of 30.
+
+## Private links
+
 Give each tester **one** link, and use each link once. The links work after the tester page is live on the website.
 
 Do not write names or emails here. This file is public. Keep your own private list of who got which number.

@@ -1,9 +1,12 @@
 // The "Live Testnet results" box. The numbers come from the contract itself, not from our
-// own database. Testers and the PlugLytics team are counted together.
+// own database. Testers and the PlugLytics team are counted together,
+// for the private links and the public link.
 (function (root) {
+  const allIds = (config) => [...config.testerInvoices, ...config.teamInvoices, ...config.publicInvoices];
+
   function countResults(invoices, config) {
     const notPeople = new Set(config.notPeople);
-    const counted = new Set([...config.testerInvoices, ...config.teamInvoices]);
+    const counted = new Set(allIds(config));
     const wallets = new Set();
     let payments = 0;
     for (const invoice of invoices) {
@@ -30,7 +33,7 @@
     app.text("resultPayments", "...");
     app.say("resultMessage", "");
     try {
-      const ids = [...config.testerInvoices, ...config.teamInvoices];
+      const ids = allIds(config);
       const invoices = await app.contract.getInvoices(ids);
       if (invoices.length !== ids.length) throw new Error("Some invoices are missing");
       const results = countResults(invoices, config);

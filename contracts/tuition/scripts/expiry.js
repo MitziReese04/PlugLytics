@@ -22,7 +22,7 @@ async function expiries(state) {
     "Contract code": xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(state.wasmHash, "hex") })),
     "Contract settings": new Contract(state.contractId).getFootprint(),
   };
-  for (const { id } of state.sampleInvoices) keys[`Invoice ${id}`] = invoiceKey(id);
+  for (const { id } of [...state.sampleInvoices, ...(state.publicInvoices || [])]) keys[`Invoice ${id}`] = invoiceKey(id);
 
   const names = Object.keys(keys);
   const encoded = names.map((name) => keys[name].toXDR("base64"));

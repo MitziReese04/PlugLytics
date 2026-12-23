@@ -17,6 +17,8 @@
 .tester-words dt { font-weight: 800; }
 .tester-words dd { margin: 4px 0 0; color: #56616b; font-size: 15px; line-height: 1.5; }
 
+.tester-phone { padding: 20px 22px; border-radius: 14px; background: #66fcf1; color: #0b0c10; font-size: 24px; font-weight: 800; line-height: 1.3; }
+.tester-steps[hidden] { display: none; }
 .tester-steps { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .tester-step { position: relative; padding: 26px 26px 26px 84px; border: 1px solid #dce3e6; border-radius: 16px; background: #fff; counter-increment: step; }
 .tester-step::before { position: absolute; top: 24px; left: 24px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #1f2833; color: #66fcf1; font-size: 19px; font-weight: 800; content: counter(step); }

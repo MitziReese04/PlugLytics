@@ -42,6 +42,16 @@ We tested the page in Microsoft Edge with a stand-in for the Varial wallet and n
 
 The page showed an estimated fee of 26.37 test XLM. The estimate is a maximum, so the real fee is a little lower.
 
+## Public link test (December 23, 2026)
+
+We tested the public link in Microsoft Edge with stand-in wallets and new throwaway Testnet accounts. These are our own tests, not testers. They used four extra invoices, which are not on any list and are never counted: `PL-F63EFDZL`, `PL-UWBGHLWR`, `PL-D7VACW5H`, `PL-TSAM7THT`.
+
+- Two people approved a payment for the same invoice at the same moment. The contract accepted only one. The other person did not pay the 5 test XLM, but lost a network fee of 0.0008928 test XLM, and then got another invoice.
+- One person approved late, after someone else had paid. The page did not send that payment.
+- Registering the 30 public invoices cost 0.46 test XLM.
+
+Limits: one person can use many wallets, so "different wallets" is not proof of different people. Someone could also use up the 30 invoices on purpose.
+
 ## To include in docs/next-weeks.md
 
 - Run contract tests on GitHub. Our SOW needs it by the final version.

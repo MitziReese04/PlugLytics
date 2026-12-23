@@ -41,6 +41,11 @@ describe("tester page", () => {
     expect(html).toContain('Use only the "Get free test XLM" button on this page.');
   });
 
+  test("tells people on phones to use a laptop", () => {
+    expect(html).toContain("Please open this link on a laptop.");
+    expect(html).toContain("tester-phone.js");
+  });
+
   test("the short link keeps the invoice ID", async () => {
     const response = await request(app).get("/pay?invoice=PL-7K3M9QXA");
     expect(response.status).toBe(302);

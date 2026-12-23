@@ -42,6 +42,13 @@ describe("tester page settings", () => {
     expect([...config.testerInvoices, ...config.teamInvoices].sort()).toEqual(deployed.sampleInvoices.map(({ id }) => id).sort());
   });
 
+  test("30 other invoices for the public link, all registered on Testnet", () => {
+    expect(config.publicInvoices).toHaveLength(30);
+    expect(config.publicInvoices).toEqual(deployed.publicInvoices.map(({ id }) => id));
+    expect(deployed.publicInvoices.every(({ hash }) => /^[0-9a-f]{64}$/.test(hash))).toBe(true);
+    expect(new Set([...config.publicInvoices, ...config.testerInvoices, ...config.teamInvoices]).size).toBe(50);
+  });
+
   test("leave out our own test wallets, and every wallet is a valid public address", () => {
     expect(config.notPeople).toEqual(expect.arrayContaining([deployed.admin, deployed.treasury, deployed.student]));
     expect(config).not.toHaveProperty("teamWallets"); // The team list is private (see .gitignore).

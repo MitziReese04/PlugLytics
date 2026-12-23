@@ -1,14 +1,22 @@
-// Step 4: find the invoice, show the amount and fee, and pay it.
+// Step 4: find or choose the invoice, show the amount and fee, and pay it.
+// A private link has an invoice ID. The public link has none, so we choose a free invoice.
 (function () {
   const app = window.TesterApp;
   const { TesterError } = window.TesterMessages;
   const { formatXlm, shortXlm } = window.TesterStellar;
   const { cleanInvoiceId, paymentProblem, whoPaid, createContract } = window.TesterContract;
-  const contract = app.stellar && createContract(window.StellarSdk, window.TesterConfig, window.TesterMessages, app.stellar.server);
+  const { allInvoiceIds, isFree, hasTested, pickInvoice } = window.TesterPick;
+  const config = window.TesterConfig;
+  const fromLink = new URLSearchParams(window.location.search).get("invoice");
+  const isPublic = !fromLink;
+  const contract = app.stellar && createContract(window.StellarSdk, config, window.TesterMessages, app.stellar.server);
   app.contract = contract;
   let shown = null; // The payment whose amount and fee are on the screen.
   let sent = null; // A payment that was sent, while we wait for its result.
   let priceRequest = 0;
+  const TAKEN = "Someone else just paid that invoice, so we chose another one for you. No money was taken. Check the amount and fee, then click the pay button.";
+  const LOST = "Someone else paid that invoice first. You did not pay for it, but a small network fee in test XLM may have been used. We chose another one for you. Check the amount and fee, then click the pay button.";
+  const skipped = new Set(); // Public link: invoices we lost to someone else.
 
   function showInvoice(invoice) {
     app.state.invoice = invoice;
@@ -17,13 +25,65 @@
     app.show("invoiceInfo", true);
   }
 
+  function hideInvoice() {
+    app.state.invoice = null;
+    app.show("invoiceInfo", false);
+  }
+
+  // Public link only: keeps our invoice while it is free, or chooses another one.
+  // Gives back false when there is nothing to pay, and says why.
+  async function chooseInvoice(request) {
+    let invoices;
+    app.say("payMessage", "Looking for a free test invoice...");
+    try {
+      if (!contract) throw new TesterError("LIBRARY_MISSING");
+      invoices = await contract.getInvoices(allInvoiceIds(config));
+    } catch (error) {
+      if (request !== priceRequest) return false;
+      hideInvoice();
+      app.fail("payMessage", error);
+      app.show("priceButton", true);
+      return false;
+    }
+    if (request !== priceRequest) return false; // Something changed meanwhile.
+    const tested = hasTested(invoices, app.state.address);
+    app.done("stepPay", tested);
+    const invoice = tested ? null : pickInvoice(invoices, config.publicInvoices, { keep: app.state.invoice && app.state.invoice.id, skipped });
+    if (invoice) {
+      showInvoice(invoice);
+      return true;
+    }
+    hideInvoice();
+    if (tested) app.say("payMessage", "You already tested this. Thank you!", "good");
+    else app.say("payMessage", "All test invoices are used. Thank you! Please message the PlugLytics team.");
+    return false;
+  }
+
+  // Public link only: is this invoice still free, and is this wallet still new?
+  // If not, shows another invoice (or the reason why there is none) and gives back false.
+  async function stillOurs(id, note = TAKEN) {
+    const invoices = await contract.getInvoices(allInvoiceIds(config));
+    const free = invoices.some((invoice) => invoice.id === id && isFree(invoice));
+    if (free && !hasTested(invoices, app.state.address)) return true;
+    if (!free) skipped.add(id);
+    await showPrice(note);
+    return false;
+  }
+
+  // Public link only: the contract or the network says someone else was first.
+  const isTaken = (error) => isPublic && ["ALREADY_PAID", "INVOICE_CHANGED", "TOO_MANY_PAYERS"].includes(error.code);
+
   // Shows the fee and the pay button, but only when everything before it is ready.
-  async function showPrice() {
+  // note: something the tester should know, shown above everything else.
+  async function showPrice(note = "") {
     const request = ++priceRequest;
-    const { invoice, address } = app.state;
     shown = null;
     app.show("payArea", false);
-    if (!invoice || sent || app.state.paidHash) return;
+    if (sent || app.state.paidHash) return;
+    app.show("priceButton", false);
+    if (isPublic && !(await chooseInvoice(request))) return;
+    const { invoice, address } = app.state;
+    if (!invoice) return;
     const problem = paymentProblem(invoice, address);
     if (problem) {
       const payer = problem === "ALREADY_PAID" ? whoPaid(invoice, address) : null;
@@ -39,13 +99,17 @@
     try {
       const payment = await contract.preparePayment(invoice, address);
       if (request !== priceRequest) return; // Something changed meanwhile.
-      shown = payment;
+      shown = { ...payment, invoiceId: invoice.id };
       app.text("feeAmount", `about ${shortXlm(payment.fee, { up: true })} test XLM`);
       app.text("payButton", `Pay ${formatXlm(payment.amount)} test XLM`);
       app.show("payArea", true);
-      app.say("payMessage", "");
+      app.say("payMessage", note);
     } catch (error) {
       if (request !== priceRequest) return;
+      if (isTaken(error)) {
+        skipped.add(invoice.id);
+        return showPrice(TAKEN);
+      }
       app.fail("payMessage", error);
       app.show("priceButton", true);
     }
@@ -74,6 +138,7 @@
     const before = shown;
     await app.wallet.checkBeforePaying();
     // Check everything again, because the page may have been open for a long time.
+    if (isPublic && !(await stillOurs(before.invoiceId))) return;
     const invoice = await contract.getInvoice(app.state.invoice.id);
     if (!invoice) throw new TesterError("INVOICE_NOT_FOUND");
     showInvoice(invoice);
@@ -86,8 +151,10 @@
     }
     app.say("payMessage", "Now open your wallet and click Confirm.");
     const signedXdr = await app.wallet.sign(payment.transaction.toXDR());
+    // Approving can take minutes. If someone else paid meanwhile, we do not send this payment.
+    if (isPublic && !(await stillOurs(invoice.id))) return;
     app.say("payMessage", "Sending your payment. This can take a minute. Please keep this page open.");
-    sent = await contract.send(payment, signedXdr);
+    sent = { ...(await contract.send(payment, signedXdr)), invoiceId: invoice.id };
     await finish();
   }
 
@@ -102,7 +169,10 @@
         app.show("payArea", false);
         app.show("checkButton", true);
       } else {
+        const { invoiceId } = sent;
         sent = null;
+        // Two people can pay at the very same moment. The contract accepts only the first.
+        if (isPublic && error.code === "PAYMENT_FAILED" && !(await stillOurs(invoiceId, LOST))) return;
       }
       throw error;
     }
@@ -119,19 +189,26 @@
     app.$("invoiceButton").click();
   });
   app.onClick("invoiceButton", "payMessage", "Looking...", findInvoice);
-  app.onClick("priceButton", "payMessage", "Checking...", async () => {
-    app.show("priceButton", false);
-    await showPrice();
+  app.onClick("priceButton", "payMessage", "Checking...", () => showPrice());
+  app.onClick("payButton", "payMessage", "Please wait...", async () => {
+    try {
+      await pay();
+    } catch (error) {
+      if (!isTaken(error)) throw error;
+      if (app.state.invoice) skipped.add(app.state.invoice.id);
+      await showPrice(TAKEN);
+    }
   });
-  app.onClick("payButton", "payMessage", "Please wait...", pay);
   app.onClick("checkButton", "payMessage", "Checking...", finish);
-  app.on("wallet", showPrice);
-  app.on("balance", showPrice);
+  app.on("wallet", () => showPrice());
+  app.on("balance", () => showPrice());
   app.on("paid", app.refreshBalance);
 
-  // A tester's own link looks like /pay?invoice=PL-7K3M9QXA.
-  const fromLink = new URLSearchParams(window.location.search).get("invoice");
-  if (fromLink) {
+  if (isPublic) {
+    app.show("invoiceForm", false);
+    app.text("payIntro", "We chose a free test invoice for you. You do not need to type anything.");
+    showPrice();
+  } else {
     app.$("invoiceInput").value = fromLink;
     app.$("invoiceButton").click();
   }
