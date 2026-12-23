@@ -5,7 +5,7 @@
   const { TesterError } = window.TesterMessages;
   const { formatXlm, shortXlm } = window.TesterStellar;
   const { cleanInvoiceId, paymentProblem, whoPaid, createContract } = window.TesterContract;
-  const { allInvoiceIds, hasTested, pickInvoice } = window.TesterPick;
+  const { allInvoiceIds, isFree, hasTested, pickInvoice } = window.TesterPick;
   const config = window.TesterConfig;
   const fromLink = new URLSearchParams(window.location.search).get("invoice");
   const isPublic = !fromLink;
@@ -14,6 +14,8 @@
   let shown = null; // The payment whose amount and fee are on the screen.
   let sent = null; // A payment that was sent, while we wait for its result.
   let priceRequest = 0;
+  const TAKEN = "Someone else just paid that invoice, so we chose another one for you. No money was taken. Check the amount and fee, then click the pay button.";
+  const LOST = "Someone else paid that invoice first. You did not pay for it, but a small network fee in test XLM may have been used. We chose another one for you. Check the amount and fee, then click the pay button.";
   const skipped = new Set(); // Public link: invoices we lost to someone else.
 
   function showInvoice(invoice) {
@@ -57,6 +59,20 @@
     return false;
   }
 
+  // Public link only: is this invoice still free, and is this wallet still new?
+  // If not, shows another invoice (or the reason why there is none) and gives back false.
+  async function stillOurs(id, note = TAKEN) {
+    const invoices = await contract.getInvoices(allInvoiceIds(config));
+    const free = invoices.some((invoice) => invoice.id === id && isFree(invoice));
+    if (free && !hasTested(invoices, app.state.address)) return true;
+    if (!free) skipped.add(id);
+    await showPrice(note);
+    return false;
+  }
+
+  // Public link only: the contract or the network says someone else was first.
+  const isTaken = (error) => isPublic && ["ALREADY_PAID", "INVOICE_CHANGED", "TOO_MANY_PAYERS"].includes(error.code);
+
   // Shows the fee and the pay button, but only when everything before it is ready.
   // note: something the tester should know, shown above everything else.
   async function showPrice(note = "") {
@@ -83,13 +99,17 @@
     try {
       const payment = await contract.preparePayment(invoice, address);
       if (request !== priceRequest) return; // Something changed meanwhile.
-      shown = payment;
+      shown = { ...payment, invoiceId: invoice.id };
       app.text("feeAmount", `about ${shortXlm(payment.fee, { up: true })} test XLM`);
       app.text("payButton", `Pay ${formatXlm(payment.amount)} test XLM`);
       app.show("payArea", true);
       app.say("payMessage", note);
     } catch (error) {
       if (request !== priceRequest) return;
+      if (isTaken(error)) {
+        skipped.add(invoice.id);
+        return showPrice(TAKEN);
+      }
       app.fail("payMessage", error);
       app.show("priceButton", true);
     }
@@ -118,6 +138,7 @@
     const before = shown;
     await app.wallet.checkBeforePaying();
     // Check everything again, because the page may have been open for a long time.
+    if (isPublic && !(await stillOurs(before.invoiceId))) return;
     const invoice = await contract.getInvoice(app.state.invoice.id);
     if (!invoice) throw new TesterError("INVOICE_NOT_FOUND");
     showInvoice(invoice);
@@ -130,8 +151,10 @@
     }
     app.say("payMessage", "Now open your wallet and click Confirm.");
     const signedXdr = await app.wallet.sign(payment.transaction.toXDR());
+    // Approving can take minutes. If someone else paid meanwhile, we do not send this payment.
+    if (isPublic && !(await stillOurs(invoice.id))) return;
     app.say("payMessage", "Sending your payment. This can take a minute. Please keep this page open.");
-    sent = await contract.send(payment, signedXdr);
+    sent = { ...(await contract.send(payment, signedXdr)), invoiceId: invoice.id };
     await finish();
   }
 
@@ -146,7 +169,10 @@
         app.show("payArea", false);
         app.show("checkButton", true);
       } else {
+        const { invoiceId } = sent;
         sent = null;
+        // Two people can pay at the very same moment. The contract accepts only the first.
+        if (isPublic && error.code === "PAYMENT_FAILED" && !(await stillOurs(invoiceId, LOST))) return;
       }
       throw error;
     }
@@ -164,7 +190,15 @@
   });
   app.onClick("invoiceButton", "payMessage", "Looking...", findInvoice);
   app.onClick("priceButton", "payMessage", "Checking...", () => showPrice());
-  app.onClick("payButton", "payMessage", "Please wait...", pay);
+  app.onClick("payButton", "payMessage", "Please wait...", async () => {
+    try {
+      await pay();
+    } catch (error) {
+      if (!isTaken(error)) throw error;
+      if (app.state.invoice) skipped.add(app.state.invoice.id);
+      await showPrice(TAKEN);
+    }
+  });
   app.onClick("checkButton", "payMessage", "Checking...", finish);
   app.on("wallet", () => showPrice());
   app.on("balance", () => showPrice());
