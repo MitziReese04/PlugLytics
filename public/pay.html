@@ -6,7 +6,7 @@
   <meta name="description" content="Try a sample PlugLytics tuition payment on Stellar Testnet with free test money.">
   <title>Try a test payment | PlugLytics</title>
   <link rel="stylesheet" href="./styles.css?v=14">
-  <link rel="stylesheet" href="./tester.css?v=1">
+  <link rel="stylesheet" href="./tester.css?v=2">
 </head>
 <body class="marketing-page tester-page">
   <header class="marketing-nav" id="top">
@@ -30,6 +30,8 @@
     </section>
 
     <div class="tester-content">
+      <p class="tester-phone" id="phoneMessage" hidden>Please open this link on a laptop.</p>
+
       <section class="tester-warning" aria-label="Safety warning">
         <h2>Keep your wallet safe</h2>
         <p><strong>Never share your recovery phrase or secret key with anyone.</strong> We will never ask for them, and this page has no box for them. If someone asks you for them, it is a scam.</p>
@@ -156,6 +158,7 @@
     <span>Test payments run on Stellar Testnet only.</span>
     <a href="#top">Back to top</a>
   </footer>
+  <script src="./tester-phone.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
   <script src="./tester-config.js?v=2"></script>
