@@ -107,6 +107,6 @@ function main(fn) {
 }
 
 module.exports = {
-  CONTRACT_DIR, RPC_URL, NETWORK, WALLETS, XLM, run, stellar, publicKey, rpc, send, invoke, read, confirm, newInvoiceId,
+  CONTRACT_DIR, RPC_URL, HORIZON_URL, NETWORK, WALLETS, XLM, run, stellar, publicKey, rpc, send, invoke, read, confirm, newInvoiceId,
   loadState, saveState, requireState, main,
 };
