@@ -1,0 +1,157 @@
+// Talks to the tuition contract on Stellar Testnet through Stellar RPC.
+// It reads invoices, prepares transactions, and sends transactions that a wallet signed.
+// It never holds a wallet's secret key and cannot sign anything.
+const { toStroops, fromStroops } = require("../stellarHorizon");
+
+const SIGN_WITHIN_SECONDS = 300; // The admin has 5 minutes to approve.
+const MAX_FEE = 50000000n; // 5 XLM. Registering costs about 0.02, so above this something is wrong.
+const ANSWER_WITHIN_MS = 8000;
+
+// definite: true means the network certainly did not accept anything.
+class ContractError extends Error {
+  constructor(code, message, { definite = true, cause } = {}) {
+    super(message, { cause });
+    this.code = code;
+    this.definite = definite;
+  }
+}
+
+const CONTRACT_ERRORS = {
+  2: ["INVALID_INVOICE_ID", "The contract refused this invoice ID"],
+  3: ["ALREADY_REGISTERED", "This invoice is already registered in the contract"],
+  4: ["ASSET_NOT_ALLOWED", "The contract does not accept this asset"],
+  5: ["INVALID_AMOUNT", "The contract refused this amount"],
+};
+
+function fromSimulation(text) {
+  const match = /Error\(Contract, #(\d+)\)/.exec(String(text));
+  const [code, message] = (match && CONTRACT_ERRORS[match[1]]) || ["CONTRACT_REFUSED", "The contract refused this request"];
+  return new ContractError(code, message, { cause: text });
+}
+
+// The SDK is loaded here, not at the top, because Jest cannot load it (see stellarRefundSigner.js).
+// tests/contract-client.test.js checks this file with plain Node.
+function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), server = new sdk.rpc.Server(config.rpcUrl) } = {}) {
+  const { xdr, Address, Contract, Keypair, Transaction, TransactionBuilder, nativeToScVal, scValToNative } = sdk;
+  const assetNames = Object.fromEntries(Object.entries(config.assets).map(([name, id]) => [id, name]));
+
+  // Every question to the network gets a time limit, and one clear error.
+  async function ask(question) {
+    let timer;
+    const timeout = new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("no answer in time")), ANSWER_WITHIN_MS);
+    });
+    try {
+      return await Promise.race([question(), timeout]);
+    } catch (error) {
+      throw new ContractError("CONTRACT_UNAVAILABLE", "Stellar Testnet could not be reached. Try again in a moment.", { definite: false, cause: error });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Reads many invoices with one request. Invoices that are not registered are left out.
+  async function getInvoices(contractInvoiceIds) {
+    if (!contractInvoiceIds.length) return [];
+    const keys = contractInvoiceIds.map((id) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+      contract: new Address(config.contractId).toScAddress(),
+      key: xdr.ScVal.scvVec([nativeToScVal("Invoice", { type: "symbol" }), nativeToScVal(id, { type: "string" })]),
+      durability: xdr.ContractDataDurability.persistent,
+    })));
+    const { entries } = await ask(() => server.getLedgerEntries(...keys));
+    return entries.map((entry) => {
+      const { key, val } = entry.val.contractData;
+      const data = scValToNative(val);
+      return {
+        contractInvoiceId: String(scValToNative(key)[1]),
+        asset: assetNames[data.asset],
+        amount: fromStroops(data.amount_due),
+        amountPaid: fromStroops(data.paid),
+        registeredAt: new Date(Number(data.created_at) * 1000).toISOString(),
+      };
+    });
+  }
+
+  const registerCall = ({ contractInvoiceId, asset, amount }) => new Contract(config.contractId).call("register_invoice",
+    nativeToScVal(contractInvoiceId, { type: "string" }),
+    nativeToScVal(config.assets[asset], { type: "address" }),
+    nativeToScVal(toStroops(amount), { type: "i128" }));
+
+  // Asks what registering would cost. Sends nothing.
+  async function prepareRegistration(invoice) {
+    let account;
+    try {
+      account = await ask(() => server.getAccount(config.admin));
+    } catch (error) {
+      if (/account not found/i.test(String(error.cause && error.cause.message))) {
+        throw new ContractError("ADMIN_WALLET_EMPTY", "The contract's admin wallet has no test XLM");
+      }
+      throw error;
+    }
+    const unpriced = new TransactionBuilder(account, { fee: sdk.BASE_FEE, networkPassphrase: config.networkPassphrase })
+      .addOperation(registerCall(invoice)).setTimeout(SIGN_WITHIN_SECONDS).build();
+    const simulation = await ask(() => server.simulateTransaction(unpriced));
+    if (sdk.rpc.Api.isSimulationError(simulation)) throw fromSimulation(simulation.error);
+    if (simulation.restorePreamble) throw new ContractError("CONTRACT_NEEDS_RENEWAL", "The contract must be renewed before it can take invoices");
+    const transaction = sdk.rpc.assembleTransaction(unpriced, simulation).build();
+    if (BigInt(transaction.fee) > MAX_FEE) throw new ContractError("FEE_TOO_HIGH", "The Testnet network fee is unusually high right now. Try again later.");
+    return { transaction: transaction.toXDR(), maximumFee: fromStroops(BigInt(transaction.fee)) };
+  }
+
+  // The browser could send us anything. This accepts only: register exactly this invoice,
+  // in our contract, signed by the contract's admin wallet, for Testnet.
+  function checkRegistration(signedTransaction, invoice) {
+    const refuse = (message) => { throw new ContractError("WRONG_TRANSACTION", message); };
+    let transaction;
+    try {
+      transaction = TransactionBuilder.fromXDR(signedTransaction, config.networkPassphrase);
+    } catch (error) {
+      return refuse("The wallet did not return a valid signed transaction");
+    }
+    if (!(transaction instanceof Transaction)) return refuse("The wallet changed the transaction");
+    const [operation, ...others] = transaction.operations;
+    const expected = registerCall(invoice).body.invokeHostFunctionOp.hostFunction.toXDR("base64");
+    if (transaction.source !== config.admin || others.length || !operation || operation.type !== "invokeHostFunction"
+      || (operation.source && operation.source !== config.admin) || operation.func.toXDR("base64") !== expected) {
+      return refuse("The signed transaction does not match this invoice. The invoice may have changed, so please try again.");
+    }
+    const maxTime = Number(transaction.timeBounds && transaction.timeBounds.maxTime) * 1000;
+    if (!maxTime || maxTime > Date.now() + 2 * SIGN_WITHIN_SECONDS * 1000) return refuse("The signed transaction has no valid time limit");
+    if (maxTime <= Date.now()) throw new ContractError("EXPIRED", "The transaction was not approved within 5 minutes. Try again.");
+    const adminKey = Keypair.fromPublicKey(config.admin);
+    const signed = transaction.signatures.some((item) => {
+      try {
+        return adminKey.verify(transaction.hash(), item.signature);
+      } catch (error) {
+        return false;
+      }
+    });
+    if (!signed) throw new ContractError("WRONG_WALLET", "This was not signed with the contract's admin wallet on Testnet");
+    return { transaction, hash: Buffer.from(transaction.hash()).toString("hex"), expiresAt: new Date(maxTime).toISOString() };
+  }
+
+  // Returns when the network has it, or may have it. Throws a definite error when it was refused.
+  async function send({ transaction }) {
+    let answer;
+    try {
+      answer = await ask(() => server.sendTransaction(transaction));
+    } catch (error) {
+      return; // It may have arrived, so the caller checks the result instead of failing.
+    }
+    if (answer.status === "TRY_AGAIN_LATER") throw new ContractError("NETWORK_BUSY", "Stellar Testnet is busy. Wait a minute, then try again.");
+    if (answer.status === "ERROR") {
+      const reason = JSON.stringify(answer.errorResult || "", (key, value) => (typeof value === "bigint" ? String(value) : value));
+      throw new ContractError("NOT_ACCEPTED", "Stellar Testnet did not accept the transaction. Try again.", { cause: reason });
+    }
+  }
+
+  // "success", "failed" or "not_found", and the time of the newest ledger the network told us about.
+  async function getResult(hash) {
+    const answer = await ask(() => server.getTransaction(hash));
+    return { status: String(answer.status).toLowerCase(), networkTime: Number(answer.latestLedgerCloseTime) * 1000 };
+  }
+
+  return { getInvoices, prepareRegistration, checkRegistration, send, getResult };
+}
+
+module.exports = { ContractError, createContractClient, SIGN_WITHIN_SECONDS };

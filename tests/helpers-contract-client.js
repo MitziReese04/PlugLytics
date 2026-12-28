@@ -1,0 +1,110 @@
+// Run by tests/contract-client.test.js with plain Node, because Jest cannot load the Stellar SDK.
+// Uses throwaway keys and a stand-in network, so nothing is sent anywhere.
+const assert = require("node:assert");
+const sdk = require("@stellar/stellar-sdk");
+const { createContractClient } = require("../src/contract/client");
+const { loadContractConfig } = require("../src/contract/config");
+
+const admin = sdk.Keypair.random();
+const stranger = sdk.Keypair.random();
+const real = loadContractConfig({ CONTRACT_INVOICE_SECRET: "x".repeat(40) });
+const config = { ...real, admin: admin.publicKey() };
+const invoice = { contractInvoiceId: "PL-7K3M9QXA", asset: "XLM", amount: "12.5000000" };
+const answers = {};
+const client = createContractClient(config, {
+  sdk,
+  server: {
+    getAccount: async (address) => new sdk.Account(address, "1"),
+    simulateTransaction: async () => ({ error: "HostError: Error(Contract, #3)" }),
+    sendTransaction: async () => answers.send(),
+    getTransaction: async () => answers.result(),
+    getLedgerEntries: async () => answers.entries(),
+  },
+});
+
+// Builds what a wallet would sign, with optional changes.
+function signed({ changes = {}, signer = admin, source = admin.publicKey(), contractId = config.contractId, name = "register_invoice", seconds = 300, network = config.networkPassphrase, twice = false } = {}) {
+  const wanted = { ...invoice, ...changes };
+  const call = new sdk.Contract(contractId).call(name,
+    sdk.nativeToScVal(wanted.contractInvoiceId, { type: "string" }),
+    sdk.nativeToScVal(config.assets[wanted.asset], { type: "address" }),
+    sdk.nativeToScVal(BigInt(wanted.amount.replace(".", "")), { type: "i128" }));
+  const builder = new sdk.TransactionBuilder(new sdk.Account(source, "1"), { fee: "100000", networkPassphrase: network }).addOperation(call);
+  if (twice) builder.addOperation(call);
+  const transaction = builder.setTimeout(seconds).build();
+  if (signer) transaction.sign(signer);
+  return transaction;
+}
+const check = (options) => client.checkRegistration(signed(options).toXDR(), invoice);
+const refuses = (options, code) => assert.throws(() => check(options), (error) => error.code === code && error.definite, JSON.stringify(options));
+
+const tests = {
+  "accepts exactly the registration we asked for"() {
+    const transaction = signed();
+    const result = client.checkRegistration(transaction.toXDR(), invoice);
+    assert.equal(result.hash, Buffer.from(transaction.hash()).toString("hex"));
+    assert.ok(Date.parse(result.expiresAt) > Date.now());
+  },
+  "refuses another invoice, asset, amount, contract or function"() {
+    refuses({ changes: { contractInvoiceId: "PL-ZZZZZZZZ" } }, "WRONG_TRANSACTION");
+    refuses({ changes: { asset: "USDC" } }, "WRONG_TRANSACTION");
+    refuses({ changes: { amount: "0.0000001" } }, "WRONG_TRANSACTION");
+    refuses({ contractId: config.assets.XLM }, "WRONG_TRANSACTION");
+    refuses({ name: "upgrade" }, "WRONG_TRANSACTION");
+    refuses({ twice: true }, "WRONG_TRANSACTION");
+    assert.throws(() => client.checkRegistration("not a transaction", invoice), (error) => error.code === "WRONG_TRANSACTION");
+  },
+  "refuses another wallet, a missing signature or another network"() {
+    refuses({ source: stranger.publicKey(), signer: stranger }, "WRONG_TRANSACTION");
+    refuses({ signer: stranger }, "WRONG_WALLET");
+    refuses({ signer: null }, "WRONG_WALLET");
+    refuses({ network: sdk.Networks.PUBLIC }, "WRONG_WALLET");
+  },
+  "refuses a transaction without a short time limit"() {
+    refuses({ seconds: 0 }, "WRONG_TRANSACTION");
+    refuses({ seconds: 86400 }, "WRONG_TRANSACTION");
+  },
+  async "explains when the contract already has the invoice"() {
+    await assert.rejects(client.prepareRegistration(invoice), (error) => error.code === "ALREADY_REGISTERED");
+  },
+  async "a refused transaction is certain, a lost connection is not an error"() {
+    const ready = client.checkRegistration(signed().toXDR(), invoice);
+    answers.send = () => ({ status: "ERROR", errorResult: { big: 1n } });
+    await assert.rejects(client.send(ready), (error) => error.code === "NOT_ACCEPTED" && error.definite);
+    answers.send = () => ({ status: "TRY_AGAIN_LATER" });
+    await assert.rejects(client.send(ready), (error) => error.code === "NETWORK_BUSY");
+    answers.send = () => { throw new Error("connection lost"); };
+    await client.send(ready);
+    answers.send = () => ({ status: "PENDING" });
+    await client.send(ready);
+  },
+  async "reads the result of a transaction"() {
+    answers.result = () => ({ status: "NOT_FOUND", latestLedgerCloseTime: "1800000000" });
+    assert.deepEqual(await client.getResult("a"), { status: "not_found", networkTime: 1800000000000 });
+  },
+  async "reads invoices from the contract, and reports an unreachable network"() {
+    const { xdr, nativeToScVal, Address } = sdk;
+    const val = nativeToScVal({ amount_due: 125000000n, asset: new Address(config.assets.USDC), created_at: 1800000000n, paid: 10000000n, payers: {}, refunded: 0n });
+    const key = xdr.ScVal.scvVec([nativeToScVal("Invoice", { type: "symbol" }), nativeToScVal(invoice.contractInvoiceId, { type: "string" })]);
+    answers.entries = () => ({ entries: [{ val: { contractData: { key, val } } }] });
+    assert.deepEqual(await client.getInvoices([invoice.contractInvoiceId]), [{
+      contractInvoiceId: "PL-7K3M9QXA", asset: "USDC", amount: "12.5000000", amountPaid: "1.0000000", registeredAt: "2027-01-15T08:00:00.000Z",
+    }]);
+    answers.entries = () => { throw new Error("offline"); };
+    await assert.rejects(client.getInvoices(["PL-7K3M9QXA"]), (error) => error.code === "CONTRACT_UNAVAILABLE" && !error.definite);
+    assert.deepEqual(await client.getInvoices([]), []);
+  },
+};
+
+(async () => {
+  const results = [];
+  for (const [name, run] of Object.entries(tests)) {
+    try {
+      await run();
+      results.push({ name, error: null });
+    } catch (error) {
+      results.push({ name, error: error.stack });
+    }
+  }
+  console.log(JSON.stringify(results));
+})();
