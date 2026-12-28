@@ -419,10 +419,24 @@ const seed = db.transaction(() => {
     `${currentTerm.start_date}T09:00:00Z`,
     `${currentTerm.end_date}T23:59:00Z`
   );
-  // Six invoices of 5 USD (5 USDC or 12.5 XLM), to try payments through the contract.
-  // Free test USDC comes in small amounts, so these must be small too.
-  for (let i = 0; i < 6; i += 1) {
-    addInvoice.run(demoStudent.id, currentTerm.id, 5, `${currentTerm.start_date}T09:00:00Z`, `${currentTerm.end_date}T23:59:00Z`);
+  // Small invoices of 5 USD (5 USDC or 12.5 XLM), to try payments through the contract.
+  // Every use has its own student accounts, so people never pay each other's invoices.
+  // An invoice that was paid on one computer is paid everywhere, because the contract is
+  // shared. Add new groups only at the end: the invoice IDs must never change.
+  const studentByEmail = db.prepare("SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.email = ?");
+  const smallInvoiceGroups = [
+    { first: 1, last: 1, each: 6 }, // student@: tests on a developer's computer
+    { first: 2, last: 31, each: 2 }, // student2@ to student31@: 30 testers, one XLM and one USDC
+    { first: 32, last: 32, each: 6 }, // student32@: the phone test
+    { first: 33, last: 33, each: 6 }, // student33@: our own checks on the live website
+  ];
+  for (const { first, last, each } of smallInvoiceGroups) {
+    for (let number = first; number <= last; number += 1) {
+      const student = studentByEmail.get(`student${number === 1 ? "" : number}@pluglytics.local`);
+      for (let i = 0; i < each; i += 1) {
+        addInvoice.run(student.id, currentTerm.id, 5, `${currentTerm.start_date}T09:00:00Z`, `${currentTerm.end_date}T23:59:00Z`);
+      }
+    }
   }
 
   const addRating = db.prepare(

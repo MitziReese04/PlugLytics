@@ -14,10 +14,10 @@ describe("seeded scholarships", () => {
     expect(table).toBeUndefined();
   });
 
-  test("38 students (ID divisible by 13) have the 500 merit scholarship on every invoice", () => {
+  test("38 students (ID divisible by 13) have the 500 merit scholarship on every tuition invoice", () => {
     expect(scholarshipStudentIds).toHaveLength(38);
     const rows = db.prepare(`
-      SELECT student_id, COUNT(*) AS invoices,
+      SELECT student_id, SUM(amount <> 5) AS invoices, SUM(amount = 5) AS small,
              SUM(scholarship_amount = ? AND scholarship_type = ? AND scholarship_name = ?) AS with_scholarship
       FROM invoices
       WHERE student_id IN (${scholarshipStudentIds.map(() => "?").join(",")})
@@ -28,6 +28,8 @@ describe("seeded scholarships", () => {
     for (const row of rows) {
       expect(row.invoices).toBe(termCount);
       expect(row.with_scholarship).toBe(termCount);
+      // student12@ and student25@ are also testers, with two small invoices without a scholarship.
+      expect(row.small).toBe([13, 26].includes(row.student_id) ? 2 : 0);
     }
   });
 
