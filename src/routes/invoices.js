@@ -51,6 +51,7 @@ const hasRecordedPayment = db.prepare("SELECT 1 FROM payments WHERE invoice_id =
 const hasCompletedRequest = db.prepare(
   "SELECT 1 FROM payment_requests WHERE invoice_id = ? AND status = 'completed' LIMIT 1"
 );
+const recordedPayments = db.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE invoice_id = ?");
 const findPendingRequest = db.prepare(
   "SELECT id FROM payment_requests WHERE invoice_id = ? AND status = 'pending' AND expires_at > ? LIMIT 1"
 );
@@ -111,6 +112,12 @@ function lockReason(invoiceId) {
   return null;
 }
 
+// What the student still has to pay, before any contract payment.
+function outstanding(row) {
+  if (hasCompletedRequest.get(row.id)) return 0;
+  return Math.max(0, Math.round((row.final_amount - recordedPayments.get(row.id).total) * 100) / 100);
+}
+
 function withEditable(row) {
   const reason = lockReason(row.id);
   return {
@@ -120,6 +127,7 @@ function withEditable(row) {
     termName: row.term_name,
     editable: reason === null,
     lockReason: reason,
+    outstanding: outstanding(row),
     contract: contractService.find(row.id),
   };
 }

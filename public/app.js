@@ -1584,6 +1584,7 @@ async function loadInvoiceList() {
     const result = await api(`/invoices?${params.toString()}`);
     adminInvoices.total = result.meta.total;
     adminInvoices.pageSize = result.meta.pageSize || adminInvoices.pageSize;
+    adminInvoices.contract = result.meta.contract;
     renderInvoiceList(result.data);
   } catch (error) {
     byId("adminInvoiceRows").innerHTML = "";
@@ -1599,7 +1600,7 @@ function renderInvoiceList(rows) {
   byId("adminInvoicesNext").disabled = adminInvoices.page >= pages;
   const body = byId("adminInvoiceRows");
   if (!rows.length) {
-    body.innerHTML = `<tr><td colspan="7" class="muted-cell">No invoices match these filters.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="8" class="muted-cell">No invoices match these filters.</td></tr>`;
     return;
   }
   body.innerHTML = rows.map((row) => {
@@ -1608,7 +1609,10 @@ function renderInvoiceList(rows) {
       : `<span class="invoice-status invoice-status-partial">${escapeHtml(LOCK_LABELS[row.lockReason] || "Locked")}</span>`;
     const action = row.editable
       ? `<button type="button" class="outline-button" data-edit-invoice="${escapeHtml(row.id)}">Edit</button>`
-      : `<span class="muted-cell">—</span>`;
+      : "";
+    const register = ContractAdmin.canRegister(row, adminInvoices.contract)
+      ? `<button type="button" data-register-invoice="${escapeHtml(row.id)}" aria-label="Register invoice ${escapeHtml(row.id)} in the contract">Register</button>`
+      : "";
     return `<tr>
       <td>${escapeHtml(row.id)}</td>
       <td>${escapeHtml(row.studentNumber)} <small class="muted-cell">${escapeHtml(row.studentName)}</small></td>
@@ -1616,7 +1620,8 @@ function renderInvoiceList(rows) {
       <td>${escapeHtml(formatAmount(row.basePrice, row.currency))}</td>
       <td><strong>${escapeHtml(formatAmount(row.finalAmount, row.currency))}</strong></td>
       <td>${status}</td>
-      <td class="action-cell">${action}</td>
+      <td>${ContractAdmin.statusHtml(row, adminInvoices.contract)}</td>
+      <td class="action-cell">${action || register ? `${action} ${register}` : `<span class="muted-cell">—</span>`}</td>
     </tr>`;
   }).join("");
 }
