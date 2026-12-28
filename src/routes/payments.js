@@ -321,7 +321,7 @@ async function createPaymentRequest(req, res) {
 // and the latest Stellar payment request for each (so the dashboard can resume
 // a pending one). Invoice status: due (nothing paid), partial, or settled.
 const listStudentInvoices = db.prepare(`
-  SELECT i.id, t.code AS term_code, t.name AS term_name, i.currency, i.final_amount, i.due_at,
+  SELECT i.id, i.student_id, i.term_id, i.issued_at, t.code AS term_code, t.name AS term_name, i.currency, i.final_amount, i.due_at,
          ROUND(COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id), 0), 2) AS recorded
   FROM invoices i
   JOIN terms t ON t.id = i.term_id
@@ -395,16 +395,23 @@ router.get("/", authenticateOrApiKey("admin"), (req, res) => {
   });
 });
 
-router.get("/invoices", authenticate, authorize("student"), (req, res) => {
+router.get("/invoices", authenticate, authorize("student"), async (req, res) => {
   const studentId = studentIdFor(req.user.id);
   if (studentId === null) return sendSuccess(res, [], { total: 0 });
 
-  const invoices = listStudentInvoices.all(studentId).map((invoice) => {
+  const rows = listStudentInvoices.all(studentId);
+  const contractState = await contractService.sync(rows);
+  const invoices = rows.map((invoice) => {
+    const contract = contractService.find(invoice.id);
     const paidThroughStellar = Boolean(hasCompletedRequest.get(invoice.id));
-    const outstanding = paidThroughStellar ? 0 : Math.max(0, Math.round((invoice.final_amount - invoice.recorded) * 100) / 100);
+    let outstanding = paidThroughStellar ? 0 : Math.max(0, Math.round((invoice.final_amount - invoice.recorded) * 100) / 100);
+    // The contract holds what was due at registration, and what was paid since then.
+    const contractPart = contract.amountPaid ? Number(contract.amountPaid) / Number(contract.amount) : 0;
+    if (contract.status === "paid") outstanding = 0;
+    else if (contractPart > 0) outstanding = Math.max(0.01, Math.round(outstanding * (1 - contractPart) * 100) / 100);
     let status = "partial";
     if (outstanding <= 0) status = "settled";
-    else if (invoice.recorded <= 0) status = "due";
+    else if (invoice.recorded <= 0 && contractPart === 0) status = "due";
     const latest = latestRequestFor.get(invoice.id);
     return {
       id: invoice.id,
@@ -416,6 +423,10 @@ router.get("/invoices", authenticate, authorize("student"), (req, res) => {
       outstanding: outstanding.toFixed(2),
       dueAt: invoice.due_at,
       status,
+      contract: {
+        status: contract.status, contractInvoiceId: contract.contractInvoiceId || null,
+        asset: contract.asset || null, amount: contract.amount || null, amountPaid: contract.amountPaid || null,
+      },
       latestPaymentRequest: latest
         ? {
           id: latest.id,
@@ -429,7 +440,7 @@ router.get("/invoices", authenticate, authorize("student"), (req, res) => {
         : null,
     };
   });
-  return sendSuccess(res, invoices, { total: invoices.length });
+  return sendSuccess(res, invoices, { total: invoices.length, extra: { contract: contractState } });
 });
 
 // Returns a payment request. While it is pending, checks Horizon first and

@@ -5,8 +5,9 @@ const { authenticate, authorize } = require("../middleware/auth");
 const { sendSuccess, sendError } = require("../utils/envelope");
 const { loadPaymentPolicy, checkAmountLimits } = require("../paymentPolicy");
 const { RateUnavailableError } = require("../stellarQuotes");
-const { loadContractConfig, ContractConfigError } = require("../contract/config");
+const { loadContractConfig } = require("../contract/config");
 const { ContractError, createContractClient } = require("../contract/client");
+const { sendContractError } = require("../contract/httpErrors");
 const { contractInvoiceId } = require("../contract/invoiceId");
 const { contractAmount } = require("../contract/rate");
 const service = require("../contract/service");
@@ -28,8 +29,6 @@ const findInvoice = db.prepare(`
   FROM invoices i WHERE i.id = ?
 `);
 
-const HTTP_STATUS = { CONTRACT_UNAVAILABLE: 502, NETWORK_BUSY: 503, NOT_ACCEPTED: 502, WRONG_TRANSACTION: 422, WRONG_WALLET: 422 };
-
 // Every route: turns known problems into clear answers.
 const handle = (run) => async (req, res, next) => {
   try {
@@ -38,11 +37,9 @@ const handle = (run) => async (req, res, next) => {
     if (!invoice) return sendError(res, 404, "INVOICE_NOT_FOUND", "No invoice has that ID");
     return await run(req, res, invoice, loadContractConfig());
   } catch (error) {
-    if (error instanceof ContractError) return sendError(res, HTTP_STATUS[error.code] || 409, error.code, error.message);
-    if (error instanceof ContractConfigError) return sendError(res, 503, "CONTRACT_NOT_CONFIGURED", "Contract payments are not set up on this server");
     if (error instanceof RateUnavailableError) return sendError(res, 422, "RATE_UNAVAILABLE", error.message);
     if (error.problems) return sendError(res, 503, "PAYMENT_POLICY_INVALID", "The payment policy settings on this server are invalid", { problems: error.problems });
-    return next(error);
+    return sendContractError(res, error) || next(error);
   }
 };
 
