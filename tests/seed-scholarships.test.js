@@ -28,7 +28,7 @@ describe("seeded scholarships", () => {
     for (const row of rows) {
       expect(row.invoices).toBe(termCount);
       expect(row.with_scholarship).toBe(termCount);
-      // student12@ and student25@ are also testers, with two small invoices without a scholarship.
+      // student11@ and student24@ are also testers, with two small invoices without a scholarship.
       expect(row.small).toBe([13, 26].includes(row.student_id) ? 2 : 0);
     }
   });

@@ -18,7 +18,9 @@ const client = createContractClient(config, {
     simulateTransaction: async () => ({ error: "HostError: Error(Contract, #3)" }),
     sendTransaction: async () => answers.send(),
     getTransaction: async () => answers.result(),
-    getLedgerEntries: async () => answers.entries(),
+    getLedgerEntries: async (...keys) => answers.entries(keys),
+    getEvents: async (question) => answers.events(question),
+    getHealth: async () => ({ oldestLedger: 10, latestLedger: 900 }),
   },
 });
 
@@ -148,6 +150,37 @@ const tests = {
     answers.entries = () => { throw new Error("offline"); };
     await assert.rejects(client.getInvoices(["PL-7K3M9QXA"]), (error) => error.code === "CONTRACT_UNAVAILABLE" && !error.definite);
     assert.deepEqual(await client.getInvoices([]), []);
+  },
+  async "asks for at most 100 invoices at a time, and tells the newest ledger"() {
+    const sizes = [];
+    answers.entries = (keys) => { sizes.push(keys.length); return { entries: [], latestLedger: 500 + sizes.length }; };
+    assert.deepEqual(await client.readInvoices(Array(230).fill("PL-7K3M9QXA")), { invoices: [], ledger: 503 });
+    assert.deepEqual(sizes, [100, 100, 30]);
+  },
+  async "reads payment events, only of our contract"() {
+    const { nativeToScVal, Address } = sdk;
+    let question;
+    answers.events = (asked) => {
+      question = asked;
+      return { latestLedger: 900, cursor: String(800n << 32n) + "-0000000001", events: [{
+        id: "7-1", ledger: 799, ledgerClosedAt: "2026-12-28T18:09:36Z", txHash: "a".repeat(64),
+        topic: [nativeToScVal("payment_received", { type: "symbol" }), nativeToScVal("PL-7K3M9QXA", { type: "string" }), new Address(stranger.publicKey()).toScVal()],
+        value: nativeToScVal({ amount: 50000000n, asset: new Address(config.assets.USDC) }),
+      }] };
+    };
+    assert.deepEqual(await client.readPayments({ startLedger: 20 }), { scannedTo: 800, newest: 900, cursor: String(800n << 32n) + "-0000000001", events: [{
+      id: "7-1", contractInvoiceId: "PL-7K3M9QXA", payer: stranger.publicKey(), asset: "USDC", amount: "5.0000000", txHash: "a".repeat(64), ledger: 799, paidAt: "2026-12-28T18:09:36.000Z",
+    }] });
+    assert.equal(question.startLedger, 20);
+    assert.deepEqual(question.filters[0].contractIds, [config.contractId]);
+    await client.readPayments({ cursor: "5-1" });
+    assert.equal(question.cursor, "5-1");
+    assert.ok(!("startLedger" in question)); // The network refuses both together.
+    answers.events = () => { throw Object.assign(new Error("startLedger must be within the ledger range: 10 - 900"), { code: -32600 }); };
+    await assert.rejects(client.readPayments({ cursor: "5-1" }), (error) => error.code === "POSITION_TOO_OLD");
+    answers.events = () => { throw new Error("offline"); };
+    await assert.rejects(client.readPayments({ cursor: "5-1" }), (error) => error.code === "CONTRACT_UNAVAILABLE");
+    assert.deepEqual(await client.getLedgers(), { oldest: 10, newest: 900 });
   },
 };
 

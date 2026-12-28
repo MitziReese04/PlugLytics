@@ -60,16 +60,16 @@ function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), s
     }
   }
 
-  // Reads many invoices with one request. Invoices that are not registered are left out.
-  async function getInvoices(contractInvoiceIds) {
-    if (!contractInvoiceIds.length) return [];
+  // Reads up to 100 invoices with one request. Invoices that are not registered are left out.
+  // ledger: the moment of the network (a ledger is a "page", one about every 5 seconds).
+  async function readPage(contractInvoiceIds) {
     const keys = contractInvoiceIds.map((id) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
       contract: new Address(config.contractId).toScAddress(),
       key: xdr.ScVal.scvVec([nativeToScVal("Invoice", { type: "symbol" }), nativeToScVal(id, { type: "string" })]),
       durability: xdr.ContractDataDurability.persistent,
     })));
-    const { entries } = await ask(() => server.getLedgerEntries(...keys));
-    return entries.map((entry) => {
+    const { entries, latestLedger } = await ask(() => server.getLedgerEntries(...keys));
+    const invoices = entries.map((entry) => {
       const { key, val } = entry.val.contractData;
       const data = scValToNative(val);
       return {
@@ -80,6 +80,53 @@ function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), s
         registeredAt: new Date(Number(data.created_at) * 1000).toISOString(),
       };
     });
+    return { invoices, ledger: latestLedger };
+  }
+
+  async function readInvoices(contractInvoiceIds) {
+    const invoices = [];
+    let ledger = 0;
+    for (let start = 0; start < contractInvoiceIds.length; start += 100) {
+      const page = await readPage(contractInvoiceIds.slice(start, start + 100));
+      invoices.push(...page.invoices);
+      ledger = Math.max(ledger, page.ledger);
+    }
+    return { invoices, ledger };
+  }
+  const getInvoices = async (contractInvoiceIds) => (await readInvoices(contractInvoiceIds)).invoices;
+
+  // Reads payment events after a saved cursor, or from a ledger the first time.
+  // scannedTo: every event up to this ledger was read. newest: the network's newest ledger.
+  async function readPayments({ cursor, startLedger }) {
+    const { events, cursor: next, latestLedger } = await ask(() => server.getEvents({
+      ...(cursor ? { cursor } : { startLedger }),
+      filters: [{ type: "contract", contractIds: [config.contractId], topics: [[nativeToScVal("payment_received", { type: "symbol" }).toXDR("base64"), "*", "*"]] }],
+      limit: 1000,
+    })).catch((error) => {
+      if (/within the ledger range/i.test(String(error.cause && error.cause.message))) {
+        throw new ContractError("POSITION_TOO_OLD", "The network no longer keeps events from this position");
+      }
+      throw error;
+    });
+    return {
+      cursor: next,
+      scannedTo: Number(BigInt(next.split("-")[0]) >> 32n),
+      newest: latestLedger,
+      events: events.map((event) => {
+        const [, contractInvoiceId, payer] = event.topic.map((item) => scValToNative(item));
+        const { amount, asset } = scValToNative(event.value);
+        return {
+          id: event.id, contractInvoiceId: String(contractInvoiceId), payer, asset: assetNames[asset], amount: fromStroops(amount),
+          txHash: event.txHash, ledger: event.ledger, paidAt: new Date(event.ledgerClosedAt).toISOString(),
+        };
+      }),
+    };
+  }
+
+  // The oldest and newest ledger that the network can still tell us about.
+  async function getLedgers() {
+    const { oldestLedger, latestLedger } = await ask(() => server.getHealth());
+    return { oldest: oldestLedger, newest: latestLedger };
   }
 
   const registerCall = ({ contractInvoiceId, asset, amount }) => new Contract(config.contractId).call("register_invoice",
@@ -235,7 +282,7 @@ function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), s
   }
 
   return {
-    getInvoices, prepareRegistration, checkRegistration, preparePayment, checkPayment, prepareUsdcPermission, checkUsdcPermission, send, getResult,
+    getInvoices, readInvoices, readPayments, getLedgers, prepareRegistration, checkRegistration, preparePayment, checkPayment, prepareUsdcPermission, checkUsdcPermission, send, getResult,
   };
 }
 

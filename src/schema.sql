@@ -357,6 +357,46 @@ CREATE TABLE IF NOT EXISTS contract_invoices (
   FOREIGN KEY (invoice_id) REFERENCES invoices(id)
 );
 
+-- Every payment event that the watcher read from the contract. The network's own event ID
+-- is the key, so an event that is read again is never recorded twice.
+CREATE TABLE IF NOT EXISTS contract_events (
+  id TEXT PRIMARY KEY,
+  contract_id TEXT NOT NULL,
+  contract_invoice_id TEXT NOT NULL,
+  payer TEXT NOT NULL,
+  asset TEXT NOT NULL CHECK(asset IN ('XLM','USDC')),
+  amount TEXT NOT NULL CHECK(amount GLOB '[0-9]*.[0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND amount NOT GLOB '*[^0-9.]*'),
+  tx_hash TEXT NOT NULL,
+  ledger INTEGER NOT NULL,
+  paid_at TEXT NOT NULL,
+  recorded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contract_events_invoice ON contract_events(contract_invoice_id);
+
+-- Where the watcher continues after a restart.
+CREATE TABLE IF NOT EXISTS contract_positions (
+  contract_id TEXT PRIMARY KEY,
+  cursor TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- One row for each invoice that is fully paid through the contract. The invoice is the key,
+-- so it is confirmed once, and its webhook is saved once, in the same step.
+CREATE TABLE IF NOT EXISTS contract_payments (
+  invoice_id INTEGER PRIMARY KEY,
+  payment_id TEXT NOT NULL UNIQUE,
+  -- event: we read the payment event. contract: the event was gone (the network keeps events
+  -- for about 7 days), but the contract says that the invoice is paid.
+  found_by TEXT NOT NULL CHECK(found_by IN ('event','contract')),
+  payer TEXT,
+  tx_hash TEXT,
+  ledger INTEGER,
+  paid_at TEXT,
+  confirmed_at TEXT NOT NULL,
+  CHECK((found_by = 'event') = (tx_hash IS NOT NULL)),
+  FOREIGN KEY (invoice_id) REFERENCES invoices(id)
+);
+
 -- Customer (school) API keys: read-only, scoped to one school's payments
 -- (see "Customer API keys" in docs/stellar/payments-api.md). Only a SHA-256 hash
 -- of each key is stored; the key itself is shown once, when it is created.

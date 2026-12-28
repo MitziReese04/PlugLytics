@@ -6,6 +6,6 @@ const output = execFileSync(process.execPath, [path.join(__dirname, "helpers-con
 const results = JSON.parse(output.trim().split("\n").pop());
 
 describe("contract client", () => {
-  test("all checks ran", () => expect(results).toHaveLength(12));
+  test("all checks ran", () => expect(results).toHaveLength(14));
   test.each(results.map(({ name, error }) => [name, error]))("%s", (name, error) => expect(error).toBeNull());
 });

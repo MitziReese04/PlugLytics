@@ -6,8 +6,8 @@ const db = require("../db");
 // Older databases (and the demo copy on Vercel) may not have the tables yet.
 // schema.sql only creates what is missing and never changes existing data.
 function ensureContractTables() {
-  const found = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'contract_invoices'").get();
-  if (!found) db.exec(fs.readFileSync(path.join(__dirname, "../schema.sql"), "utf8"));
+  const found = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('contract_invoices', 'contract_events', 'contract_positions', 'contract_payments')").get().n;
+  if (found < 4) db.exec(fs.readFileSync(path.join(__dirname, "../schema.sql"), "utf8"));
 }
 ensureContractTables();
 
@@ -27,8 +27,51 @@ const saveFromContract = db.prepare(`
 `);
 const releaseSubmitting = db.prepare("DELETE FROM contract_invoices WHERE invoice_id = ? AND status = 'submitting' AND tx_hash = ?");
 
+const insertEvent = db.prepare(`
+  INSERT OR IGNORE INTO contract_events (id, contract_id, contract_invoice_id, payer, asset, amount, tx_hash, ledger, paid_at, recorded_at)
+  VALUES (@id, @contractId, @contractInvoiceId, @payer, @asset, @amount, @txHash, @ledger, @paidAt, @now)
+`);
+const findPosition = db.prepare("SELECT cursor FROM contract_positions WHERE contract_id = ?");
+const savePosition = db.prepare(`
+  INSERT INTO contract_positions (contract_id, cursor, updated_at) VALUES (?, ?, ?)
+  ON CONFLICT(contract_id) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at
+`);
+const deletePosition = db.prepare("DELETE FROM contract_positions WHERE contract_id = ?");
+
+// Saves the events and the new position together. If the server stops in between, neither is
+// saved, and the same events are read again. Returns the events that were new.
+const recordEvents = db.transaction(({ contractId, events, cursor }) => {
+  const now = new Date().toISOString();
+  const added = events.filter((event) => insertEvent.run({ ...event, contractId, now }).changes === 1);
+  savePosition.run(contractId, cursor, now);
+  return added;
+});
+
+const eventsOf = db.prepare("SELECT * FROM contract_events WHERE contract_id = ? AND contract_invoice_id = ? ORDER BY id");
+const eventIds = db.prepare("SELECT DISTINCT contract_invoice_id AS id FROM contract_events WHERE contract_id = ?");
+const unconfirmed = db.prepare(`
+  SELECT ci.* FROM contract_invoices ci LEFT JOIN contract_payments cp ON cp.invoice_id = ci.invoice_id
+  WHERE ci.contract_id = ? AND cp.invoice_id IS NULL
+`);
+const findPayment = db.prepare("SELECT * FROM contract_payments WHERE invoice_id = ?");
+const findPaymentById = db.prepare("SELECT * FROM contract_payments WHERE payment_id = ?");
+const insertPayment = db.prepare(`
+  INSERT OR IGNORE INTO contract_payments (invoice_id, payment_id, found_by, payer, tx_hash, ledger, paid_at, confirmed_at)
+  VALUES (@invoiceId, @paymentId, @foundBy, @payer, @txHash, @ledger, @paidAt, @now)
+`);
+
 module.exports = {
   ensureContractTables,
+  recordEvents,
+  position: (contractId) => findPosition.get(contractId)?.cursor || null,
+  forgetPosition: (contractId) => deletePosition.run(contractId),
+  eventsOf: (contractId, contractInvoiceId) => eventsOf.all(contractId, contractInvoiceId),
+  eventIds: (contractId) => eventIds.all(contractId).map((row) => row.id),
+  unconfirmed: (contractId) => unconfirmed.all(contractId),
+  findPayment: (invoiceId) => findPayment.get(invoiceId),
+  findPaymentById: (paymentId) => findPaymentById.get(paymentId),
+  // true only the first time, so what follows happens once.
+  insertPayment: (row) => insertPayment.run({ ...row, now: new Date().toISOString() }).changes === 1,
   find: (invoiceId) => findRow.get(invoiceId),
   insertSubmitting: (row) => insertSubmitting.run(row),
   saveFromContract: (row) => saveFromContract.run(row),
