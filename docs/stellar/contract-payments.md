@@ -22,6 +22,17 @@ The website and the server never see a wallet's secret key.
 
 A wallet needs a one-time permission (a trustline) before it can hold USDC. When it is missing, the page offers **Allow USDC**. Free test USDC: <https://faucet.circle.com>, choose Stellar Testnet.
 
+### With a phone
+
+The student clicks **Pay with my phone**. There are two ways:
+
+- **Payment link (SEP-7).** The student pastes the public address of the phone wallet. The page shows a QR code and a link (`web+stellar:tx?...`) that hold the whole payment, ready to approve. The wallet app signs it and sends it to Stellar itself. The page sees the result in the contract. A code works for 5 minutes. The address is needed first, because a contract payment is prepared for one wallet.
+- **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. This option is hidden until `WALLETCONNECT_PROJECT_ID` is set. The dashboard may then contact WalletConnect's relay, and no other page may.
+
+**What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can sign our contract payment through SEP-7, so WalletConnect is the backup.
+
+### With a memo
+
 An invoice that is not registered shows **Pay with a memo**, the older way to pay, which stays as a backup.
 
 ## Paid automatically: the watcher
