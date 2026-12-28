@@ -59,6 +59,7 @@
       show(address ? [["Your wallet", address]] : []);
       element("registerSubmit").hidden = true;
       element("registerConnect").textContent = address ? "Use another wallet" : "Connect admin wallet";
+      element("registerConnect").classList.toggle("outline-button", Boolean(address));
     }
 
     function open(id) {
@@ -69,7 +70,7 @@
       busy(false);
       clear();
       say(address ? "" : "First, connect the contract's admin wallet. It must be on Testnet.");
-      element("registerPanel").scrollIntoView({ block: "nearest" });
+      element("registerPanel").scrollIntoView({ block: "start" });
       return address ? prepare() : undefined;
     }
 
