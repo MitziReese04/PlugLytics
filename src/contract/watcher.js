@@ -154,7 +154,7 @@ function startWatcher({ intervalMs = CHECK_EVERY_MS, log = (message) => console.
     log("Off, because CONTRACT_INVOICE_SECRET is not set.");
     return null;
   }
-  const watcher = createWatcher({ config, client: createContractClient(config), log });
+  let watcher = null;
   const position = store.position(config.contractId);
   log(position ? `Started. Continues after ledger ${ledgerOf(position)}.` : "Started for the first time. Reads the last 7 days.");
   let stopped = false;
@@ -162,6 +162,8 @@ function startWatcher({ intervalMs = CHECK_EVERY_MS, log = (message) => console.
   let problem = null;
   const run = async () => {
     try {
+      // Made here, so a problem with loading the SDK is logged and tried again too.
+      if (!watcher) watcher = createWatcher({ config, client: await createContractClient(config), log });
       await watcher.check();
       if (problem) log("Working again.");
       problem = null;
@@ -198,9 +200,12 @@ function checkDuringVisit(invoiceIds, { env = process.env, now = Date.now() } = 
   const config = contractConfigOrNull(env);
   if (!config) return Promise.resolve();
   lastVisit = now;
-  const watcher = createWatcher({ config, client: createContractClient(config), log: (message) => console.log(`[watcher] ${message}`) });
-  watcher.skipFullCheck(); // The page asks the contract about its own invoices.
-  visit = watcher.check({ timeLimitMs: VERCEL_TIME_LIMIT_MS })
+  const run = async () => {
+    const watcher = createWatcher({ config, client: await createContractClient(config), log: (message) => console.log(`[watcher] ${message}`) });
+    watcher.skipFullCheck(); // The page asks the contract about its own invoices.
+    await watcher.check({ timeLimitMs: VERCEL_TIME_LIMIT_MS });
+  };
+  visit = run()
     .catch((error) => console.log(`[watcher] ${error.message}`))
     .then(() => { visit = null; });
   return visit;

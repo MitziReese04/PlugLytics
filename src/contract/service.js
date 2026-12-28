@@ -51,7 +51,7 @@ async function sync(invoices) {
   const config = contractConfigOrNull();
   if (!config) return { enabled: false, available: false };
   try {
-    const client = createContractClient(config);
+    const client = await createContractClient(config);
     const byContractId = new Map(invoices.map((invoice) => {
       const row = store.find(invoice.id);
       return [row ? row.contract_invoice_id : contractInvoiceId(invoice, config), invoice.id];

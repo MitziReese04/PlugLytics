@@ -3,8 +3,9 @@
 //
 // This is the only code that sends money. It is TESTNET ONLY: it refuses any
 // network passphrase other than Stellar's testnet one. The Stellar SDK is loaded
-// only here, and only when a refund is actually sent (Jest cannot load the SDK's
-// ESM-only dependency, so the tests replace this module with a fake).
+// only when a refund is actually sent (Jest cannot load the SDK, so the tests
+// replace this module with a fake).
+const { loadStellarSdk } = require("./stellarSdk");
 
 const TX_TIMEOUT_SECONDS = 180;
 const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
@@ -12,8 +13,8 @@ const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
 class RefundSendError extends Error {
   // definite: true means the transaction was certainly NOT applied, so it is safe
   // to try again. false means the outcome is unknown (for example a timeout).
-  constructor(message, { definite, codes = null } = {}) {
-    super(message);
+  constructor(message, { definite, codes = null, cause } = {}) {
+    super(message, { cause });
     this.definite = definite;
     this.codes = codes;
   }
@@ -26,8 +27,14 @@ async function sendRefundPayment({
   if (networkPassphrase !== TESTNET_PASSPHRASE) {
     throw new RefundSendError("Refund payments are testnet only", { definite: true });
   }
-  // Loaded here so the rest of the app (and Jest) never needs the SDK.
-  const { Keypair, TransactionBuilder, Operation, Asset, Memo, Horizon, BASE_FEE } = require("@stellar/stellar-sdk");
+  let sdk;
+  try {
+    sdk = await loadStellarSdk();
+  } catch (error) {
+    // Nothing was sent yet, so it is safe to try again.
+    throw new RefundSendError("Refunds are not working right now. Nothing was sent.", { definite: true, cause: error });
+  }
+  const { Keypair, TransactionBuilder, Operation, Asset, Memo, Horizon, BASE_FEE } = sdk;
 
   let keypair;
   try {

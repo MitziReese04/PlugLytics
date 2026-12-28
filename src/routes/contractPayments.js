@@ -32,7 +32,7 @@ const handle = (run) => async (req, res, next) => {
     const invoice = Number.isInteger(id) && id > 0 ? findOwnInvoice.get(id, req.user.id) : undefined;
     if (!invoice) return sendError(res, 404, "INVOICE_NOT_FOUND", "No invoice with that ID was found for your account");
     const config = loadContractConfig();
-    return await run(req, res, invoice, { config, client: createContractClient(config) });
+    return await run(req, res, invoice, { config, client: await createContractClient(config) });
   } catch (error) {
     return sendContractError(res, error) || next(error);
   }
