@@ -14,6 +14,7 @@ const {
 } = require("../stellarHorizon");
 const { enqueuePaymentEvent } = require("../webhookDelivery");
 const { ContractError } = require("../contract/client");
+const contractService = require("../contract/service");
 
 const router = express.Router();
 
@@ -137,6 +138,21 @@ const settleRequest = db.prepare(`
   WHERE id = @id AND status = 'pending'
 `);
 
+// An invoice in the payment contract must never get a memo payment too, or it could be paid
+// twice. Returns the HTTP error to send, or null when a memo payment is fine.
+async function contractBlocksMemo(invoiceId) {
+  try {
+    await contractService.requireNotInContract(invoiceId);
+    return null;
+  } catch (error) {
+    if (!(error instanceof ContractError)) throw error;
+    if (error.code === "INVOICE_IN_CONTRACT") {
+      return [409, "INVOICE_IN_CONTRACT", "This invoice is paid through the payment contract, so it cannot also be paid with a memo"];
+    }
+    return [503, error.code, error.message];
+  }
+}
+
 // Checks a pending request on Horizon and settles it if Horizon shows an outcome
 // (see docs/stellar/settlement.md). Returns { row } with the latest stored row,
 // or { error } with the HTTP error to send. Used by GET /:id and before a new
@@ -230,6 +246,13 @@ async function createPaymentRequest(req, res) {
     if (checked.error) return sendError(res, ...checked.error);
   }
 
+  const blocked = await contractBlocksMemo(invoice.id);
+  if (blocked) return sendError(res, ...blocked);
+
+  // Nothing below waits for the network, so two requests at the same moment cannot both pass.
+  if (contractService.find(invoice.id).status !== "not_registered") {
+    return sendError(res, 409, "INVOICE_IN_CONTRACT", "This invoice is being registered in the payment contract");
+  }
   const now = new Date();
   const open = findOpenRequest.get(invoice.id, now.toISOString());
   if (open && open.status === "completed") {
@@ -579,6 +602,11 @@ async function linkTransactionByHand(req, res, mode) {
   }
   const check = checkManualMatch(original, found, { mode, memoBelongsToARequest: (memo) => Boolean(memoInUse.get(memo)) });
   if (!check.ok) return sendError(res, 422, "TRANSACTION_MISMATCH", check.problem, { transactionHash: hash });
+
+  if (original.invoice_id) {
+    const blocked = await contractBlocksMemo(original.invoice_id);
+    if (blocked) return sendError(res, ...blocked);
+  }
 
   const createdAt = new Date().toISOString();
   const from = check.payment.from;

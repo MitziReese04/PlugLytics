@@ -108,6 +108,57 @@ describe("preparing a registration", () => {
   });
 });
 
+describe("memo payments of a registered invoice", () => {
+  const stellarSettings = {
+    STELLAR_ENV: "sandbox", SANDBOX_MERCHANT_PUBLIC_KEY: "GDOW2MNFWMSTEIEWB36Y4WOXPJ4KT7JO2S47JM7TLQCBHYUG7FDLIMK4",
+    SANDBOX_MERCHANT_SECRET_KEY: `S${"A".repeat(55)}`, SANDBOX_WEBHOOK_SIGNING_SECRET: "test-webhook-secret",
+  };
+  const payByMemo = () => request(app).post("/api/v1/payments").set("Authorization", `Bearer ${tokens.student}`).send({ invoiceId });
+  const requests = () => db.prepare("SELECT COUNT(*) n FROM payment_requests WHERE invoice_id = ?").get(invoiceId).n;
+  const inContractNow = async () => {
+    const { contractInvoiceId } = (await prepare()).body.data;
+    inContract = [{ contractInvoiceId, asset: "USDC", amount: "5.0000000", amountPaid: "0.0000000", registeredAt: "2026-12-29T00:00:00.000Z" }];
+  };
+  beforeEach(() => Object.assign(process.env, stellarSettings));
+
+  test("still work for an invoice that is not registered", async () => {
+    expect((await payByMemo()).status).toBe(201);
+    expect((await submit()).body.error.code).toBe("MEMO_PAYMENT_EXISTS");
+  });
+
+  test("are refused, also after our database forgot the registration", async () => {
+    await inContractNow();
+    const response = await payByMemo();
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe("INVOICE_IN_CONTRACT");
+    expect(requests()).toBe(0);
+  });
+
+  test("are refused while the registration is on its way", async () => {
+    await submit();
+    expect((await payByMemo()).body.error.code).toBe("INVOICE_IN_CONTRACT");
+    expect(requests()).toBe(0);
+  });
+
+  test("are refused when the contract cannot be checked", async () => {
+    client.getInvoices.mockRejectedValueOnce(new ContractError("CONTRACT_UNAVAILABLE", "offline", { definite: false }));
+    expect((await payByMemo()).status).toBe(503);
+    expect(requests()).toBe(0);
+  });
+
+  test("a student who clicks twice still gets one memo payment", async () => {
+    const answers = await Promise.all([payByMemo(), payByMemo()]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
+    expect(requests()).toBe(1);
+  });
+
+  test("paying and registering at the same moment: only one wins", async () => {
+    const [memo, registration] = await Promise.all([payByMemo(), submit()]);
+    expect([memo.status, registration.status].filter((status) => status < 300)).toHaveLength(1);
+    expect(requests() + db.prepare("SELECT COUNT(*) n FROM contract_invoices WHERE invoice_id = ?").get(invoiceId).n).toBe(1);
+  });
+});
+
 describe("sending a registration", () => {
   test("checks the signed transaction against this invoice, then sends it once", async () => {
     const response = await submit();
