@@ -47,3 +47,15 @@ describe("loading analytics", () => {
     }
   });
 });
+
+describe("pages with analytics", () => {
+  const page = (name) => fs.readFileSync(path.join(__dirname, "../public", name), "utf8");
+
+  test("the public pages load it", () => {
+    for (const name of ["index.html", "curriculum.html", "pay.html"]) expect(page(name)).toContain('src="./analytics.js');
+  });
+
+  test("the dashboard, where student data is shown, does not", () => {
+    expect(page("dashboard.html")).not.toContain("analytics.js");
+  });
+});
