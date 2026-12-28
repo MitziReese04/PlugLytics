@@ -28,7 +28,8 @@ module.exports = {
   port: Number(process.env.PORT || 3000),
   jwtSecret: resolveJwtSecret(),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "8h",
-  databasePath: process.env.DATABASE_PATH || "./data/pluglytics.db",
+  // Your own copy. data/pluglytics.db is the shared demo in Git, see src/db.js.
+  databasePath: process.env.DATABASE_PATH || (process.env.VERCEL ? "/tmp/pluglytics.db" : "./data/local.db"),
   // Number of reverse proxies in front of the app (Render uses 1). 0 = trust none.
   // Needed so rate limiting sees each visitor's IP instead of the proxy's.
   trustProxy: Number(process.env.TRUST_PROXY || 0),

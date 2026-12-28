@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node scripts/seed.js",
+    "build:demo": "node scripts/build-demo-db.js",
     "migrate": "node scripts/migrate.js",
     "backup": "node scripts/backup-db.js",
     "import:canvas": "node scripts/import-canvas.js",

@@ -303,7 +303,7 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | `PORT` | API listen port | `3000` | No |
 | `JWT_SECRET` | Signs JWTs | Development fallback | In production |
 | `JWT_EXPIRES_IN` | JWT lifetime | `8h` | No |
-| `DATABASE_PATH` | SQLite database location | `./data/pluglytics.db` | No |
+| `DATABASE_PATH` | SQLite database location. `data/pluglytics.db` is refused: it is the shared demo in Git | `./data/local.db`, your own copy that Git ignores | No |
 | `TRUST_PROXY` | Reverse proxies in front of the app, so rate limiting sees each visitor's IP | `0` | Behind a hosting proxy (Render, Vercel): `1` |
 | `BACKUP_DIR` | Where `npm run backup` writes copies | `backups/` next to the database | No |
 | `BACKUP_KEEP` | Backup copies to keep | `7` | No |
