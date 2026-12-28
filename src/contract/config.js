@@ -44,4 +44,10 @@ function contractConfigOrNull(env = process.env) {
   }
 }
 
-module.exports = { ContractConfigError, loadContractConfig, contractConfigOrNull, USDC_ISSUER };
+// Lets a phone wallet connect through WalletConnect. The ID is public, not a secret. null = off.
+function walletConnectProjectId(env = process.env) {
+  const id = read(env, "WALLETCONNECT_PROJECT_ID");
+  return /^[0-9a-f]{32}$/.test(id) ? id : null;
+}
+
+module.exports = { walletConnectProjectId, ContractConfigError, loadContractConfig, contractConfigOrNull, USDC_ISSUER };

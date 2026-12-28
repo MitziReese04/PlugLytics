@@ -24,6 +24,7 @@ const swaggerUi = require("swagger-ui-express");
 const openApi = require("./openapi");
 const config = require("./config");
 const testerConfig = require("../public/tester-config");
+const { walletConnectProjectId } = require("./contract/config");
 
 const app = express();
 const contentSecurityPolicy = helmet.contentSecurityPolicy.getDefaultDirectives();
@@ -46,6 +47,12 @@ app.use("/public/pay.html", helmet.contentSecurityPolicy({
     "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.friendbotUrl],
   },
 }));
+// The dashboard may contact only WalletConnect's relay, and only when that is turned on.
+if (walletConnectProjectId()) {
+  app.use("/public/dashboard.html", helmet.contentSecurityPolicy({
+    directives: { ...contentSecurityPolicy, "connect-src": ["'self'", "wss://relay.walletconnect.org", "wss://relay.walletconnect.com"] },
+  }));
+}
 app.use(express.json({ limit: "1mb" }));
 app.use(
   rateLimit({

@@ -9,6 +9,8 @@
     WALLET_ERROR: "Your wallet did not answer correctly. Open it, unlock it with your password, then try again.",
     WRONG_NETWORK: "Your wallet is not on Testnet. Open the wallet, choose Test Net as the network, then click the button again.",
     WALLET_CHANGED: "Your wallet switched to a different account, so nothing was sent. Check the account, then try again.",
+    PHONE_NO_ANSWER: "Your phone did not answer in time, so nothing was paid. Please try again.",
+    PHONE_ERROR: "The connection to your phone did not work, so nothing was paid. Please try again, or pay with a wallet in your browser.",
     KIT_MISSING: "The wallet window did not load. Check your internet connection, then reload this page.",
   };
 

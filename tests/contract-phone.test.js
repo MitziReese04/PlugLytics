@@ -1,0 +1,112 @@
+const request = require("supertest");
+const { isPublicAddress, paymentLink, qrSvg, createPhoneWallet } = require("../public/contract-phone");
+const { TESTNET, MESSAGES } = require("../public/contract-wallet");
+const { walletConnectProjectId } = require("../src/contract/config");
+
+const ADDRESS = `G${"A".repeat(55)}`;
+const PROJECT = "0123456789abcdef".repeat(2);
+
+describe("the payment link (SEP-7)", () => {
+  test("holds exactly the prepared payment, for Testnet", () => {
+    const link = paymentLink({ transaction: "AAAA+/8=", contractInvoiceId: "PL-7K3M9QXA" });
+    expect(link).toMatch(/^web\+stellar:tx\?xdr=AAAA%2B%2F8%3D&/);
+    const values = new URLSearchParams(link.split("?")[1]);
+    expect(Object.fromEntries(values)).toEqual({ xdr: "AAAA+/8=", network_passphrase: TESTNET, msg: "PlugLytics test invoice PL-7K3M9QXA" });
+  });
+
+  test("a payment of the real size fits in a QR code that is always black on white", async () => {
+    const svg = await qrSvg(paymentLink({ transaction: "A".repeat(1300), contractInvoiceId: "PL-7K3M9QXA" }), "code");
+    expect(svg).toContain('fill="#fff"');
+    expect(svg).toContain('fill="#000"');
+    expect(Number(/viewBox="0 0 (\d+)/.exec(svg)[1])).toBeLessThanOrEqual(150);
+  });
+
+  test("only a public address is accepted, never a secret key", () => {
+    expect(isPublicAddress(ADDRESS)).toBe(true);
+    for (const wrong of ["", `S${"A".repeat(55)}`, ADDRESS.slice(1), `${ADDRESS}A`, ADDRESS.toLowerCase()]) expect(isPublicAddress(wrong)).toBe(false);
+  });
+});
+
+describe("connecting a phone (WalletConnect)", () => {
+  let session;
+  let client;
+  let init;
+  let codes;
+  let wallet;
+  const onCode = async (code) => { codes.push(code); };
+  beforeEach(() => {
+    global.location = { origin: "https://www.pluglytics.xyz" };
+    codes = [];
+    session = { topic: "t1", namespaces: { stellar: { accounts: [`stellar:testnet:${ADDRESS}`] } } };
+    client = {
+      connect: jest.fn(async () => ({ uri: "wc:abc@2?relay-protocol=irn&symKey=1", approval: async () => session })),
+      request: jest.fn(async () => ({ signedXDR: "signed" })), disconnect: jest.fn(async () => {}),
+    };
+    init = jest.fn(async () => client);
+    wallet = createPhoneWallet({ projectId: PROJECT, load: async () => ({ init }) });
+  });
+  afterEach(() => { delete global.location; });
+
+  test("shows a code, then connects and signs on Testnet only", async () => {
+    expect(await wallet.connect({ onCode })).toBe(ADDRESS);
+    expect(codes).toEqual([{ uri: "wc:abc@2?relay-protocol=irn&symKey=1", link: "freighterwallet://wc?uri=wc%3Aabc%402%3Frelay-protocol%3Dirn%26symKey%3D1" }, null]);
+    expect(client.connect.mock.calls[0][0].requiredNamespaces.stellar).toEqual({ methods: ["stellar_signXDR"], chains: ["stellar:testnet"], events: [] });
+    expect(init.mock.calls[0][0]).toMatchObject({ projectId: PROJECT, telemetryEnabled: false });
+    expect(await wallet.sign("payment", ADDRESS)).toBe("signed");
+    expect(client.request).toHaveBeenCalledWith({ topic: "t1", chainId: "stellar:testnet", request: { method: "stellar_signXDR", params: { xdr: "payment" } } });
+  });
+
+  test("refuses a phone that is not on Testnet, or another account", async () => {
+    await wallet.connect({ onCode });
+    await expect(wallet.sign("payment", `G${"B".repeat(55)}`)).rejects.toMatchObject({ code: "WALLET_CHANGED" });
+    session = { topic: "t2", namespaces: { stellar: { accounts: [`stellar:pubnet:${ADDRESS}`] } } };
+    await expect(wallet.connect({ onCode })).rejects.toMatchObject({ code: "WRONG_NETWORK" });
+    expect(client.request).not.toHaveBeenCalled();
+  });
+
+  test("connecting again, or closing, ends the old connection", async () => {
+    await wallet.connect({ onCode });
+    await wallet.connect({ onCode });
+    expect(client.disconnect).toHaveBeenCalledTimes(1);
+    await wallet.disconnect();
+    expect(client.disconnect).toHaveBeenCalledTimes(2);
+    await expect(wallet.sign("payment", ADDRESS)).rejects.toMatchObject({ code: "WALLET_CHANGED" });
+    expect(init).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    [{ code: 5000, message: "User rejected." }, "WALLET_REFUSED"],
+    [new Error("Proposal expired"), "PHONE_NO_ANSWER"],
+    [new Error("socket hang up"), "PHONE_ERROR"],
+  ])("explains %j, and hides the code", async (problem, code) => {
+    client.connect.mockImplementationOnce(async () => ({ uri: "wc:x", approval: async () => { throw problem; } }));
+    await expect(wallet.connect({ onCode })).rejects.toMatchObject({ code, message: MESSAGES[code] });
+    expect(codes.at(-1)).toBeNull();
+  });
+
+  test("stops waiting when WalletConnect never answers", async () => {
+    client.connect.mockImplementationOnce(() => new Promise(() => {}));
+    wallet = createPhoneWallet({ projectId: PROJECT, load: async () => ({ init }), limitMs: 20 });
+    await expect(wallet.connect({ onCode })).rejects.toMatchObject({ code: "PHONE_ERROR" });
+  });
+});
+
+describe("turning WalletConnect on", () => {
+  test("needs a real project ID", () => {
+    expect(walletConnectProjectId({ WALLETCONNECT_PROJECT_ID: PROJECT })).toBe(PROJECT);
+    for (const wrong of [undefined, "", "abc", `${PROJECT}0`, `${PROJECT.slice(2)}";`]) expect(walletConnectProjectId({ WALLETCONNECT_PROJECT_ID: wrong })).toBeNull();
+  });
+
+  test("only then the dashboard may contact the relay, and no other page may", async () => {
+    const policy = async (id, page) => {
+      process.env.WALLETCONNECT_PROJECT_ID = id;
+      let app;
+      jest.isolateModules(() => { app = require("../src/app"); });
+      delete process.env.WALLETCONNECT_PROJECT_ID;
+      return (await request(app).get(`/public/${page}`)).headers["content-security-policy"];
+    };
+    expect(await policy(PROJECT, "dashboard.html")).toContain("connect-src 'self' wss://relay.walletconnect.org wss://relay.walletconnect.com");
+    expect(await policy(PROJECT, "index.html")).not.toContain("walletconnect");
+    expect(await policy("", "dashboard.html")).not.toContain("walletconnect");
+  });
+});
