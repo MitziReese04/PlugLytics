@@ -13,6 +13,7 @@ const {
   HorizonError, findPaymentsWithMemo, decideOutcome, getTransactionWithPayments, checkManualMatch,
 } = require("../stellarHorizon");
 const { enqueuePaymentEvent } = require("../webhookDelivery");
+const { ContractError } = require("../contract/client");
 
 const router = express.Router();
 
@@ -635,4 +636,22 @@ router.post("/:id/accept-late-payment", authenticate, authorize("admin"), manual
 // A payment that arrived without a memo (or with one that matches no request).
 router.post("/:id/match-transaction", authenticate, authorize("admin"), manualRoute("no_memo"));
 
+// Used before an invoice is registered in the contract: the student may have paid a memo
+// request just before it expired. Does nothing when there is no expired request.
+async function settleExpiredRequests(invoiceId) {
+  const expired = findExpiredPending.all(invoiceId, new Date().toISOString());
+  if (!expired.length) return;
+  let stellar;
+  try {
+    stellar = loadStellarConfig();
+  } catch (error) {
+    throw new ContractError("MEMO_PAYMENT_UNCHECKED", "This invoice has an old memo payment, and this server is not set up to check it");
+  }
+  for (const row of expired) {
+    const { error } = await checkPendingRequest(row, stellar);
+    if (error) throw new ContractError("MEMO_PAYMENT_UNCHECKED", "This invoice has an old memo payment that we could not check. Try again later.");
+  }
+}
+
 module.exports = router;
+module.exports.settleExpiredRequests = settleExpiredRequests;
