@@ -9,6 +9,7 @@ const { loadPaymentPolicy } = require("../paymentPolicy");
 const { HorizonError, toStroops, fromStroops, getAccount, canReceiveAsset, getTransactionWithPayments } = require("../stellarHorizon");
 const { enqueueRefundIssued } = require("../webhookDelivery");
 const signer = require("../stellarRefundSigner");
+const { logError } = require("../utils/logError");
 const contractStore = require("../contract/store");
 
 // Stellar refunds: request -> approve (a second admin above the threshold) or reject
@@ -334,6 +335,7 @@ async function issueRefund(req, res) {
     return finishIssued(res, row.id, { hash: result.hash, ledger: result.ledger, issuedAt: new Date().toISOString() }, stellar);
   } catch (error) {
     if (!(error instanceof signer.RefundSendError)) throw error;
+    logError("Sending a refund", error);
     if (error.definite) {
       clearPending.run(error.message, row.id);
       return sendError(res, 502, "REFUND_SEND_FAILED", error.message, { codes: error.codes });
