@@ -150,6 +150,8 @@ Every event has the same outer shape:
 }
 ```
 
+A payment through the [tuition contract](./contract-payments.md) has `memo: null` and an extra `contractInvoiceId`. If its event was no longer available, `sourceAccount`, `transactionHash`, `ledger` and `paidAt` are `null`.
+
 For a subscription payment, `data.type` is `subscription` and `data` also includes `subscriptionId`, `seats`, `periodStart` and `periodEnd`.
 
 ### `payment.failed`

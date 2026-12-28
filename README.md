@@ -63,7 +63,7 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 ```bash
 cp .env.example .env      # Windows: copy .env.example .env
 npm install
-npm run seed              # builds the demo SQLite database
+npm run seed              # builds your own demo database (data/local.db)
 npm run dev               # starts the server on http://localhost:3000
 ```
 
@@ -211,7 +211,7 @@ Testnet XLM has **no real value**, so nothing here costs money.
    ```
 
 5. **Restart the server** so it reads the new settings (run `npm run seed` first if you have not seeded since pulling).
-6. **Sign in as the demo student.** In **Payments**, click **Pay with Stellar (Testnet)** on the unpaid 50 USD invoice. It asks for 125 XLM (sandbox rate: 1 USD = 2.5 XLM). Copy the **destination address**, **amount**, and **memo**.
+6. **Sign in as the demo student.** In **Payments**, click **Pay with Stellar (Testnet)** on the unpaid 50 USD invoice. (When contract payments are turned on, this button is called **Pay with a memo (Testnet)**.) It asks for 125 XLM (sandbox rate: 1 USD = 2.5 XLM). Copy the **destination address**, **amount**, and **memo**.
 7. **Pay from a second testnet account:** fund another keypair with Friendbot and send exactly that amount of XLM to the destination with the memo as a **text memo**, within 30 minutes. Without the memo, an admin has to match the payment manually.
 8. The page checks every few seconds and shows **Completed** once the payment is found, or **Failed** with the reason. Sign in as the admin to see the request under **Stellar Payments**, linked to the transaction on [stellar.expert](https://stellar.expert/explorer/testnet).
 
@@ -219,7 +219,7 @@ The testnet is reset from time to time; after a reset, fund new accounts with Fr
 
 </details>
 
-Invoices can also be paid through our tuition contract, see [contract payments](./docs/stellar/contract-payments.md). To turn it on, set `CONTRACT_INVOICE_SECRET` in `.env`.
+Invoices can also be paid through our tuition contract, and are then marked as paid automatically, see [contract payments](./docs/stellar/contract-payments.md). To turn it on, set `CONTRACT_INVOICE_SECRET` in `.env`.
 
 ## Architecture
 
@@ -318,7 +318,8 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | --- | --- |
 | `npm run dev` | Starts the server and restarts it on file changes |
 | `npm start` | Starts the server |
-| `npm run seed` | Rebuilds the demo database. **Replaces all data**; never run it on real data |
+| `npm run seed` | Rebuilds your local demo database (`data/local.db`, ignored by Git). **Replaces all data**; never run it on real data |
+| `npm run build:demo` | Rebuilds `data/pluglytics.db`, the shared demo that the live website uses. Only when the demo data itself must change |
 | `npm run migrate` | Creates missing tables, indexes, views, and triggers, and adds the Canvas columns to older databases; never deletes data |
 | `npm run backup` | Writes a checked copy of the database and keeps the newest `BACKUP_KEEP` copies |
 | `npm run reconcile` | Reconciles the Stellar Testnet merchant account and saves settlement reports (`-- daily YYYY-MM-DD` or `-- weekly [YYYY-MM-DD]`; default: yesterday). Read-only on Horizon; see [settlement.md](./docs/stellar/settlement.md#what-is-built) |

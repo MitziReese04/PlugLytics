@@ -24,6 +24,42 @@ A wallet needs a one-time permission (a trustline) before it can hold USDC. When
 
 An invoice that is not registered shows **Pay with a memo**, the older way to pay, which stays as a backup.
 
+## Paid automatically: the watcher
+
+The watcher (`src/contract/watcher.js`) is a small program that runs next to the website and looks at the contract every 5 seconds. It also finds payments that did not start on our website.
+
+1. It reads the new payment events from Stellar RPC, and saves each event once, together with its position (after which event it stopped).
+2. It asks the contract whether the invoice is fully paid. An event alone is not enough.
+3. It saves one confirmation for the invoice and one `payment.completed` [webhook](./webhooks.md), in the same step. Either both are saved, or none.
+
+| What can happen | What the watcher does |
+| --- | --- |
+| The server restarts | It continues from the saved position |
+| The same event is read again | It recognises the event's ID and counts nothing twice |
+| Two payments at the same time, or two watchers | Every invoice can have only one confirmation |
+| An invoice is paid in parts | It is confirmed when everything is paid, with the last transaction |
+| The server was off for more than about 7 days, so the events are gone | It asks the contract about every invoice. The payment is confirmed without a transaction link |
+| Testnet does not answer | It writes that in the log once, and tries again every 5 seconds |
+
+The log lines start with `[watcher]`. They contain invoice IDs and transactions, never names.
+
+**Where it runs.** With `npm start`, all the time. **Vercel does not keep programs running** between visits, so there the check happens when somebody opens a list with a paid invoice that has no confirmation yet. The paid status itself always comes straight from the contract, so it is correct on Vercel too. Webhooks for contract payments need a server that stays on: they are sent by `npm start`, not by the Vercel demo, until we move to an always-on server (Week 4).
+
+Not built yet: refunds of contract payments. The refund page refuses them with a clear message.
+
+## Who uses which demo account
+
+The contract is shared by every computer and the live website. An invoice that was paid on one computer is therefore paid everywhere. So every use has its own accounts, all with the password `Demo123!` and with 5 USD invoices:
+
+| Account | Invoices | For |
+| --- | --- | --- |
+| `student@` | 6 (#2002 to #2007) | Tests on a developer's computer |
+| `student2@` to `student31@` | 2 each | 30 testers: one invoice for XLM, one for USDC |
+| `student32@` | 6 (#2068 to #2073) | The phone test |
+| `student33@` | 6 (#2074 to #2079) | Our own checks on the live website |
+
+The addresses end in `pluglytics.local`. Give every tester one account, so nobody pays another tester's invoice. An admin must register the invoices before they can be paid. A registration stays for about 30 days, so do it shortly before the test.
+
 ## Fixed school rate
 
 The amount is calculated once, at registration, and saved in the contract: 1 USD = 1 USDC, and 1 USD = 2.5 XLM (`PAYMENT_MANUAL_RATE_USD_XLM`). After that, the price of the invoice cannot be edited.
@@ -62,3 +98,5 @@ For students, and only for their own invoices:
 | `POST /api/v1/contract-payments/:id/submit` | Checks and sends the signed payment. Body: `signedTransaction` |
 | `POST /api/v1/contract-payments/:id/allow-usdc/prepare` and `/submit` | The same two steps for the USDC permission |
 | `GET /api/v1/contract-payments/:id` | The status from the contract. `?transaction=<hash>` adds the result of that transaction |
+
+`GET /api/v1/payments/:id` also finds a confirmed contract payment by the `paymentId` from its webhook. The list `GET /api/v1/payments` contains memo payments only.
