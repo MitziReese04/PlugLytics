@@ -29,6 +29,13 @@ describe("the shared demo database", () => {
     for (const name of mustBeEmpty) expect([name, db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).get().n]).toEqual([name, 0]);
   });
 
+  test("has the newest tables, and the small invoices for testers", () => {
+    const wanted = [...fs.readFileSync(path.join(root, "src/schema.sql"), "utf8").matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map((match) => match[1]);
+    const existing = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name);
+    expect(wanted.filter((name) => !existing.includes(name))).toEqual([]);
+    expect(db.prepare("SELECT COUNT(*) AS n, MIN(id) AS first, MAX(id) AS last FROM invoices WHERE final_amount = 5").get()).toEqual({ n: 78, first: 2002, last: 2079 });
+  });
+
   test("contains only demo accounts", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM users WHERE email NOT LIKE '%@pluglytics.local'").get().n).toBe(0);
   });
