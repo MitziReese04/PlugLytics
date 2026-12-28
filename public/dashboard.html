@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PlugLytics Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./styles.css?v=16">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
 </head>
 <body class="dashboard-page">
@@ -224,6 +224,23 @@
               <button id="saveInvoiceButton" type="submit">Save invoice</button>
             </div>
           </form>
+        </section>
+
+        <section id="registerPanel" class="payment-panel" aria-labelledby="registerHeading" hidden>
+          <div class="payment-panel-heading">
+            <h3 id="registerHeading">Register invoice</h3>
+            <button id="closeRegister" class="outline-button" type="button">Close</button>
+          </div>
+          <p class="testnet-banner"><strong>TESTNET – no real money.</strong> This saves the invoice in the payment contract, so the student can pay it there. The price is then final.</p>
+          <div class="admin-payments-toolbar">
+            <label>Student pays with<select id="registerAsset"><option value="XLM">XLM</option><option value="USDC">USDC</option></select></label>
+            <button id="registerConnect" type="button">Connect admin wallet</button>
+          </div>
+          <dl id="registerDetails" class="payment-details register-details"></dl>
+          <p id="registerMessage" class="payments-message" role="status" aria-live="polite"></p>
+          <div class="payment-panel-actions">
+            <button id="registerSubmit" type="button" hidden>Register in my wallet</button>
+          </div>
         </section>
 
         <div class="payments-table-wrap">
@@ -460,7 +477,8 @@
   <script src="./demo-preview-data.js?v=2"></script>
   <script src="./financeChart.js?v=1"></script>
   <script src="./pricingPreview.js?v=1"></script>
+  <script src="./contract-wallet.js?v=1"></script>
   <script src="./contract-admin.js?v=1"></script>
-  <script src="./app.js?v=20"></script>
+  <script src="./app.js?v=21"></script>
 </body>
 </html>

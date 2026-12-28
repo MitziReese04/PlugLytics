@@ -504,6 +504,8 @@ main { min-width: 0; }
 .payment-detail dd { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin: 0; }
 .payment-detail code { min-width: 0; overflow-wrap: anywhere; color: var(--text); font-size: 13px; }
 .dashboard-page .copy-button { flex: 0 0 auto; min-height: 32px; padding: 5px 10px; font-size: 12px; }
+.register-details { margin-top: 12px; }
+.register-details:empty { display: none; }
 .memo-warning { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 .payment-status-line { margin: 12px 0 0; font-size: 13px; }
 .payment-status-line small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }

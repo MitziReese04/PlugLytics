@@ -1813,6 +1813,13 @@ byId("adminInvoiceRows").addEventListener("click", async (event) => {
     setInvoicesMessage(`Unable to open the invoice: ${error.message}`, true);
   }
 });
+const registerPanel = ContractAdmin.createPanel({
+  api, wallet: ContractWallet.createWallet(), element: byId, reload: loadInvoiceList,
+});
+byId("adminInvoiceRows").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-register-invoice]");
+  if (button) registerPanel.open(Number(button.dataset.registerInvoice));
+});
 byId("adminInvoicesPrev").addEventListener("click", () => {
   if (adminInvoices.page > 1) {
     adminInvoices.page -= 1;
