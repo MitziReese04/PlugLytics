@@ -54,7 +54,12 @@ const unconfirmed = db.prepare(`
   WHERE ci.contract_id = ? AND cp.invoice_id IS NULL
 `);
 const findPayment = db.prepare("SELECT * FROM contract_payments WHERE invoice_id = ?");
-const findPaymentById = db.prepare("SELECT * FROM contract_payments WHERE payment_id = ?");
+const findPaymentById = db.prepare(`
+  SELECT cp.*, ci.contract_invoice_id, ci.contract_id, ci.asset, ci.amount, ci.amount_paid, i.student_id, st.school_id
+  FROM contract_payments cp JOIN contract_invoices ci ON ci.invoice_id = cp.invoice_id
+  JOIN invoices i ON i.id = cp.invoice_id JOIN students st ON st.id = i.student_id
+  WHERE cp.payment_id = ?
+`);
 const insertPayment = db.prepare(`
   INSERT OR IGNORE INTO contract_payments (invoice_id, payment_id, found_by, payer, tx_hash, ledger, paid_at, confirmed_at)
   VALUES (@invoiceId, @paymentId, @foundBy, @payer, @txHash, @ledger, @paidAt, @now)

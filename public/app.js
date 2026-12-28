@@ -1152,9 +1152,11 @@ function renderInvoices(invoices, contractState) {
   rows.innerHTML = invoices.map((invoice) => {
     let action = `<span class="muted-cell">—</span>`;
     const contractAction = invoice.status === "settled" ? null : ContractPay.actionHtml(invoice, contractState);
-    if (contractAction) {
+    if (invoice.status === "settled") {
+      action = ContractPay.paidHtml(invoice) || action;
+    } else if (contractAction) {
       action = contractAction;
-    } else if (invoice.status !== "settled") {
+    } else {
       const label = contractState && contractState.enabled ? "Pay with a memo (Testnet)" : "Pay with Stellar (Testnet)";
       action = isOpenRequest(invoice.latestPaymentRequest)
         ? `<button type="button" class="outline-button" data-open-payment="${escapeHtml(invoice.latestPaymentRequest.id)}">View pending payment</button>`

@@ -17,6 +17,8 @@ const openMemoPayment = db.prepare(`
 function describe(row) {
   if (!row) return { status: "not_registered" };
   const paid = row.status === "registered" && toStroops(row.amount_paid) >= toStroops(row.amount);
+  // Written by the watcher (watcher.js), usually a few seconds after the payment.
+  const confirmed = paid && store.findPayment(row.invoice_id);
   return {
     status: paid ? "paid" : row.status,
     contractInvoiceId: row.contract_invoice_id,
@@ -25,6 +27,7 @@ function describe(row) {
     amountPaid: row.amount_paid,
     transactionHash: row.tx_hash,
     registeredAt: row.registered_at,
+    ...(confirmed ? { payment: { paymentId: confirmed.payment_id, transactionHash: confirmed.tx_hash, paidAt: confirmed.paid_at, confirmedAt: confirmed.confirmed_at } } : {}),
   };
 }
 

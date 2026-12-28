@@ -5,6 +5,8 @@ const db = require("../src/db");
 const { ContractError, createContractClient } = require("../src/contract/client");
 const { loadContractConfig } = require("../src/contract/config");
 const { contractInvoiceId } = require("../src/contract/invoiceId");
+const service = require("../src/contract/service");
+const store = require("../src/contract/store");
 
 const HASH = "d".repeat(64);
 const WALLET = `G${"A".repeat(55)}`;
@@ -53,6 +55,7 @@ beforeEach(() => {
 afterEach(() => {
   process.env.CONTRACT_INVOICE_SECRET = "";
   for (const id of Object.values(ids)) {
+    db.prepare("DELETE FROM contract_payments WHERE invoice_id = ?").run(id);
     db.prepare("DELETE FROM contract_invoices WHERE invoice_id = ?").run(id);
     db.prepare("DELETE FROM invoices WHERE id = ?").run(id);
   }
@@ -152,5 +155,36 @@ describe("paying", () => {
     process.env.CONTRACT_INVOICE_SECRET = "";
     expect((await prepare()).body.error.code).toBe("CONTRACT_NOT_CONFIGURED");
     expect(await listed()).toMatchObject({ status: "due", contract: { status: "not_registered" } });
+  });
+});
+
+describe("a payment that the watcher confirmed", () => {
+  const confirmed = async (id) => {
+    register(id, { amountPaid: "5.0000000" });
+    await service.sync([db.prepare("SELECT * FROM invoices WHERE id = ?").get(id)]);
+    store.insertPayment({ invoiceId: id, paymentId: `pay_WATCHER${id}`, foundBy: "event", payer: WALLET, txHash: HASH, ledger: 7, paidAt: "2026-12-29T00:01:00.000Z" });
+    return `pay_WATCHER${id}`;
+  };
+  const get = (id, role) => request(app).get(`/api/v1/payments/${id}`).set("Authorization", `Bearer ${tokens[role]}`);
+
+  test("is shown in the student's list with its transaction", async () => {
+    const paymentId = await confirmed(ids.own);
+    expect(await listed()).toMatchObject({ status: "settled", outstanding: "0.00", contract: { status: "paid", payment: { paymentId, transactionHash: HASH } } });
+  });
+
+  test("can be looked up by its webhook ID, by an admin and the own student only", async () => {
+    const paymentId = await confirmed(ids.own);
+    for (const role of ["admin", "student"]) {
+      expect((await get(paymentId, role)).body.data).toMatchObject({ id: paymentId, status: "completed", method: "contract", amountReceived: "5.0000000", asset: "USDC", transactionHash: HASH });
+    }
+    const other = await confirmed(ids.other);
+    expect((await get(other, "student")).status).toBe(404);
+  });
+
+  test("cannot be refunded from the memo payment account", async () => {
+    const paymentId = await confirmed(ids.own);
+    const answer = await request(app).post("/api/v1/refunds").set("Authorization", `Bearer ${tokens.admin}`).send({ paymentId, amount: "1", reason: "duplicate", note: "test" });
+    expect([answer.status, answer.body.error.code]).toEqual([409, "PAYMENT_NOT_REFUNDABLE"]);
+    expect(answer.body.error.message).toContain("payment contract");
   });
 });

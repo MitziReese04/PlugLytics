@@ -15,6 +15,9 @@ const {
 const { enqueuePaymentEvent } = require("../webhookDelivery");
 const { ContractError } = require("../contract/client");
 const contractService = require("../contract/service");
+const contractStore = require("../contract/store");
+const { checkDuringVisit } = require("../contract/watcher");
+const { USDC_ISSUER } = require("../contract/config");
 
 const router = express.Router();
 
@@ -400,7 +403,7 @@ router.get("/invoices", authenticate, authorize("student"), async (req, res) => 
   if (studentId === null) return sendSuccess(res, [], { total: 0 });
 
   const rows = listStudentInvoices.all(studentId);
-  const contractState = await contractService.sync(rows);
+  const [contractState] = await Promise.all([contractService.sync(rows), checkDuringVisit()]);
   const invoices = rows.map((invoice) => {
     const contract = contractService.find(invoice.id);
     const paidThroughStellar = Boolean(hasCompletedRequest.get(invoice.id));
@@ -426,6 +429,7 @@ router.get("/invoices", authenticate, authorize("student"), async (req, res) => 
       contract: {
         status: contract.status, contractInvoiceId: contract.contractInvoiceId || null,
         asset: contract.asset || null, amount: contract.amount || null, amountPaid: contract.amountPaid || null,
+        payment: contract.payment || null,
       },
       latestPaymentRequest: latest
         ? {
@@ -443,11 +447,24 @@ router.get("/invoices", authenticate, authorize("student"), async (req, res) => 
   return sendSuccess(res, invoices, { total: invoices.length, extra: { contract: contractState } });
 });
 
+// A payment through the tuition contract, in the same form where it makes sense. There is no
+// memo, and it has no pending or failed state: it exists only when the contract confirmed it.
+function contractPaymentResponse(row) {
+  return {
+    id: row.payment_id, type: "invoice", status: "completed", reason: null, method: "contract",
+    invoiceId: row.invoice_id, contractId: row.contract_id, contractInvoiceId: row.contract_invoice_id,
+    amount: row.amount, amountReceived: row.amount_paid, asset: row.asset, assetIssuer: row.asset === "USDC" ? USDC_ISSUER : null,
+    memo: null, network: "sandbox", sourceAccount: row.payer, transactionHash: row.tx_hash, ledger: row.ledger, paidAt: row.paid_at, confirmedAt: row.confirmed_at,
+  };
+}
+
 // Returns a payment request. While it is pending, checks Horizon first and
 // marks it completed or failed (see docs/stellar/settlement.md).
 router.get("/:id", authenticateOrApiKey("student", "admin"), async (req, res, next) => {
   try {
     let row = findRequest.get(req.params.id);
+    const throughContract = row ? null : contractStore.findPaymentById(req.params.id);
+    if (throughContract) row = throughContract;
     // Students only see requests for their own invoices, and API keys only their
     // own school's; anything else looks missing.
     const ownStudentId = req.user && req.user.role === "student" ? studentIdFor(req.user.id) : null;
@@ -457,6 +474,7 @@ router.get("/:id", authenticateOrApiKey("student", "admin"), async (req, res, ne
     if (hidden) {
       return sendError(res, 404, "PAYMENT_NOT_FOUND", "No payment request has that ID");
     }
+    if (throughContract) return sendSuccess(res, contractPaymentResponse(throughContract));
 
     let stellar = null;
     try {

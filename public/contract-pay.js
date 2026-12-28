@@ -18,6 +18,12 @@
     return null;
   }
 
+  // For a paid invoice: a link to the payment, when the watcher found it.
+  function paidHtml(invoice) {
+    const hash = invoice.contract && invoice.contract.payment && invoice.contract.payment.transactionHash;
+    return hash ? `<a href="${EXPLORER}${escape(hash)}" target="_blank" rel="noopener noreferrer" aria-label="View the payment of invoice ${escape(invoice.id)} (opens a new tab)">View payment</a>` : null;
+  }
+
   function remaining(contract) {
     const units = (amount) => BigInt(amount.replace(".", ""));
     const left = String(units(contract.amount) - units(contract.amountPaid)).padStart(8, "0");
@@ -190,7 +196,7 @@
     return { open, close };
   }
 
-  const api = { actionHtml, remaining, createPanel };
+  const api = { actionHtml, paidHtml, remaining, createPanel };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ContractPay = api;
 })(typeof window !== "undefined" ? window : globalThis);

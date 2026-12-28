@@ -1,4 +1,4 @@
-const { actionHtml, remaining, createPanel } = require("../public/contract-pay");
+const { actionHtml, paidHtml, remaining, createPanel } = require("../public/contract-pay");
 
 const contract = { status: "registered", contractInvoiceId: "PL-7K3M9QXA", asset: "USDC", amount: "5.0000000", amountPaid: "0.0000000" };
 const ready = { enabled: true, available: true };
@@ -146,4 +146,9 @@ describe("the Pay panel", () => {
     expect(elements.contractPayConnect.hidden).toBe(true);
     expect(reload).toHaveBeenCalled();
   });
+});
+
+test("a paid invoice links to its payment only when the transaction is known", () => {
+  expect(paidHtml({ id: 1, contract: { payment: { transactionHash: "a".repeat(64) } } })).toContain(`https://stellar.expert/explorer/testnet/tx/${"a".repeat(64)}`);
+  for (const contract of [undefined, {}, { payment: null }, { payment: { transactionHash: null } }]) expect(paidHtml({ id: 1, contract })).toBeNull();
 });

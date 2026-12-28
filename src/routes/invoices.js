@@ -5,6 +5,7 @@ const { authenticate, authorize } = require("../middleware/auth");
 const { sendSuccess, sendError } = require("../utils/envelope");
 const { pricingSchema, computeFinalAmount, SCHOLARSHIP_TYPES } = require("../pricing");
 const contractService = require("../contract/service");
+const { checkDuringVisit } = require("../contract/watcher");
 const { ContractError } = require("../contract/client");
 const { clearFinanceCache } = require("../utils/financeCache");
 
@@ -179,7 +180,7 @@ router.get("/", async (req, res) => {
   const total = db.prepare(`SELECT COUNT(*) AS n FROM (${INVOICE_LIST_SQL} ${whereSql})`).get(params).n;
   const rows = db.prepare(`${INVOICE_LIST_SQL} ${whereSql} ORDER BY i.id DESC LIMIT @limit OFFSET @offset`).all(params);
   // Shows what the contract says now, also after our database was reset.
-  const contract = await contractService.sync(rows);
+  const [contract] = await Promise.all([contractService.sync(rows), checkDuringVisit()]);
   const filtersApplied = {};
   if (student) filtersApplied.student = student;
   if (termId) filtersApplied.termId = termId;
