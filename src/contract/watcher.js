@@ -14,6 +14,7 @@ const { ContractError, createContractClient } = require("./client");
 const { toStroops } = require("../stellarHorizon");
 const { enqueuePaymentEvent } = require("../webhookDelivery");
 const { clearFinanceCache } = require("../utils/financeCache");
+const { logError } = require("../utils/logError");
 
 const CHECK_EVERY_MS = 5000; // Testnet closes a ledger about every 5 seconds.
 const SAFETY_LEDGERS = 100; // The oldest ledgers disappear while we read, so start a little later.
@@ -206,7 +207,7 @@ function checkDuringVisit(invoiceIds, { env = process.env, now = Date.now() } = 
     await watcher.check({ timeLimitMs: VERCEL_TIME_LIMIT_MS });
   };
   visit = run()
-    .catch((error) => console.log(`[watcher] ${error.message}`))
+    .catch((error) => logError("Watcher", error))
     .then(() => { visit = null; });
   return visit;
 }
