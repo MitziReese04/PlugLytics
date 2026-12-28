@@ -8,6 +8,7 @@ const { ContractError, createContractClient } = require("../contract/client");
 const { sendContractError } = require("../contract/httpErrors");
 const { toStroops, fromStroops } = require("../stellarHorizon");
 const service = require("../contract/service");
+const { checkDuringVisit } = require("../contract/watcher");
 
 // Student: pay an own invoice through the tuition contract, from the student's own wallet.
 // This server prepares the payment, checks what was signed, and sends it. An invoice counts
@@ -89,6 +90,7 @@ router.get("/:id", handle(async (req, res, invoice, { client }) => {
   const result = hash.data ? await client.getResult(hash.data) : null;
   const { available } = await service.sync([invoice]);
   if (!available) throw new ContractError("CONTRACT_UNAVAILABLE", "Stellar Testnet could not be reached. Try again in a moment.");
+  await checkDuringVisit([invoice.id]);
   return sendSuccess(res, { ...service.find(invoice.id), transactionStatus: result && result.status, networkTime: result && new Date(result.networkTime).toISOString() });
 }));
 

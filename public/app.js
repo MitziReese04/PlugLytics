@@ -1136,6 +1136,7 @@ async function loadInvoices() {
   try {
     const result = await api("/payments/invoices");
     payment.invoices = result.data;
+    payment.contractState = result.meta.contract;
     renderInvoices(result.data, result.meta.contract);
   } catch (error) {
     byId("invoiceRows").innerHTML = "";
@@ -1300,12 +1301,12 @@ async function copyText(text, button) {
 }
 
 const contractPayPanel = ContractPay.createPanel({
-  api, wallet: ContractWallet.createWallet(), element: byId, reload: loadInvoices,
+  api, wallet: ContractWallet.createWallet(), phone: ContractPhone, element: byId, reload: loadInvoices,
 });
 byId("invoiceRows").addEventListener("click", (event) => {
   const button = event.target.closest("[data-pay-contract]");
   const invoice = button && payment.invoices.find((item) => String(item.id) === button.dataset.payContract);
-  if (invoice) contractPayPanel.open(invoice);
+  if (invoice) contractPayPanel.open(invoice, payment.contractState);
 });
 
 byId("paymentsSection").addEventListener("click", async (event) => {

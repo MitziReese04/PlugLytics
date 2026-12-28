@@ -4,6 +4,7 @@
   const EXPLORER = "https://stellar.expert/explorer/testnet/tx/";
   const USDC_FAUCET = "https://faucet.circle.com";
   const XLM_FAUCET = "https://friendbot.stellar.org/?addr=";
+  const LINK_WAIT_MS = 315000; // A payment link works for 5 minutes. Then a little time to arrive.
 
   // What a student can do with an unpaid invoice. null = the contract has nothing to say, so
   // the memo payment is offered as before.
@@ -30,13 +31,17 @@
     return shortAmount(`${left.slice(0, -7)}.${left.slice(-7)}`);
   }
 
-  function createPanel({ api, wallet, element, reload, pause }) {
+  function createPanel({ api, wallet, phone, element, reload, pause }) {
     let invoice = null;
+    let projectId = null; // WalletConnect. null = off.
+    let signer = wallet; // The wallet in the browser, or the connected phone.
+    let phoneWallet = null;
     let address = null;
+    let linkFor = null; // The phone wallet that a payment link is made for.
     let next = null; // What the main button does now.
     const { say, show, restart, step, waitFor } = createSteps({
       element, pause, onError: explain,
-      ids: { message: "contractPayMessage", details: "contractPayDetails", buttons: ["contractPayConnect", "contractPaySubmit"] },
+      ids: { message: "contractPayMessage", details: "contractPayDetails", buttons: ["contractPayConnect", "contractPaySubmit", "contractPayPhone", "contractPayPhoneConnect", "contractPayPhoneShow"] },
     });
 
     const path = (action = "") => `/contract-payments/${invoice.id}${action}`;
@@ -49,29 +54,62 @@
     }
 
     const price = () => ["You pay", `${remaining(invoice.contract)} ${invoice.contract.asset}`];
-    const walletRow = () => (address ? [["Your wallet", address]] : []);
+    const walletRow = () => (linkFor || address ? [["Your wallet", linkFor || address]] : []);
+
+    // code: { text, link, linkText, label }, or null to hide it.
+    async function showCode(code) {
+      element("contractPayCode").hidden = !code;
+      element("contractPayQr").innerHTML = code ? await phone.qrSvg(code.text, code.label) : "";
+      if (!code) return;
+      element("contractPayCodeLink").setAttribute("href", code.link);
+      element("contractPayCodeLink").textContent = code.linkText;
+    }
+
+    // The main button connects a wallet in this browser. It steps back when there is another choice.
+    function labelConnect() {
+      const usesPhone = !element("contractPayPhoneArea").hidden;
+      element("contractPayConnect").textContent = usesPhone ? "Use a wallet in this browser" : address ? "Use another wallet" : "Connect wallet";
+      element("contractPayConnect").classList.toggle("outline-button", usesPhone || Boolean(address));
+    }
+
+    function showPhoneArea(visible) {
+      element("contractPayPhoneArea").hidden = !visible;
+      labelConnect();
+      element("contractPayPhone").hidden = visible;
+      element("contractPayPhoneConnectArea").hidden = !projectId;
+    }
 
     function clear() {
       mainButton();
+      showCode(null);
       show([price(), ["Invoice ID in the contract", invoice.contract.contractInvoiceId], ...walletRow()]);
       element("contractPayConnect").hidden = false;
-      element("contractPayConnect").textContent = address ? "Use another wallet" : "Connect wallet";
-      element("contractPayConnect").classList.toggle("outline-button", Boolean(address));
+      if (element("contractPayPhoneArea").hidden) element("contractPayPhone").hidden = false;
+      labelConnect();
     }
 
-    function open(chosen) {
+    function open(chosen, options = {}) {
       restart();
       invoice = chosen;
+      projectId = options.walletConnectProjectId || null;
+      linkFor = null;
+      showPhoneArea(false);
       element("contractPayHeading").textContent = `Pay invoice #${invoice.id}`;
       element("contractPayPanel").hidden = false;
       clear();
-      say(address ? "" : "Connect your wallet to see the network fee. Nothing is paid until you approve it in your wallet.");
+      say(address ? "" : "Choose how you want to pay. Connect your wallet to see the network fee. Nothing is paid until you approve it in your wallet.");
       element("contractPayPanel").scrollIntoView({ block: "start" });
       return address ? prepare() : undefined;
     }
 
     function close() {
       restart();
+      showCode(null);
+      if (phoneWallet && signer === phoneWallet) {
+        phoneWallet.disconnect();
+        signer = wallet;
+        address = null;
+      }
       element("contractPayPanel").hidden = true;
     }
 
@@ -81,18 +119,25 @@
       say(error.message, true);
       if (error.code === "ALREADY_PAID") {
         element("contractPayConnect").hidden = true;
+        element("contractPayPhone").hidden = true;
+        element("contractPayPhoneArea").hidden = true;
         await reload();
         return;
       }
-      if (!address) return;
+      const payer = linkFor || address;
+      if (!payer) return;
+      if (error.code === "USDC_NOT_ALLOWED" && linkFor) {
+        say("This wallet does not accept USDC yet. Add test USDC in your wallet app first, or connect the wallet here so we can ask it for you.", true);
+        return;
+      }
       if (error.code === "USDC_NOT_ALLOWED") {
         say("Your wallet does not accept USDC yet. Click Allow USDC and approve it once. Stellar locks 0.5 test XLM in your wallet for this.", true);
         mainButton("Allow USDC", allowUsdc);
         return;
       }
       if (error.code === "NOT_ENOUGH_USDC") show([price(), ...walletRow(), ["Free test USDC", "faucet.circle.com (choose Stellar Testnet)", USDC_FAUCET]]);
-      if (error.code === "WALLET_EMPTY") show([price(), ...walletRow(), ["Free test XLM", "Get test XLM for this wallet", XLM_FAUCET + encodeURIComponent(address)]]);
-      mainButton("Check again", prepare);
+      if (error.code === "WALLET_EMPTY") show([price(), ...walletRow(), ["Free test XLM", "Get test XLM for this wallet", XLM_FAUCET + encodeURIComponent(payer)]]);
+      if (!linkFor) mainButton("Check again", prepare);
     }
 
     const prepare = () => step("Checking the invoice, your balance and the fee…", async (current) => {
@@ -110,22 +155,91 @@
       say("Check the amount and the fee. Then approve the payment in your wallet within 5 minutes.");
     });
 
-    const connect = () => step("Look at your wallet…", async (current) => {
-      const connected = await wallet.connect();
+    // chosen: the browser wallet or the phone. It counts only after it is connected.
+    async function connectTo(chosen, current, options) {
+      const connected = await chosen.connect(options);
       if (!current()) return;
+      if (signer === phoneWallet && chosen !== phoneWallet && phoneWallet) phoneWallet.disconnect();
+      signer = chosen;
       address = connected;
+      linkFor = null;
+      showPhoneArea(false);
       await prepare();
-    });
+    }
+
+    function connect() {
+      restart(); // Stops waiting for a payment link.
+      linkFor = null;
+      showCode(null);
+      return step("Look at your wallet…", (current) => connectTo(wallet, current));
+    }
+
+    function connectPhone() {
+      restart();
+      linkFor = null;
+      return step("Making the QR code…", async (current) => {
+        phoneWallet = phoneWallet || phone.createPhoneWallet({ projectId });
+        await connectTo(phoneWallet, current, {
+          onCode: async (code) => {
+            if (!current()) return;
+            await showCode(code && { text: code.uri, link: code.link, linkText: "On this phone? Open the Varial app", label: "QR code to connect your phone wallet" });
+            if (code) say("On your phone, open your wallet app, choose Test Net, and scan this code. Then approve the connection. Nothing is paid yet.");
+          },
+        });
+      });
+    }
+
+    // A payment link for one phone wallet. The wallet app sends the payment itself.
+    function makeLink() {
+      restart();
+      showCode(null);
+      return step("Checking the invoice, the wallet's balance and the fee…", async (current) => {
+        const typed = element("contractPayPhoneAddress").value.trim();
+        linkFor = null;
+        mainButton();
+        if (!phone.isPublicAddress(typed)) {
+          say("Paste the public address of your phone wallet. It starts with G and has 56 characters. Never paste a secret key (it starts with S).", true);
+          return;
+        }
+        linkFor = typed;
+        const { data } = await post("/prepare", { walletAddress: typed });
+        if (!current()) return;
+        const amount = `${shortAmount(data.amount)} ${data.asset}`;
+        show([["You pay", amount], ["Estimated network fee", `${shortAmount(data.maximumFee)} XLM or less`], ["Invoice ID in the contract", data.contractInvoiceId], ["Your wallet", typed]]);
+        await showCode({ text: phone.paymentLink(data), link: phone.paymentLink(data), linkText: "On this phone? Open the payment in your wallet app", label: "QR code with the payment" });
+        say("Scan this code with your wallet app within 5 minutes, and approve the payment there. This page then shows the result by itself.");
+        waitForPhone(current).catch(() => {});
+      });
+    }
+
+    async function waitForPhone(current) {
+      const isPaid = ({ data }) => data.status === "paid";
+      const answer = await waitFor(() => api(path()), isPaid, current, LINK_WAIT_MS);
+      if (!current()) return;
+      await showCode(null);
+      if (!answer) {
+        say("The code has expired and we did not see a payment. Click Show QR code to make a new one.", true);
+        return;
+      }
+      showPhoneArea(false);
+      element("contractPayPhone").hidden = true;
+      element("contractPayConnect").hidden = true;
+      const hash = answer.data.payment && answer.data.payment.transactionHash;
+      show([["Paid", price()[1]], ...(hash ? [["Transaction", hash, EXPLORER + hash]] : [])]);
+      say(`Thank you. Invoice #${invoice.id} is paid. The contract confirmed it.`);
+      await reload();
+    }
 
     // Signs and sends one prepared transaction. Returns what is needed to follow it.
     async function signAndSend(ready, action, current) {
-      const signedTransaction = await wallet.sign(ready.transaction, ready.walletAddress);
+      const signedTransaction = await signer.sign(ready.transaction, ready.walletAddress);
       if (!current()) return null;
       say("Sending to Stellar Testnet…");
       const { data } = await post(action, { signedTransaction });
       if (!current()) return null;
       mainButton();
       element("contractPayConnect").hidden = true;
+      element("contractPayPhone").hidden = true;
       say("Sent. Waiting for Stellar Testnet, usually about 5 seconds. Please do not close this page.");
       return data;
     }
@@ -140,7 +254,7 @@
       return { outcome: answer && outcome(answer), contract: answer && answer.data };
     }
 
-    const pay = (ready) => step("Look at your wallet, and approve the payment.", async (current) => {
+    const pay = (ready) => step(signer === wallet ? "Look at your wallet, and approve the payment." : "Look at your phone, and approve the payment in your wallet app.", async (current) => {
       const sent = await signAndSend(ready, "/submit", current);
       if (sent) await showResult(sent, current);
     });
@@ -174,7 +288,7 @@
       mainButton("Check again", prepare);
     }
 
-    const allowUsdc = () => step("Look at your wallet, and approve the request.", async (current) => {
+    const allowUsdc = () => step(signer === wallet ? "Look at your wallet, and approve the request." : "Look at your phone, and approve the request in your wallet app.", async (current) => {
       const { data } = await post("/allow-usdc/prepare", { walletAddress: address });
       if (!current()) return;
       const sent = await signAndSend(data, "/allow-usdc/submit", current);
@@ -192,6 +306,13 @@
 
     element("contractPayClose").addEventListener("click", close);
     element("contractPayConnect").addEventListener("click", connect);
+    element("contractPayPhone").addEventListener("click", () => {
+      restart();
+      showPhoneArea(true);
+      say("Use the wallet app on your phone. Nothing is paid until you approve it there.");
+    });
+    element("contractPayPhoneConnect").addEventListener("click", connectPhone);
+    element("contractPayPhoneShow").addEventListener("click", makeLink);
     element("contractPaySubmit").addEventListener("click", () => next && next());
     return { open, close };
   }

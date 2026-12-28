@@ -27,13 +27,17 @@ describe("what a student can do with an unpaid invoice", () => {
 });
 
 describe("the Pay panel", () => {
+  const PHONE = `G${"P".repeat(55)}`;
   const prepared = { asset: "USDC", amount: "5.0000000", maximumFee: "0.0154225", contractInvoiceId: "PL-7K3M9QXA", transaction: "unsigned", walletAddress: "GME" };
   let elements;
+  let element;
   let api;
   let answers;
   let wallet;
   let reload;
   let panel;
+  let phone;
+  let phoneWallet;
   const fail = (code) => Object.assign(new Error(`Explained ${code}`), { code });
   const settle = async () => { for (let i = 0; i < 400; i += 1) await Promise.resolve(); };
   const click = async (id) => { elements[id].on.click(); await settle(); };
@@ -43,10 +47,11 @@ describe("the Pay panel", () => {
 
   beforeEach(() => {
     elements = {};
-    const element = (id) => {
-      elements[id] = elements[id] || { on: {}, hidden: true, classList: { toggle() {} }, scrollIntoView() {}, addEventListener(name, run) { this.on[name] = run; } };
+    element = (id) => {
+      elements[id] = elements[id] || { on: {}, hidden: true, classList: { toggle() {} }, scrollIntoView() {}, value: "", attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(name, run) { this.on[name] = run; } };
       return elements[id];
     };
+    element("contractPayPhoneAddress"); // The student types here before we read it.
     answers = {
       "allow-usdc/prepare": () => ({ transaction: "permission", walletAddress: "GME" }),
       "allow-usdc/submit": () => ({ transactionHash: "trust", expiresAt: "2026-12-29T00:05:00.000Z" }),
@@ -57,8 +62,105 @@ describe("the Pay panel", () => {
     api = jest.fn(async (path) => ({ data: answers[Object.keys(answers).find((key) => path.includes(key))]() }));
     wallet = { connect: jest.fn(async () => "GME"), sign: jest.fn(async () => "signed") };
     reload = jest.fn(async () => {});
-    panel = createPanel({ api, wallet, element, reload, pause: async () => {} });
+    phoneWallet = {
+      connect: jest.fn(async ({ onCode }) => { await onCode({ uri: "wc:1", link: "freighterwallet://wc?uri=1" }); await onCode(null); return PHONE; }),
+      sign: jest.fn(async () => "signed on the phone"), disconnect: jest.fn(async () => {}),
+    };
+    phone = { isPublicAddress: (text) => text === PHONE, paymentLink: (data) => `web+stellar:tx?xdr=${data.transaction}`, qrSvg: jest.fn(async (text) => `<svg>${text}</svg>`), createPhoneWallet: jest.fn(() => phoneWallet) };
+    panel = createPanel({ api, wallet, phone, element, reload, pause: async () => {} });
     panel.open({ id: 7, contract });
+  });
+
+  describe("with a phone", () => {
+    const typeAddress = async (text) => {
+      await click("contractPayPhone");
+      elements.contractPayPhoneAddress.value = text;
+      await click("contractPayPhoneShow");
+    };
+
+    test("a payment link shows the price and fee, and the page notices the payment by itself", async () => {
+      let paid = false;
+      answers["contract-payments/7"] = () => (paid ? { status: "paid", payment: { transactionHash: "abc" } } : { status: "registered" });
+      const waits = [];
+      api.mockClear();
+      panel = createPanel({ api, wallet, phone, element, reload, pause: () => new Promise((resolve) => { waits.push(resolve); }) });
+      panel.open({ id: 7, contract });
+      await typeAddress(` ${PHONE} `);
+      expect(elements.contractPayDetails.innerHTML).toMatch(/5 USDC.*0\.0154225 XLM or less/s);
+      expect(elements.contractPayQr.innerHTML).toBe("<svg>web+stellar:tx?xdr=unsigned</svg>");
+      expect(elements.contractPayCodeLink.attributes.href).toBe("web+stellar:tx?xdr=unsigned");
+      expect(message()).toContain("within 5 minutes");
+      waits.shift()();
+      await settle();
+      expect(message()).toContain("within 5 minutes");
+      paid = true;
+      waits.shift()();
+      await settle();
+      expect(message()).toContain("is paid");
+      expect(elements.contractPayCode.hidden).toBe(true);
+      expect(elements.contractPayDetails.innerHTML).toContain("/tx/abc");
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(wallet.sign).not.toHaveBeenCalled();
+    });
+
+    test("an unpaid code expires with a clear message", async () => {
+      answers["contract-payments/7"] = () => ({ status: "registered" });
+      await typeAddress(PHONE);
+      for (let i = 0; i < 20; i += 1) await settle();
+      expect(message()).toContain("The code has expired");
+      expect(elements.contractPayCode.hidden).toBe(true);
+    });
+
+    test("a wrong address or a secret key is refused, and never sent to the server", async () => {
+      await typeAddress(`S${"A".repeat(55)}`);
+      expect(message()).toContain("Never paste a secret key");
+      expect(calls("prepare")).toBe(0);
+      expect(elements.contractPayCode.hidden).toBe(true);
+    });
+
+    test("without USDC in the phone wallet it explains what to do", async () => {
+      answers.prepare = () => { throw fail("USDC_NOT_ALLOWED"); };
+      await typeAddress(PHONE);
+      expect(message()).toContain("Add test USDC in your wallet app first");
+      expect(button()).toBeNull();
+    });
+
+    test("a connected phone signs, and the payment is followed like any other", async () => {
+      panel.open({ id: 7, contract }, { walletConnectProjectId: "p" });
+      await click("contractPayPhone");
+      expect(elements.contractPayPhoneConnectArea.hidden).toBe(false);
+      await click("contractPayPhoneConnect");
+      expect(phone.qrSvg).toHaveBeenCalledWith("wc:1", expect.any(String));
+      expect(elements.contractPayPhoneArea.hidden).toBe(true);
+      expect(button()).toBe("Pay 5 USDC");
+      await click("contractPaySubmit");
+      expect(phoneWallet.sign).toHaveBeenCalledWith("unsigned", "GME");
+      expect(wallet.sign).not.toHaveBeenCalled();
+      expect(message()).toContain("confirmed by the contract");
+      await click("contractPayClose");
+      expect(phoneWallet.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    test("closing while waiting for the phone hides the code for good", async () => {
+      let approve;
+      phoneWallet.connect = async ({ onCode }) => { await onCode({ uri: "wc:1", link: "x" }); await new Promise((resolve) => { approve = resolve; }); await onCode(null); return PHONE; };
+      panel.open({ id: 7, contract }, { walletConnectProjectId: "p" });
+      await click("contractPayPhone");
+      await click("contractPayPhoneConnect");
+      expect(elements.contractPayCode.hidden).toBe(false);
+      await click("contractPayClose");
+      expect(elements.contractPayCode.hidden).toBe(true);
+      approve();
+      await settle();
+      expect(calls("prepare")).toBe(0);
+    });
+
+    test("WalletConnect is hidden when the server has no project ID", async () => {
+      expect(elements.contractPayConnect.textContent).toBe("Connect wallet");
+      await click("contractPayPhone");
+      expect(elements.contractPayPhoneConnectArea.hidden).toBe(true);
+      expect(elements.contractPayConnect.textContent).toBe("Use a wallet in this browser");
+    });
   });
 
   test("shows the amount, asset and fee before the wallet opens", async () => {

@@ -17,7 +17,7 @@ const { ContractError } = require("../contract/client");
 const contractService = require("../contract/service");
 const contractStore = require("../contract/store");
 const { checkDuringVisit } = require("../contract/watcher");
-const { USDC_ISSUER } = require("../contract/config");
+const { USDC_ISSUER, walletConnectProjectId } = require("../contract/config");
 
 const router = express.Router();
 
@@ -445,7 +445,7 @@ router.get("/invoices", authenticate, authorize("student"), async (req, res) => 
         : null,
     };
   });
-  return sendSuccess(res, invoices, { total: invoices.length, extra: { contract: contractState } });
+  return sendSuccess(res, invoices, { total: invoices.length, extra: { contract: { ...contractState, walletConnectProjectId: walletConnectProjectId() } } });
 });
 
 // A payment through the tuition contract, in the same form where it makes sense. There is no

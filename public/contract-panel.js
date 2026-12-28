@@ -52,8 +52,8 @@
 
     // Asks again and again until isFinished(answer) is true. Returns that answer, or null when
     // the network never told us. A failed question is not an answer.
-    async function waitFor(ask, isFinished, current) {
-      for (let waited = 0; waited < WAIT_FOR_RESULT_MS && current(); waited += CHECK_EVERY_MS) {
+    async function waitFor(ask, isFinished, current, limitMs = WAIT_FOR_RESULT_MS) {
+      for (let waited = 0; waited < limitMs && current(); waited += CHECK_EVERY_MS) {
         await pause(CHECK_EVERY_MS);
         const answer = await ask().catch(() => null);
         if (answer && isFinished(answer)) return answer;

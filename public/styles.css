@@ -529,6 +529,17 @@ main { min-width: 0; }
 .payment-status-line small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .payment-panel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 .payment-detail a { color: var(--primary); }
+.phone-area { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 12px; }
+.phone-area > div { padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.phone-area > div[hidden], .phone-area[hidden], .phone-code[hidden] { display: none; }
+.phone-area h4 { margin: 0 0 4px; font-size: 14px; }
+.phone-area p, .phone-area label { display: block; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+.dashboard-page .phone-area input { width: 100%; min-height: 44px; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+.phone-code { display: grid; justify-items: center; gap: 12px; margin-top: 14px; }
+.phone-code #contractPayQr { width: min(100%, 430px); }
+.phone-code svg { display: block; width: 100%; height: auto; border-radius: 8px; }
+.dashboard-page .phone-code a { padding: 10px 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 700; text-align: center; text-decoration: none; }
+@media (max-width: 640px) { .dashboard-page .phone-code a { order: -1; width: 100%; } }
 .payment-detail a code { color: inherit; }
 .dashboard-page .cancel-payment-button { border-color: #e3a1a1; color: #a32d2d; }
 .dashboard-page .cancel-payment-button:hover { border-color: #a32d2d; background: #fdecec; }
