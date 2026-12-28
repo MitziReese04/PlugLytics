@@ -1102,7 +1102,7 @@ if (state.token) {
 // ---------------------------------------------------------------------------
 
 const PAYMENT_POLL_MS = 5000;
-const payment = { current: null, timer: null, checking: false };
+const payment = { current: null, timer: null, checking: false, invoices: [] };
 
 const INVOICE_STATUS_LABELS = { due: "Due", partial: "Partly paid", settled: "Paid" };
 const FAILURE_LABELS = {
@@ -1135,14 +1135,15 @@ async function loadInvoices() {
   byId("paymentsSection").hidden = false;
   try {
     const result = await api("/payments/invoices");
-    renderInvoices(result.data);
+    payment.invoices = result.data;
+    renderInvoices(result.data, result.meta.contract);
   } catch (error) {
     byId("invoiceRows").innerHTML = "";
     setPaymentsMessage(`Unable to load your invoices: ${error.message}`, true);
   }
 }
 
-function renderInvoices(invoices) {
+function renderInvoices(invoices, contractState) {
   const rows = byId("invoiceRows");
   if (!invoices.length) {
     rows.innerHTML = `<tr><td colspan="5" class="muted-cell">You have no invoices.</td></tr>`;
@@ -1150,13 +1151,17 @@ function renderInvoices(invoices) {
   }
   rows.innerHTML = invoices.map((invoice) => {
     let action = `<span class="muted-cell">—</span>`;
-    if (invoice.status !== "settled") {
+    const contractAction = invoice.status === "settled" ? null : ContractPay.actionHtml(invoice, contractState);
+    if (contractAction) {
+      action = contractAction;
+    } else if (invoice.status !== "settled") {
+      const label = contractState && contractState.enabled ? "Pay with a memo (Testnet)" : "Pay with Stellar (Testnet)";
       action = isOpenRequest(invoice.latestPaymentRequest)
         ? `<button type="button" class="outline-button" data-open-payment="${escapeHtml(invoice.latestPaymentRequest.id)}">View pending payment</button>`
-        : `<button type="button" data-pay-invoice="${escapeHtml(invoice.id)}">Pay with Stellar (Testnet)</button>`;
+        : `<button type="button" data-pay-invoice="${escapeHtml(invoice.id)}">${label}</button>`;
     }
     return `<tr>
-      <td>${escapeHtml(invoice.term)}</td>
+      <td>${escapeHtml(invoice.term)}<small class="muted-cell invoice-number">Invoice #${escapeHtml(invoice.id)}</small></td>
       <td>${escapeHtml(formatMoney(invoice.finalAmount, invoice.currency))}</td>
       <td>${escapeHtml(formatMoney(invoice.outstanding, invoice.currency))}</td>
       <td><span class="invoice-status invoice-status-${escapeHtml(invoice.status)}">${escapeHtml(INVOICE_STATUS_LABELS[invoice.status] || invoice.status)}</span></td>
@@ -1244,6 +1249,7 @@ async function openPayment(id) {
 }
 
 async function payInvoice(invoiceId, button) {
+  const label = button.textContent;
   setPaymentsMessage("");
   button.disabled = true;
   button.textContent = "Creating payment…";
@@ -1266,8 +1272,8 @@ async function payInvoice(invoiceId, button) {
     };
     setPaymentsMessage(messages[error.code] || `Unable to create the payment: ${error.message}`, true);
     button.disabled = false;
-    button.textContent = "Pay with Stellar (Testnet)";
-    if (error.code === "INVOICE_NOTHING_DUE") await loadInvoices();
+    button.textContent = label;
+    if (error.code === "INVOICE_NOTHING_DUE" || error.code === "INVOICE_IN_CONTRACT") await loadInvoices();
   }
 }
 
@@ -1289,6 +1295,15 @@ async function copyText(text, button) {
   button.textContent = "Copied";
   setTimeout(() => { button.textContent = original; }, 1500);
 }
+
+const contractPayPanel = ContractPay.createPanel({
+  api, wallet: ContractWallet.createWallet(), element: byId, reload: loadInvoices,
+});
+byId("invoiceRows").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-pay-contract]");
+  const invoice = button && payment.invoices.find((item) => String(item.id) === button.dataset.payContract);
+  if (invoice) contractPayPanel.open(invoice);
+});
 
 byId("paymentsSection").addEventListener("click", async (event) => {
   const payButton = event.target.closest("[data-pay-invoice]");
