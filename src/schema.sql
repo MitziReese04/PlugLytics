@@ -332,6 +332,31 @@ BEGIN
   SELECT RAISE(ABORT, 'related_payment_id must point to a failed payment request');
 END;
 
+-- Invoices that are registered in the tuition contract on Stellar (contracts/tuition).
+-- The contract is the source of truth. If this table is lost, src/contract/service.js
+-- fills it again from the contract.
+CREATE TABLE IF NOT EXISTS contract_invoices (
+  invoice_id INTEGER PRIMARY KEY,
+  -- The ID in the contract, such as PL-7K3M9QXA. It reveals nothing about the student.
+  contract_invoice_id TEXT NOT NULL UNIQUE CHECK(length(contract_invoice_id) = 11 AND contract_invoice_id GLOB 'PL-*'),
+  contract_id TEXT NOT NULL CHECK(length(contract_id) = 56 AND contract_id GLOB 'C*'),
+  asset TEXT NOT NULL CHECK(asset IN ('XLM','USDC')),
+  -- 7-decimal strings, like payment_requests.
+  amount TEXT NOT NULL CHECK(amount GLOB '[0-9]*.[0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND amount NOT GLOB '*[^0-9.]*' AND CAST(amount AS REAL) > 0),
+  amount_paid TEXT NOT NULL DEFAULT '0.0000000' CHECK(amount_paid GLOB '[0-9]*.[0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND amount_paid NOT GLOB '*[^0-9.]*'),
+  -- submitting: the admin signed, and we wait for the network. registered: the contract has it.
+  status TEXT NOT NULL CHECK(status IN ('submitting','registered')),
+  -- The registration transaction. Unknown (NULL) when we found the invoice in the contract later.
+  tx_hash TEXT UNIQUE CHECK(tx_hash IS NULL OR (length(tx_hash) = 64 AND tx_hash NOT GLOB '*[^0-9a-f]*')),
+  -- After this time the network can no longer accept the registration transaction.
+  submit_expires_at TEXT,
+  registered_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  registered_at TEXT,
+  CHECK(status <> 'submitting' OR (tx_hash IS NOT NULL AND submit_expires_at IS NOT NULL)),
+  FOREIGN KEY (invoice_id) REFERENCES invoices(id)
+);
+
 -- Customer (school) API keys: read-only, scoped to one school's payments
 -- (see "Customer API keys" in docs/stellar/payments-api.md). Only a SHA-256 hash
 -- of each key is stored; the key itself is shown once, when it is created.
