@@ -596,4 +596,6 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 
 A license has not been selected yet. Until one is added, all rights are reserved by the authors.
 
+The optional phone payment uses WalletConnect: Portions © 2025 Reown, Inc. All Rights Reserved. It has [its own license](./public/vendor/walletconnect/LICENSE.md), which is not open source.
+
 The tuition contract adapts patterns from [Doqtri](https://github.com/armlynobinguar/doqtri), used under the MIT License. The full notice is in the [contract guide](./contracts/tuition/README.md#credit).

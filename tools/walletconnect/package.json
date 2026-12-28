@@ -1,0 +1,15 @@
+{
+  "name": "pluglytics-walletconnect",
+  "private": true,
+  "type": "module",
+  "description": "Packs WalletConnect's Sign Client into one file for the dashboard",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --format=iife --platform=browser --target=es2022 --legal-comments=inline --define:process.env.NODE_ENV='\"production\"' --define:global=globalThis --banner:js=\"/* WalletConnect Sign Client 2.23.0, packed but not changed. Portions © 2025 Reown, Inc. All Rights Reserved. License: LICENSE.md in this folder. */\" --charset=utf8 --outfile=../../public/vendor/walletconnect/walletconnect.js && node licenses.js"
+  },
+  "dependencies": {
+    "@walletconnect/sign-client": "2.23.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

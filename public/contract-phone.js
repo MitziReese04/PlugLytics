@@ -45,7 +45,7 @@
     });
   }
   const loadQr = () => (isNode ? Promise.resolve(require("./vendor/qrcode-generator")) : loadScript("./vendor/qrcode-generator.js?v=1", "qrcode"));
-  const loadWalletConnect = () => loadScript("./vendor/walletconnect.js?v=1", "WalletConnectClient");
+  const loadWalletConnect = () => loadScript("./vendor/walletconnect/walletconnect.js?v=1", "WalletConnectClient");
 
   // A picture of the text. Always black on white with a white edge, also in dark mode,
   // because many cameras cannot read other colours.

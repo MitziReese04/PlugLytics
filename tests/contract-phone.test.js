@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const request = require("supertest");
 const { isPublicAddress, paymentLink, qrSvg, createPhoneWallet } = require("../public/contract-phone");
 const { TESTNET, MESSAGES } = require("../public/contract-wallet");
@@ -90,6 +92,28 @@ describe("connecting a phone (WalletConnect)", () => {
     client.connect.mockImplementationOnce(() => new Promise(() => {}));
     wallet = createPhoneWallet({ projectId: PROJECT, load: async () => ({ init }), limitMs: 20 });
     await expect(wallet.connect({ onCode })).rejects.toMatchObject({ code: "PHONE_ERROR" });
+  });
+});
+
+describe("WalletConnect's file", () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  const NOTICE = "Portions © 2025 Reown, Inc. All Rights Reserved.";
+
+  test("is served with its license and the licenses of the packages in it", async () => {
+    const app = require("../src/app");
+    for (const file of ["walletconnect.js", "LICENSE.md", "OTHER-LICENSES.txt"]) expect((await request(app).get(`/public/vendor/walletconnect/${file}`)).status).toBe(200);
+    expect(read("public/contract-phone.js")).toContain("./vendor/walletconnect/walletconnect.js");
+    expect(read("public/vendor/walletconnect/LICENSE.md")).toContain("WALLETCONNECT COMMUNITY LICENSE AGREEMENT");
+  });
+
+  test("keeps the copyright notice in the file, the README and the Pay panel", () => {
+    for (const file of ["public/vendor/walletconnect/walletconnect.js", "README.md", "public/dashboard.html"]) expect(read(file)).toContain(NOTICE);
+  });
+
+  test("does not contain the helper with a known security problem, or run text as code", () => {
+    const code = read("public/vendor/walletconnect/walletconnect.js");
+    expect(code).not.toContain("node_modules/es-toolkit");
+    expect(code).not.toMatch(/new Function\(|[^\w.]eval\(/);
   });
 });
 
