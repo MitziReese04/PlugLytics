@@ -3,9 +3,13 @@
 // It never holds a wallet's secret key and cannot sign anything.
 const { toStroops, fromStroops } = require("../stellarHorizon");
 
-const SIGN_WITHIN_SECONDS = 300; // The admin has 5 minutes to approve.
-const MAX_FEE = 50000000n; // 5 XLM. Registering costs about 0.02, so above this something is wrong.
+const SIGN_WITHIN_SECONDS = 300; // 5 minutes to approve in the wallet.
+const MAX_FEE = 50000000n; // 5 XLM. A call costs about 0.02, so above this something is wrong.
+const HALF_XLM = 5000000n; // Stellar keeps this locked for every entry a wallet has.
 const ANSWER_WITHIN_MS = 8000;
+
+// "5.0000000" -> "5", for messages.
+const plain = (amount) => amount.replace(/\.?0+$/, "") || "0";
 
 // definite: true means the network certainly did not accept anything.
 class ContractError extends Error {
@@ -21,6 +25,11 @@ const CONTRACT_ERRORS = {
   3: ["ALREADY_REGISTERED", "This invoice is already registered in the contract"],
   4: ["ASSET_NOT_ALLOWED", "The contract does not accept this asset"],
   5: ["INVALID_AMOUNT", "The contract refused this amount"],
+  6: ["NOT_REGISTERED", "This invoice is not in the payment contract yet"],
+  8: ["ALREADY_PAID", "This invoice is already paid"],
+  9: ["INVOICE_CHANGED", "Part of this invoice was just paid. Check the new amount, then try again."],
+  // Also the token's "not enough money" error, but the wallet's balance is checked before this.
+  10: ["TOO_MANY_PAYERS", "Too many wallets already paid parts of this invoice. Please contact the school."],
 };
 
 function fromSimulation(text) {
@@ -32,7 +41,8 @@ function fromSimulation(text) {
 // The SDK is loaded here, not at the top, because Jest cannot load it (see stellarRefundSigner.js).
 // tests/contract-client.test.js checks this file with plain Node.
 function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), server = new sdk.rpc.Server(config.rpcUrl) } = {}) {
-  const { xdr, Address, Contract, Keypair, Transaction, TransactionBuilder, nativeToScVal, scValToNative } = sdk;
+  const { xdr, Address, Asset, Contract, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, scValToNative } = sdk;
+  const usdc = new Asset("USDC", config.usdcIssuer);
   const assetNames = Object.fromEntries(Object.entries(config.assets).map(([name, id]) => [id, name]));
 
   // Every question to the network gets a time limit, and one clear error.
@@ -77,19 +87,47 @@ function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), s
     nativeToScVal(config.assets[asset], { type: "address" }),
     nativeToScVal(toStroops(amount), { type: "i128" }));
 
-  // Asks what registering would cost. Sends nothing.
-  async function prepareRegistration(invoice) {
-    let account;
+  const payCall = ({ contractInvoiceId, asset, amount, payer }) => new Contract(config.contractId).call("pay",
+    nativeToScVal(payer, { type: "address" }),
+    nativeToScVal(contractInvoiceId, { type: "string" }),
+    nativeToScVal(config.assets[asset], { type: "address" }),
+    nativeToScVal(toStroops(amount), { type: "i128" }));
+
+  async function getAccount(address, emptyMessage) {
     try {
-      account = await ask(() => server.getAccount(config.admin));
+      return await ask(() => server.getAccount(address));
     } catch (error) {
-      if (/account not found/i.test(String(error.cause && error.cause.message))) {
-        throw new ContractError("ADMIN_WALLET_EMPTY", "The contract's admin wallet has no test XLM");
-      }
+      if (/account not found/i.test(String(error.cause && error.cause.message))) throw new ContractError("WALLET_EMPTY", emptyMessage);
       throw error;
     }
+  }
+
+  // What a wallet can really spend. usdc is null when the wallet does not accept USDC yet.
+  async function getBalances(address) {
+    const accountId = Keypair.fromPublicKey(address).xdrAccountId();
+    const { entries } = await ask(() => server.getLedgerEntries(
+      xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })),
+      xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset: usdc.toTrustLineXDRObject() })),
+    ));
+    let xlm = null;
+    let usdcBalance = null;
+    for (const { val } of entries) {
+      if (val.type === "account") {
+        const locked = (2n + BigInt(val.account.numSubEntries)) * HALF_XLM;
+        const balance = BigInt(val.account.balance);
+        xlm = balance > locked ? balance - locked : 0n;
+      } else if (val.type === "trustline") {
+        usdcBalance = BigInt(val.trustLine.balance);
+      }
+    }
+    return { xlm, usdc: usdcBalance };
+  }
+
+  // Asks what a contract call would cost. Sends nothing.
+  async function prepareCall(address, call, emptyMessage) {
+    const account = await getAccount(address, emptyMessage);
     const unpriced = new TransactionBuilder(account, { fee: sdk.BASE_FEE, networkPassphrase: config.networkPassphrase })
-      .addOperation(registerCall(invoice)).setTimeout(SIGN_WITHIN_SECONDS).build();
+      .addOperation(call).setTimeout(SIGN_WITHIN_SECONDS).build();
     const simulation = await ask(() => server.simulateTransaction(unpriced));
     if (sdk.rpc.Api.isSimulationError(simulation)) throw fromSimulation(simulation.error);
     if (simulation.restorePreamble) throw new ContractError("CONTRACT_NEEDS_RENEWAL", "The contract must be renewed before it can take invoices");
@@ -98,9 +136,40 @@ function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), s
     return { transaction: transaction.toXDR(), maximumFee: fromStroops(BigInt(transaction.fee)) };
   }
 
-  // The browser could send us anything. This accepts only: register exactly this invoice,
-  // in our contract, signed by the contract's admin wallet, for Testnet.
-  function checkRegistration(signedTransaction, invoice) {
+  const prepareRegistration = (invoice) => prepareCall(config.admin, registerCall(invoice), "The contract's admin wallet has no test XLM");
+
+  // Checks the wallet first, so the student gets a clear message instead of a contract error.
+  async function preparePayment(payment) {
+    const amount = toStroops(payment.amount);
+    const { xlm, usdc: usdcBalance } = await getBalances(payment.payer);
+    if (xlm === null) throw new ContractError("WALLET_EMPTY", "This wallet has no test XLM yet, and it needs a little for the network fee");
+    if (payment.asset === "USDC") {
+      if (usdcBalance === null) throw new ContractError("USDC_NOT_ALLOWED", "Your wallet does not accept USDC yet. Allow it once, then you can pay.");
+      if (usdcBalance < amount) throw new ContractError("NOT_ENOUGH_USDC", `This invoice needs ${plain(payment.amount)} USDC, but your wallet has ${plain(fromStroops(usdcBalance))}`);
+    }
+    if (payment.asset === "XLM" && xlm < amount) {
+      throw new ContractError("NOT_ENOUGH_XLM", `This invoice needs ${plain(payment.amount)} XLM and a small fee, but your wallet can spend ${plain(fromStroops(xlm))}`);
+    }
+    const prepared = await prepareCall(payment.payer, payCall(payment), "This wallet has no test XLM yet");
+    const needed = toStroops(prepared.maximumFee) + (payment.asset === "XLM" ? amount : 0n);
+    if (xlm < needed) throw new ContractError("NOT_ENOUGH_XLM", `You need ${plain(fromStroops(needed))} XLM, including the network fee, but your wallet can spend ${plain(fromStroops(xlm))}`);
+    return prepared;
+  }
+
+  // A trustline: the wallet's permission to receive USDC. It locks 0.5 XLM.
+  async function prepareUsdcPermission(address) {
+    const account = await getAccount(address, "This wallet has no test XLM yet");
+    const { xlm, usdc: usdcBalance } = await getBalances(address);
+    if (usdcBalance !== null) throw new ContractError("USDC_ALREADY_ALLOWED", "Your wallet already accepts USDC");
+    if (xlm < HALF_XLM + BigInt(sdk.BASE_FEE)) throw new ContractError("NOT_ENOUGH_XLM", "Your wallet needs at least 0.5 free test XLM to accept USDC");
+    const transaction = new TransactionBuilder(account, { fee: sdk.BASE_FEE, networkPassphrase: config.networkPassphrase })
+      .addOperation(Operation.changeTrust({ asset: usdc })).setTimeout(SIGN_WITHIN_SECONDS).build();
+    return { transaction: transaction.toXDR(), maximumFee: fromStroops(BigInt(transaction.fee)) };
+  }
+
+  // The browser could send us anything. This accepts only the exact action we prepared, for
+  // Testnet, signed by the wallet that it belongs to.
+  function checkSigned(signedTransaction, { isExpected, wrongAction, wrongWallet }) {
     const refuse = (message) => { throw new ContractError("WRONG_TRANSACTION", message); };
     let transaction;
     try {
@@ -110,25 +179,39 @@ function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), s
     }
     if (!(transaction instanceof Transaction)) return refuse("The wallet changed the transaction");
     const [operation, ...others] = transaction.operations;
-    const expected = registerCall(invoice).body.invokeHostFunctionOp.hostFunction.toXDR("base64");
-    if (transaction.source !== config.admin || others.length || !operation || operation.type !== "invokeHostFunction"
-      || (operation.source && operation.source !== config.admin) || operation.func.toXDR("base64") !== expected) {
-      return refuse("The signed transaction does not match this invoice. The invoice may have changed, so please try again.");
-    }
+    const { source } = transaction;
+    if (others.length || !operation || (operation.source && operation.source !== source) || !isExpected(operation, source)) return refuse(wrongAction);
     const maxTime = Number(transaction.timeBounds && transaction.timeBounds.maxTime) * 1000;
     if (!maxTime || maxTime > Date.now() + 2 * SIGN_WITHIN_SECONDS * 1000) return refuse("The signed transaction has no valid time limit");
     if (maxTime <= Date.now()) throw new ContractError("EXPIRED", "The transaction was not approved within 5 minutes. Try again.");
-    const adminKey = Keypair.fromPublicKey(config.admin);
+    const key = Keypair.fromPublicKey(source);
     const signed = transaction.signatures.some((item) => {
       try {
-        return adminKey.verify(transaction.hash(), item.signature);
+        return key.verify(transaction.hash(), item.signature);
       } catch (error) {
         return false;
       }
     });
-    if (!signed) throw new ContractError("WRONG_WALLET", "This was not signed with the contract's admin wallet on Testnet");
-    return { transaction, hash: Buffer.from(transaction.hash()).toString("hex"), expiresAt: new Date(maxTime).toISOString() };
+    if (!signed) throw new ContractError("WRONG_WALLET", wrongWallet);
+    return { transaction, source, hash: Buffer.from(transaction.hash()).toString("hex"), expiresAt: new Date(maxTime).toISOString() };
   }
+
+  const isCall = (operation, call) => operation.type === "invokeHostFunction"
+    && operation.func.toXDR("base64") === call.body.invokeHostFunctionOp.hostFunction.toXDR("base64");
+  const CHANGED = "The signed transaction does not match this invoice. The invoice may have changed, so please try again.";
+
+  const checkRegistration = (signedTransaction, invoice) => checkSigned(signedTransaction, {
+    isExpected: (operation, source) => source === config.admin && isCall(operation, registerCall(invoice)),
+    wrongAction: CHANGED, wrongWallet: "This was not signed with the contract's admin wallet on Testnet",
+  });
+  const checkPayment = (signedTransaction, invoice) => checkSigned(signedTransaction, {
+    isExpected: (operation, source) => isCall(operation, payCall({ ...invoice, payer: source })),
+    wrongAction: CHANGED, wrongWallet: "This was not signed by the paying wallet on Testnet",
+  });
+  const checkUsdcPermission = (signedTransaction) => checkSigned(signedTransaction, {
+    isExpected: (operation) => operation.type === "changeTrust" && operation.line.equals(usdc) && Number(operation.limit) > 0,
+    wrongAction: "The signed transaction does something else than allowing USDC", wrongWallet: "This was not signed by your wallet on Testnet",
+  });
 
   // Returns when the network has it, or may have it. Throws a definite error when it was refused.
   async function send({ transaction }) {
@@ -151,7 +234,9 @@ function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), s
     return { status: String(answer.status).toLowerCase(), networkTime: Number(answer.latestLedgerCloseTime) * 1000 };
   }
 
-  return { getInvoices, prepareRegistration, checkRegistration, send, getResult };
+  return {
+    getInvoices, prepareRegistration, checkRegistration, preparePayment, checkPayment, prepareUsdcPermission, checkUsdcPermission, send, getResult,
+  };
 }
 
 module.exports = { ContractError, createContractClient, SIGN_WITHIN_SECONDS };

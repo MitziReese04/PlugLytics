@@ -38,7 +38,62 @@ function signed({ changes = {}, signer = admin, source = admin.publicKey(), cont
 const check = (options) => client.checkRegistration(signed(options).toXDR(), invoice);
 const refuses = (options, code) => assert.throws(() => check(options), (error) => error.code === code && error.definite, JSON.stringify(options));
 
+// What the student's wallet would sign.
+function signedPayment({ payer = stranger, from = payer.publicKey(), source = payer.publicKey(), changes = {}, signer = payer } = {}) {
+  const wanted = { ...invoice, ...changes };
+  const call = new sdk.Contract(config.contractId).call("pay", sdk.nativeToScVal(from, { type: "address" }), sdk.nativeToScVal(wanted.contractInvoiceId, { type: "string" }),
+    sdk.nativeToScVal(config.assets[wanted.asset], { type: "address" }), sdk.nativeToScVal(BigInt(wanted.amount.replace(".", "")), { type: "i128" }));
+  const transaction = new sdk.TransactionBuilder(new sdk.Account(source, "1"), { fee: "100000", networkPassphrase: config.networkPassphrase }).addOperation(call).setTimeout(300).build();
+  transaction.sign(signer);
+  return transaction.toXDR();
+}
+function signedTrust({ code = "USDC", issuer = config.usdcIssuer, limit } = {}) {
+  const transaction = new sdk.TransactionBuilder(new sdk.Account(stranger.publicKey(), "1"), { fee: "100", networkPassphrase: config.networkPassphrase })
+    .addOperation(sdk.Operation.changeTrust({ asset: new sdk.Asset(code, issuer), limit })).setTimeout(300).build();
+  transaction.sign(stranger);
+  return transaction.toXDR();
+}
+
 const tests = {
+  "accepts a payment of exactly this invoice, from the wallet that signed it"() {
+    assert.equal(client.checkPayment(signedPayment(), invoice).source, stranger.publicKey());
+  },
+  "refuses a payment with another amount, invoice, asset, payer or signature"() {
+    const refused = (options, code = "WRONG_TRANSACTION") => assert.throws(() => client.checkPayment(signedPayment(options), invoice), (error) => error.code === code);
+    refused({ changes: { amount: "12.4999999" } });
+    refused({ changes: { contractInvoiceId: "PL-ZZZZZZZZ" } });
+    refused({ changes: { asset: "USDC" } });
+    refused({ from: admin.publicKey() });
+    refused({ signer: admin }, "WRONG_WALLET");
+    assert.throws(() => client.checkPayment(signed().toXDR(), invoice), (error) => error.code === "WRONG_TRANSACTION");
+    assert.throws(() => client.checkRegistration(signedPayment(), invoice), (error) => error.code === "WRONG_TRANSACTION");
+  },
+  "accepts only the permission for the real test USDC"() {
+    assert.ok(client.checkUsdcPermission(signedTrust()).hash);
+    for (const options of [{ issuer: stranger.publicKey() === config.usdcIssuer ? "" : admin.publicKey() }, { code: "USDX" }, { limit: "0" }]) {
+      assert.throws(() => client.checkUsdcPermission(signedTrust(options)), (error) => error.code === "WRONG_TRANSACTION");
+    }
+    assert.throws(() => client.checkUsdcPermission(signedPayment()), (error) => error.code === "WRONG_TRANSACTION");
+  },
+  async "checks the wallet's money before anything is signed"() {
+    const wallet = (xlm, usdc) => {
+      const entries = xlm === null ? [] : [{ val: { type: "account", account: { balance: xlm, numSubEntries: 1 } } }];
+      if (usdc !== null) entries.push({ val: { type: "trustline", trustLine: { balance: usdc } } });
+      answers.entries = () => ({ entries });
+    };
+    const refused = (asset, code) => assert.rejects(client.preparePayment({ ...invoice, asset, payer: stranger.publicKey() }), (error) => error.code === code);
+    wallet(null, null);
+    await refused("XLM", "WALLET_EMPTY");
+    wallet(1000000000n, null);
+    await refused("USDC", "USDC_NOT_ALLOWED");
+    wallet(1000000000n, 124999999n);
+    await refused("USDC", "NOT_ENOUGH_USDC");
+    wallet(139999999n, null); // 14 XLM, but 1.5 is locked, so 12.4999999 can be spent
+    await refused("XLM", "NOT_ENOUGH_XLM");
+    await assert.rejects(client.prepareUsdcPermission(stranger.publicKey()).then(() => { throw new Error("allowed"); }), /allowed/);
+    wallet(1000000000n, 0n);
+    await assert.rejects(client.prepareUsdcPermission(stranger.publicKey()), (error) => error.code === "USDC_ALREADY_ALLOWED");
+  },
   "accepts exactly the registration we asked for"() {
     const transaction = signed();
     const result = client.checkRegistration(transaction.toXDR(), invoice);
