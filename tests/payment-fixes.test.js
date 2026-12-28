@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const request = require("supertest");
 const app = require("../src/app");
 const db = require("../src/db");
+const { cachedFinance, clearFinanceCache } = require("../src/utils/financeCache");
 const { checkManualMatch } = require("../src/stellarHorizon");
 
 const MERCHANT = "GDOW2MNFWMSTEIEWB36Y4WOXPJ4KT7JO2S47JM7TLQCBHYUG7FDLIMK4";
@@ -101,7 +102,11 @@ describe("POST /api/v1/payments/:id/accept-late-payment", () => {
     const original = addRequest();
     const hash = addTransaction({ memo: original.memo, payments: [{}] });
     const before = stored(original.id);
+    // The finance totals are remembered for a minute, but not after a payment.
+    clearFinanceCache();
+    cachedFinance("total", () => "old");
     const response = await post(original.id, "accept-late-payment", { transactionHash: hash, note: NOTE });
+    expect(cachedFinance("total", () => "new")).toBe("new");
 
     expect(response.status).toBe(201);
     const data = response.body.data;

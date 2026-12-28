@@ -13,6 +13,7 @@ const {
   HorizonError, findPaymentsWithMemo, decideOutcome, getTransactionWithPayments, checkManualMatch,
 } = require("../stellarHorizon");
 const { enqueuePaymentEvent } = require("../webhookDelivery");
+const { clearFinanceCache } = require("../utils/financeCache");
 const { ContractError } = require("../contract/client");
 const contractService = require("../contract/service");
 const contractStore = require("../contract/store");
@@ -186,6 +187,7 @@ async function checkPendingRequest(row, stellar) {
       return { error: [409, "TRANSACTION_ALREADY_LINKED", "The matching transaction is already linked to another payment record"] };
     }
     if (changed) {
+      clearFinanceCache();
       const settled = findRequest.get(row.id);
       enqueuePaymentEvent(settled.status === "completed" ? "payment.completed" : "payment.failed", settled, stellar.env);
       return { row: settled };
@@ -667,6 +669,7 @@ async function linkTransactionByHand(req, res, mode) {
     record.memo = `PL-${randomCode(8)}`;
     try {
       insertManualRecord.run(record);
+      clearFinanceCache();
       const created = findRequest.get(record.id);
       enqueuePaymentEvent("payment.completed", created, stellar.env);
       return sendSuccess(res, toResponse(created, stellar.env), {}, 201);

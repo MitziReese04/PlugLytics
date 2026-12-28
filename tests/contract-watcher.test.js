@@ -1,5 +1,6 @@
 jest.mock("../src/contract/client", () => ({ ...jest.requireActual("../src/contract/client"), createContractClient: jest.fn() }));
 const db = require("../src/db");
+const { cachedFinance, clearFinanceCache } = require("../src/utils/financeCache");
 const store = require("../src/contract/store");
 const { ContractError, createContractClient } = require("../src/contract/client");
 const { loadContractConfig } = require("../src/contract/config");
@@ -65,8 +66,12 @@ describe("confirming payments", () => {
   test("a payment is recorded, confirmed and announced once", async () => {
     register(first, { asset: "USDC", amount: "5.0000000" });
     pay(first, { amount: "5.0000000" });
+    // The finance totals are remembered for a minute, but not after a payment.
+    clearFinanceCache();
+    cachedFinance("total", () => "old");
     const running = watcher();
     expect(await running.check()).toBe(1);
+    expect(cachedFinance("total", () => "new")).toBe("new");
     network.newest += 5;
     expect(await running.check()).toBe(0);
     const id = paymentId(config.contractId, idOf(first));

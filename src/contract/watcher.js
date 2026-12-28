@@ -13,6 +13,7 @@ const { contractInvoiceId } = require("./invoiceId");
 const { ContractError, createContractClient } = require("./client");
 const { toStroops } = require("../stellarHorizon");
 const { enqueuePaymentEvent } = require("../webhookDelivery");
+const { clearFinanceCache } = require("../utils/financeCache");
 
 const CHECK_EVERY_MS = 5000; // Testnet closes a ledger about every 5 seconds.
 const SAFETY_LEDGERS = 100; // The oldest ledgers disappear while we read, so start a little later.
@@ -127,6 +128,7 @@ function createWatcher({ config, client, log = () => {} }) {
       if (!event && readTo < ledger) continue; // Its event is still coming. Next time.
       if (!confirm.immediate(row, answer, event)) continue;
       confirmed += 1;
+      clearFinanceCache(); // The admin's totals include this payment straight away.
       log(`Confirmed as paid: ${answer.contractInvoiceId}${event ? "" : " (its event is gone, so the contract was asked directly)"}`);
     }
     return confirmed;

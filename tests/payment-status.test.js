@@ -1,6 +1,7 @@
 const request = require("supertest");
 const app = require("../src/app");
 const db = require("../src/db");
+const { cachedFinance, clearFinanceCache } = require("../src/utils/financeCache");
 const { toStroops, findPaymentsWithMemo, decideOutcome } = require("../src/stellarHorizon");
 
 // Valid Stellar public keys (generated once with Keypair.random()); public only.
@@ -310,7 +311,11 @@ describe("POST /api/v1/payments/:id/cancel", () => {
     const created = await createPending();
     const paid = horizonPayment({ memo: created.memo, amount: created.amount });
     fetchSpy.mockResolvedValue(horizonPage([paid]));
+    // The finance totals are remembered for a minute, but not after a payment.
+    clearFinanceCache();
+    cachedFinance("total", () => "old");
     const response = await cancel(created.id);
+    expect(cachedFinance("total", () => "new")).toBe("new");
 
     expect(response.status).toBe(409);
     expect(response.body.error).toMatchObject({
