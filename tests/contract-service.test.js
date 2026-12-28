@@ -31,9 +31,11 @@ beforeEach(() => {
   inContract = [];
   result = { status: "not_found", networkTime: Date.parse("2026-12-29T00:01:00.000Z") };
   jest.clearAllMocks();
+  jest.spyOn(console, "error").mockImplementation(() => {});
   createContractClient.mockReturnValue(client);
 });
 afterEach(() => {
+  console.error.mockRestore();
   delete process.env.CONTRACT_INVOICE_SECRET;
   db.prepare("DELETE FROM contract_invoices WHERE invoice_id = ?").run(invoice.id);
   db.prepare("DELETE FROM payment_requests WHERE invoice_id = ?").run(invoice.id);
@@ -65,6 +67,17 @@ describe("asking the contract", () => {
     client.getInvoices.mockImplementationOnce(offline);
     expect(await service.sync([invoice])).toEqual({ enabled: true, available: false });
     expect(service.find(invoice.id)).toEqual({ status: "not_registered" });
+  });
+
+  test.each([
+    ["the SDK cannot be loaded", () => createContractClient.mockRejectedValue(Object.assign(new Error("require() of ES Module"), { code: "ERR_REQUIRE_ESM" }))],
+    ["an answer is unexpected", () => client.getInvoices.mockRejectedValueOnce(new TypeError("broken"))],
+  ])("when %s, the real error is logged and nothing is allowed", async (name, breakIt) => {
+    breakIt();
+    expect(await service.sync([invoice])).toEqual({ enabled: true, available: false });
+    expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/ERR_REQUIRE_ESM|broken/));
+    breakIt();
+    await expect(service.requireNotInContract(invoice.id)).rejects.toMatchObject({ code: "CONTRACT_UNAVAILABLE" });
   });
 });
 

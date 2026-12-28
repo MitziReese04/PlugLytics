@@ -1137,6 +1137,7 @@ async function loadInvoices() {
     const result = await api("/payments/invoices");
     payment.invoices = result.data;
     payment.contractState = result.meta.contract;
+    byId("paymentsNotice").textContent = ContractPay.noticeText(result.meta.contract);
     renderInvoices(result.data, result.meta.contract);
   } catch (error) {
     byId("invoiceRows").innerHTML = "";
@@ -1604,6 +1605,7 @@ async function loadInvoiceList() {
     adminInvoices.total = result.meta.total;
     adminInvoices.pageSize = result.meta.pageSize || adminInvoices.pageSize;
     adminInvoices.contract = result.meta.contract;
+    byId("adminInvoicesNotice").textContent = ContractAdmin.noticeText(result.meta.contract);
     renderInvoiceList(result.data);
   } catch (error) {
     byId("adminInvoiceRows").innerHTML = "";

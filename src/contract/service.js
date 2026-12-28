@@ -6,6 +6,7 @@ const { contractConfigOrNull } = require("./config");
 const { contractInvoiceId } = require("./invoiceId");
 const { ContractError, createContractClient } = require("./client");
 const { toStroops } = require("../stellarHorizon");
+const { logError } = require("../utils/logError");
 
 const findInvoice = db.prepare("SELECT id, student_id, term_id, issued_at FROM invoices WHERE id = ?");
 const openMemoPayment = db.prepare(`
@@ -46,12 +47,14 @@ async function releaseIfImpossible(row, client, config) {
 }
 
 // Asks the contract about these invoices and saves the answers.
-// enabled: false = not set up on this server. available: false = Testnet did not answer.
+// enabled: false = not set up on this server.
+// available: false = we could not check, for any reason. The invoice lists still open, and
+// everything that needs a sure answer (paying, registering, a new price) is refused.
 async function sync(invoices) {
   const config = contractConfigOrNull();
   if (!config) return { enabled: false, available: false };
   try {
-    const client = createContractClient(config);
+    const client = await createContractClient(config);
     const byContractId = new Map(invoices.map((invoice) => {
       const row = store.find(invoice.id);
       return [row ? row.contract_invoice_id : contractInvoiceId(invoice, config), invoice.id];
@@ -64,8 +67,8 @@ async function sync(invoices) {
     }
     return { enabled: true, available: true };
   } catch (error) {
-    if (error instanceof ContractError && error.code === "CONTRACT_UNAVAILABLE") return { enabled: true, available: false };
-    throw error;
+    logError("Checking invoices in the contract", error);
+    return { enabled: true, available: false };
   }
 }
 

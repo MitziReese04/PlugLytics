@@ -80,7 +80,7 @@ router.post("/:id/prepare", handle(async (req, res, invoice, config) => {
   await requireNotRegistered(invoice);
   await settleExpiredRequests(invoice.id);
   const wanted = wantedRegistration(invoice, parsed.data.asset, config);
-  const prepared = await createContractClient(config).prepareRegistration(wanted);
+  const prepared = await (await createContractClient(config)).prepareRegistration(wanted);
   return sendSuccess(res, {
     ...wanted, ...prepared, invoiceId: invoice.id, invoiceAmount: invoice.outstanding.toFixed(2), invoiceCurrency: invoice.currency,
     walletAddress: config.admin, networkPassphrase: config.networkPassphrase,
@@ -95,7 +95,7 @@ router.post("/:id/submit", handle(async (req, res, invoice, config) => {
   // Read again: the invoice may have changed while we waited for the answers above.
   const current = findInvoice.get(invoice.id);
   const wanted = wantedRegistration(current, parsed.data.asset, config);
-  const client = createContractClient(config);
+  const client = await createContractClient(config);
   const checked = client.checkRegistration(parsed.data.signedTransaction, wanted);
   await service.submitRegistration({ invoice: current, wanted, checked, userId: req.user.id, client, config });
   return sendSuccess(res, { ...service.find(invoice.id), transactionHash: checked.hash }, {}, 202);
@@ -110,7 +110,7 @@ router.get("/:id", handle(async (req, res, invoice, config) => {
   if (!available) throw new ContractError("CONTRACT_UNAVAILABLE", "Stellar Testnet could not be reached. Try again in a moment.");
   const contract = service.find(invoice.id);
   const transaction = hash.data && contract.status !== "registered" && contract.status !== "paid"
-    ? (await createContractClient(config).getResult(hash.data)).status : null;
+    ? (await (await createContractClient(config)).getResult(hash.data)).status : null;
   return sendSuccess(res, { ...contract, transactionStatus: transaction });
 }));
 

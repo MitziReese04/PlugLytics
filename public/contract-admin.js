@@ -22,6 +22,12 @@
     return `<span class="${look}">${label}</span>${details}`;
   }
 
+  // Shown above the list when the contract could not be checked. "" = no message.
+  function noticeText(state) {
+    return state && state.enabled && !state.available
+      ? "The payment contract cannot be checked right now. A recent payment may not show yet. Registering and editing invoices are paused. Please try again in a few minutes." : "";
+  }
+
   function canRegister(row, state) {
     return Boolean(state && state.available && row.contract && row.contract.status === "not_registered"
       && row.outstanding > 0 && row.lockReason !== "pending_payment_request");
@@ -131,7 +137,7 @@
     return { open, close };
   }
 
-  const api = { statusHtml, canRegister, shortAmount, createPanel };
+  const api = { statusHtml, noticeText, canRegister, shortAmount, createPanel };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ContractAdmin = api;
 })(typeof window !== "undefined" ? window : globalThis);

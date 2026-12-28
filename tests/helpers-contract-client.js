@@ -1,17 +1,19 @@
 // Run by tests/contract-client.test.js with plain Node, because Jest cannot load the Stellar SDK.
 // Uses throwaway keys and a stand-in network, so nothing is sent anywhere.
 const assert = require("node:assert");
-const sdk = require("@stellar/stellar-sdk");
+const { loadStellarSdk } = require("../src/stellarSdk");
 const { createContractClient } = require("../src/contract/client");
 const { loadContractConfig } = require("../src/contract/config");
 
+(async () => {
+const sdk = await loadStellarSdk();
 const admin = sdk.Keypair.random();
 const stranger = sdk.Keypair.random();
 const real = loadContractConfig({ CONTRACT_INVOICE_SECRET: "x".repeat(40) });
 const config = { ...real, admin: admin.publicKey() };
 const invoice = { contractInvoiceId: "PL-7K3M9QXA", asset: "XLM", amount: "12.5000000" };
 const answers = {};
-const client = createContractClient(config, {
+const client = await createContractClient(config, {
   sdk,
   server: {
     getAccount: async (address) => new sdk.Account(address, "1"),
@@ -184,15 +186,14 @@ const tests = {
   },
 };
 
-(async () => {
-  const results = [];
-  for (const [name, run] of Object.entries(tests)) {
-    try {
-      await run();
-      results.push({ name, error: null });
-    } catch (error) {
-      results.push({ name, error: error.stack });
-    }
+const results = [];
+for (const [name, run] of Object.entries(tests)) {
+  try {
+    await run();
+    results.push({ name, error: null });
+  } catch (error) {
+    results.push({ name, error: error.stack });
   }
-  console.log(JSON.stringify(results));
+}
+console.log(JSON.stringify(results));
 })();

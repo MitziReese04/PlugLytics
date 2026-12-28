@@ -20,6 +20,7 @@ const { router: ltiRoutes } = require("./routes/lti");
 const { apiKeyGate } = require("./middleware/apiKey");
 const path = require("path");
 const { sendError } = require("./utils/envelope");
+const { logError } = require("./utils/logError");
 const swaggerUi = require("swagger-ui-express");
 const openApi = require("./openapi");
 const config = require("./config");
@@ -105,6 +106,7 @@ app.use((error, req, res, next) => {
   if (error instanceof SyntaxError && "body" in error) {
     return sendError(res, 400, "INVALID_JSON", "The request body is not valid JSON");
   }
+  logError(`${req.method} ${req.path}`, error);
   return sendError(res, 500, "INTERNAL_ERROR", "An unexpected server error occurred");
 });
 

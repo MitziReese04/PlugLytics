@@ -2,6 +2,7 @@
 // It reads invoices, prepares transactions, and sends transactions that a wallet signed.
 // It never holds a wallet's secret key and cannot sign anything.
 const { toStroops, fromStroops } = require("../stellarHorizon");
+const { loadStellarSdk } = require("../stellarSdk");
 
 const SIGN_WITHIN_SECONDS = 300; // 5 minutes to approve in the wallet.
 const MAX_FEE = 50000000n; // 5 XLM. A call costs about 0.02, so above this something is wrong.
@@ -38,9 +39,18 @@ function fromSimulation(text) {
   return new ContractError(code, message, { cause: text });
 }
 
-// The SDK is loaded here, not at the top, because Jest cannot load it (see stellarRefundSigner.js).
-// tests/contract-client.test.js checks this file with plain Node.
-function createContractClient(config, { sdk = require("@stellar/stellar-sdk"), server = new sdk.rpc.Server(config.rpcUrl) } = {}) {
+async function loadSdk() {
+  try {
+    return await loadStellarSdk();
+  } catch (error) {
+    throw new ContractError("CONTRACT_UNAVAILABLE", "Stellar payments are not working right now. Please try again later.", { cause: error });
+  }
+}
+
+// tests/contract-client.test.js checks this file with plain Node, because Jest cannot load the SDK.
+async function createContractClient(config, { sdk: givenSdk, server: givenServer } = {}) {
+  const sdk = givenSdk || await loadSdk();
+  const server = givenServer || new sdk.rpc.Server(config.rpcUrl);
   const { xdr, Address, Asset, Contract, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, scValToNative } = sdk;
   const usdc = new Asset("USDC", config.usdcIssuer);
   const assetNames = Object.fromEntries(Object.entries(config.assets).map(([name, id]) => [id, name]));
