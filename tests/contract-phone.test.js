@@ -18,7 +18,9 @@ describe("the payment link (SEP-7)", () => {
     const svg = await qrSvg(paymentLink({ transaction: "A".repeat(1300), contractInvoiceId: "PL-7K3M9QXA" }), "code");
     expect(svg).toContain('fill="#fff"');
     expect(svg).toContain('fill="#000"');
-    expect(Number(/viewBox="0 0 (\d+)/.exec(svg)[1])).toBeLessThanOrEqual(150);
+    const squares = Number(/viewBox="0 0 (\d+)/.exec(svg)[1]);
+    expect(squares).toBeLessThanOrEqual(150);
+    expect(Number(/width="(\d+)"/.exec(svg)[1])).toBe(squares * 4); // Whole pixels, or readers fail.
   });
 
   test("only a public address is accepted, never a secret key", () => {

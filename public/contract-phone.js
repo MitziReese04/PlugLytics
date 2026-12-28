@@ -58,7 +58,10 @@
     for (let row = 0; row < size; row += 1) {
       for (let column = 0; column < size; column += 1) if (qr.isDark(row, column)) path += `M${column + 4} ${row + 4}h1v1h-1z`;
     }
-    return `<svg viewBox="0 0 ${size + 8} ${size + 8}" role="img" aria-label="${label}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${size + 8}v${size + 8}H0z"/><path fill="#000" d="${path}"/></svg>`;
+    // Every square is a whole number of pixels. With uneven squares, readers often fail.
+    const box = size + 8;
+    const width = box * Math.max(4, Math.floor(400 / box));
+    return `<svg width="${width}" height="${width}" viewBox="0 0 ${box} ${box}" role="img" aria-label="${label}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${box}v${box}H0z"/><path fill="#000" d="${path}"/></svg>`;
   }
 
   function toPhoneError(error) {
