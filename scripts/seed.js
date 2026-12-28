@@ -419,6 +419,11 @@ const seed = db.transaction(() => {
     `${currentTerm.start_date}T09:00:00Z`,
     `${currentTerm.end_date}T23:59:00Z`
   );
+  // Six invoices of 5 USD (5 USDC or 12.5 XLM), to try payments through the contract.
+  // Free test USDC comes in small amounts, so these must be small too.
+  for (let i = 0; i < 6; i += 1) {
+    addInvoice.run(demoStudent.id, currentTerm.id, 5, `${currentTerm.start_date}T09:00:00Z`, `${currentTerm.end_date}T23:59:00Z`);
+  }
 
   const addRating = db.prepare(
     "INSERT INTO instructor_ratings (instructor_id, section_id, rating, rated_at) VALUES (?, ?, ?, ?)"
