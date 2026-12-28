@@ -6,10 +6,7 @@
     registered: ["Registered", "payment-status payment-status-pending"],
     paid: ["Paid", "invoice-status invoice-status-settled"],
   };
-  const escape = (value) => String(value).replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt(0)};`);
-
-  // "12.5000000" -> "12.5"
-  const shortAmount = (amount) => String(amount).replace(/\.?0+$/, "");
+  const { createSteps, escape, shortAmount } = typeof module !== "undefined" && module.exports ? require("./contract-panel") : root.ContractPanel;
 
   function statusHtml(row, state) {
     const contract = row.contract || { status: "not_registered" };
@@ -30,31 +27,18 @@
       && row.outstanding > 0 && row.lockReason !== "pending_payment_request");
   }
 
-  const CHECK_EVERY_MS = 3000;
-  const WAIT_FOR_RESULT_MS = 90000;
-
   // The panel: choose the asset, connect the admin wallet, see the amount and fee, approve.
-  function createPanel({ api, wallet, element, reload, pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
+  function createPanel({ api, wallet, element, reload, pause }) {
     let invoiceId = null;
     let address = null;
     let prepared = null;
-    let turn = 0; // Goes up when the panel shows something else, so late answers are ignored.
+    const { say, show, restart, step, waitFor } = createSteps({
+      element, pause, onError: explain,
+      ids: { message: "registerMessage", details: "registerDetails", buttons: ["registerAsset", "registerConnect", "registerSubmit"] },
+    });
 
     const path = (action = "") => `/contract-invoices/${invoiceId}${action}`;
     const post = (action, body) => api(path(action), { method: "POST", body: JSON.stringify(body) });
-
-    function say(text, isError = false) {
-      element("registerMessage").textContent = text;
-      element("registerMessage").classList.toggle("widget-error", isError);
-    }
-
-    function show(rows) {
-      element("registerDetails").innerHTML = rows.map(([label, value]) => `<div class="payment-detail"><dt>${escape(label)}</dt><dd><code>${escape(value)}</code></dd></div>`).join("");
-    }
-
-    function busy(isBusy) {
-      for (const id of ["registerAsset", "registerConnect", "registerSubmit"]) element(id).disabled = isBusy;
-    }
 
     function clear() {
       prepared = null;
@@ -65,11 +49,10 @@
     }
 
     function open(id) {
-      turn += 1;
+      restart();
       invoiceId = id;
       element("registerHeading").textContent = `Register invoice #${id}`;
       element("registerPanel").hidden = false;
-      busy(false);
       clear();
       say(address ? "" : "First, connect the contract's admin wallet. It must be on Testnet.");
       element("registerPanel").scrollIntoView({ block: "start" });
@@ -77,23 +60,8 @@
     }
 
     function close() {
-      turn += 1;
+      restart();
       element("registerPanel").hidden = true;
-    }
-
-    // Runs one step. While it runs the buttons are off, so nothing can be sent twice.
-    async function step(text, work) {
-      const mine = turn;
-      const current = () => mine === turn;
-      busy(true);
-      if (text) say(text);
-      try {
-        await work(current);
-      } catch (error) {
-        if (current()) await explain(error);
-      } finally {
-        if (current()) busy(false);
-      }
     }
 
     async function explain(error) {
@@ -134,30 +102,26 @@
       if (!current()) return;
       element("registerSubmit").hidden = true;
       say("Sent. Waiting for Stellar Testnet, usually about 5 seconds…");
-      await waitForResult(data.transactionHash, current);
+      await showResult(data.transactionHash, current);
     });
 
     // Only the contract decides if it worked. If it does not say, neither do we.
-    async function waitForResult(hash, current) {
-      for (let waited = 0; waited < WAIT_FOR_RESULT_MS; waited += CHECK_EVERY_MS) {
-        await pause(CHECK_EVERY_MS);
-        if (!current()) return;
-        const answer = await api(path(`?transaction=${hash}`)).catch(() => null);
-        if (!current()) return;
-        const { status, transactionStatus } = answer ? answer.data : {};
-        if (status === "registered" || status === "paid") {
-          await reload();
-          if (current()) say(`Done. Invoice #${invoiceId} is registered. The student can now pay it.`);
-          return;
-        }
-        if (transactionStatus === "failed") {
-          clear();
-          say("Stellar Testnet refused the registration. Nothing was registered. Please try again.", true);
-          await reload();
-          return;
-        }
+    async function showResult(hash, current) {
+      const isRegistered = ({ data }) => data.status === "registered" || data.status === "paid";
+      const answer = await waitFor(() => api(path(`?transaction=${hash}`)), (item) => isRegistered(item) || item.data.transactionStatus === "failed", current);
+      if (!current()) return;
+      if (!answer) {
+        say("We do not know the result yet. Wait a minute, then click Search to refresh the list. It cannot be registered twice.", true);
+        return;
       }
-      say("We do not know the result yet. Wait a minute, then click Search to refresh the list. It cannot be registered twice.", true);
+      await reload();
+      if (!current()) return;
+      if (isRegistered(answer)) {
+        say(`Done. Invoice #${invoiceId} is registered. The student can now pay it.`);
+      } else {
+        clear();
+        say("Stellar Testnet refused the registration. Nothing was registered. Please try again.", true);
+      }
     }
 
     element("closeRegister").addEventListener("click", close);
