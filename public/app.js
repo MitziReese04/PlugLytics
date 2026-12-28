@@ -1162,12 +1162,13 @@ function renderInvoices(invoices, contractState) {
         ? `<button type="button" class="outline-button" data-open-payment="${escapeHtml(invoice.latestPaymentRequest.id)}">View pending payment</button>`
         : `<button type="button" ${contractState && contractState.enabled ? `class="outline-button" ` : ""}data-pay-invoice="${escapeHtml(invoice.id)}">${label}</button>`;
     }
-    return `<tr>
-      <td>${escapeHtml(invoice.term)}<small class="muted-cell invoice-number">Invoice #${escapeHtml(invoice.id)}</small></td>
-      <td>${escapeHtml(formatMoney(invoice.finalAmount, invoice.currency))}</td>
-      <td>${escapeHtml(formatMoney(invoice.outstanding, invoice.currency))}</td>
-      <td><span class="invoice-status invoice-status-${escapeHtml(invoice.status)}">${escapeHtml(INVOICE_STATUS_LABELS[invoice.status] || invoice.status)}</span></td>
-      <td class="action-cell">${action}</td>
+    // The roles keep it a table for screen readers when small screens show it as cards.
+    return `<tr role="row">
+      <td role="cell">${escapeHtml(invoice.term)}<small class="muted-cell invoice-number">Invoice #${escapeHtml(invoice.id)}</small></td>
+      <td role="cell" data-label="Amount">${escapeHtml(formatMoney(invoice.finalAmount, invoice.currency))}</td>
+      <td role="cell" data-label="Still due">${escapeHtml(formatMoney(invoice.outstanding, invoice.currency))}</td>
+      <td role="cell"><span class="invoice-status invoice-status-${escapeHtml(invoice.status)}">${escapeHtml(INVOICE_STATUS_LABELS[invoice.status] || invoice.status)}</span></td>
+      <td role="cell" class="action-cell">${action}</td>
     </tr>`;
   }).join("");
 }

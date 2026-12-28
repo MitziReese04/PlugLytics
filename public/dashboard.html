@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PlugLytics Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
 </head>
 <body class="dashboard-page">
@@ -159,11 +159,11 @@
         </div>
         <p id="paymentsMessage" class="payments-message" role="status" aria-live="polite"></p>
         <div class="payments-table-wrap">
-          <table class="invoice-table">
-            <thead>
-              <tr><th scope="col">Term</th><th scope="col">Amount</th><th scope="col">Still due</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr>
+          <table class="invoice-table student-invoices" role="table">
+            <thead role="rowgroup">
+              <tr role="row"><th scope="col" role="columnheader">Term</th><th scope="col" role="columnheader">Amount</th><th scope="col" role="columnheader">Still due</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader"><span class="visually-hidden">Action</span></th></tr>
             </thead>
-            <tbody id="invoiceRows"></tbody>
+            <tbody id="invoiceRows" role="rowgroup"></tbody>
           </table>
         </div>
         <section id="contractPayPanel" class="payment-panel" aria-labelledby="contractPayHeading" hidden>
@@ -494,6 +494,6 @@
   <script src="./contract-panel.js?v=1"></script>
   <script src="./contract-pay.js?v=2"></script>
   <script src="./contract-admin.js?v=4"></script>
-  <script src="./app.js?v=25"></script>
+  <script src="./app.js?v=26"></script>
 </body>
 </html>

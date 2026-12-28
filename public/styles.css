@@ -484,6 +484,22 @@ main { min-width: 0; }
 .action-cell { text-align: right; }
 .action-cell a { color: var(--primary); }
 .invoice-number { display: block; font-size: 11px; }
+/* On a phone every invoice is a card, so the Pay button is always visible. */
+@media (max-width: 640px) {
+  .student-invoices, .student-invoices tbody { display: block; }
+  .student-invoices thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .student-invoices tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .dashboard-page .student-invoices td { padding: 0; border: 0; }
+  .student-invoices td[colspan] { grid-column: 1 / -1; }
+  .student-invoices td:nth-child(4) { grid-area: 1 / 2; text-align: right; }
+  .student-invoices td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; }
+  .student-invoices td:nth-child(3) { text-align: right; }
+  .student-invoices .action-cell { grid-column: 1 / -1; text-align: left; }
+  .dashboard-page .student-invoices button { width: 100%; min-height: 44px; font-size: 14px; }
+  .student-invoices .action-cell a { display: inline-block; padding: 8px 0; }
+  .payment-panel { padding: 12px; }
+  .dashboard-page .payment-panel-actions button { flex: 1 1 100%; min-height: 44px; }
+}
 .muted-cell { color: var(--muted); }
 .invoice-status, .payment-status { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
 .invoice-status-due { background: #fff2e8; color: #a34a15; }
