@@ -180,7 +180,8 @@ router.get("/", async (req, res) => {
   const total = db.prepare(`SELECT COUNT(*) AS n FROM (${INVOICE_LIST_SQL} ${whereSql})`).get(params).n;
   const rows = db.prepare(`${INVOICE_LIST_SQL} ${whereSql} ORDER BY i.id DESC LIMIT @limit OFFSET @offset`).all(params);
   // Shows what the contract says now, also after our database was reset.
-  const [contract] = await Promise.all([contractService.sync(rows), checkDuringVisit()]);
+  const contract = await contractService.sync(rows);
+  await checkDuringVisit(rows.map((row) => row.id));
   const filtersApplied = {};
   if (student) filtersApplied.student = student;
   if (termId) filtersApplied.termId = termId;

@@ -4,6 +4,7 @@ const store = require("../src/contract/store");
 const { ContractError, createContractClient } = require("../src/contract/client");
 const { loadContractConfig } = require("../src/contract/config");
 const { contractInvoiceId } = require("../src/contract/invoiceId");
+const service = require("../src/contract/service");
 const { createWatcher, startWatcher, checkDuringVisit, paymentId } = require("../src/contract/watcher");
 
 // A stand-in for Stellar: a list of payments, and what the contract says about each invoice.
@@ -250,19 +251,22 @@ describe("starting", () => {
     expect(startWatcher({ log: () => {}, env: { ...process.env, VERCEL: "1" } })).toBeNull();
   });
 
-  test("on Vercel a visit starts one check, at most every 10 seconds, and never fails the page", async () => {
+  test("on Vercel a visit to a paid invoice starts one check, at most every 10 seconds, and never fails the page", async () => {
     jest.spyOn(console, "log").mockImplementation(() => {});
     const env = { ...process.env, VERCEL: "1" };
-    await checkDuringVisit({ env: process.env });
+    register(first);
+    await service.sync([first]);
+    await checkDuringVisit([first.id], { env, now: 1e12 });
+    pay(first);
+    await service.sync([first]);
+    await checkDuringVisit([first.id], { env: process.env, now: 1e12 });
     expect(client.readPayments).not.toHaveBeenCalled();
     client.readPayments.mockImplementationOnce(offline);
-    await Promise.all([checkDuringVisit({ env, now: 1e12 }), checkDuringVisit({ env, now: 1e12 })]);
+    await Promise.all([checkDuringVisit([first.id], { env, now: 1e12 }), checkDuringVisit([first.id], { env, now: 1e12 })]);
     expect(client.readPayments).toHaveBeenCalledTimes(1);
-    await checkDuringVisit({ env, now: 1e12 + 5000 });
+    await checkDuringVisit([first.id], { env, now: 1e12 + 5000 });
     expect(client.readPayments).toHaveBeenCalledTimes(1);
-    register(first);
-    pay(first);
-    await checkDuringVisit({ env, now: 1e12 + 10000 });
+    await checkDuringVisit([first.id], { env, now: 1e12 + 10000 });
     expect(payments()).toHaveLength(1);
     console.log.mockRestore();
   });

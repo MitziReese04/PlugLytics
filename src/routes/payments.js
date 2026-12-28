@@ -403,7 +403,8 @@ router.get("/invoices", authenticate, authorize("student"), async (req, res) => 
   if (studentId === null) return sendSuccess(res, [], { total: 0 });
 
   const rows = listStudentInvoices.all(studentId);
-  const [contractState] = await Promise.all([contractService.sync(rows), checkDuringVisit()]);
+  const contractState = await contractService.sync(rows);
+  await checkDuringVisit(rows.map((row) => row.id));
   const invoices = rows.map((invoice) => {
     const contract = contractService.find(invoice.id);
     const paidThroughStellar = Boolean(hasCompletedRequest.get(invoice.id));

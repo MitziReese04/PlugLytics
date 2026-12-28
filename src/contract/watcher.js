@@ -181,10 +181,16 @@ function startWatcher({ intervalMs = CHECK_EVERY_MS, log = (message) => console.
 let visit = null;
 let lastVisit = 0;
 
-// On Vercel no program keeps running, so the check happens when somebody opens a page with
-// invoices. It never breaks the page: the paid status there comes from the contract itself.
-function checkDuringVisit({ env = process.env, now = Date.now() } = {}) {
+// On Vercel no program keeps running, so the check happens when somebody opens a page that
+// shows a paid invoice without its payment. Other pages do not wait for it. It never breaks
+// the page: the paid status there comes from the contract itself.
+function checkDuringVisit(invoiceIds, { env = process.env, now = Date.now() } = {}) {
   if (!env.VERCEL) return Promise.resolve();
+  const isUnconfirmed = (id) => {
+    const { status, payment } = service.find(id);
+    return status === "paid" && !payment;
+  };
+  if (!invoiceIds.some(isUnconfirmed)) return Promise.resolve();
   if (visit) return visit;
   if (now - lastVisit < VERCEL_WAIT_MS) return Promise.resolve();
   const config = contractConfigOrNull(env);
