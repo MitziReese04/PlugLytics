@@ -27,9 +27,32 @@ A wallet needs a one-time permission (a trustline) before it can hold USDC. When
 The student clicks **Pay with my phone**. There are two ways:
 
 - **Payment link (SEP-7).** The student pastes the public address of the phone wallet. The page shows a QR code and a link (`web+stellar:tx?...`) that hold the whole payment, ready to approve. The wallet app signs it and sends it to Stellar itself. The page sees the result in the contract. A code works for 5 minutes. The address is needed first, because a contract payment is prepared for one wallet.
-- **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. This option is hidden until `WALLETCONNECT_PROJECT_ID` is set. The dashboard may then contact WalletConnect's relay, and no other page may.
+- **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. This option is hidden until it is turned on (see below). The dashboard may then contact WalletConnect's relay, and no other page may.
 
 **What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can sign our contract payment through SEP-7, so WalletConnect is the backup.
+
+### WalletConnect: turn off, replace or remove
+
+It is **off by default**. Two settings turn it on, in `.env` on your computer or in Vercel under Settings > Environment Variables:
+
+| Setting | Value |
+| --- | --- |
+| `WALLETCONNECT_ENABLED` | `true` |
+| `WALLETCONNECT_PROJECT_ID` | The project ID from https://dashboard.reown.com. It is public, not a secret |
+
+**Turn it off.** Set `WALLETCONNECT_ENABLED` to `false`, then restart the server (in Vercel: redeploy). The option disappears, the page no longer loads their file, and the browser blocks their relay. Wallets in the browser, the payment link and memo payments keep working.
+
+**Replace it.** The rest of the page uses only `createPhoneWallet` in `public/contract-phone.js`. Write a new version that gives back the same functions, and change the relay addresses in `src/app.js`. Our server needs no other change, because it only receives a signed transaction and checks it.
+
+**Remove it.**
+
+1. Delete `public/vendor/walletconnect/` and `tools/walletconnect/`.
+2. In `public/contract-phone.js`, delete `createPhoneWallet` and `loadWalletConnect`. In `public/contract-pay.js`, delete the code that uses them.
+3. In `public/dashboard.html`, delete the box `contractPayPhoneConnectArea`.
+4. Delete `walletConnectProjectId` in `src/contract/config.js`, and where `src/app.js` and `src/routes/payments.js` use it. Delete the two settings.
+5. Delete the WalletConnect tests and the notice in the README, then run `npm test`.
+
+The old file stays in the Git history. Their license is not open source: see [tools/walletconnect](../../tools/walletconnect/README.md).
 
 ### With a memo
 
