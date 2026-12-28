@@ -1158,7 +1158,7 @@ function renderInvoices(invoices, contractState) {
       const label = contractState && contractState.enabled ? "Pay with a memo (Testnet)" : "Pay with Stellar (Testnet)";
       action = isOpenRequest(invoice.latestPaymentRequest)
         ? `<button type="button" class="outline-button" data-open-payment="${escapeHtml(invoice.latestPaymentRequest.id)}">View pending payment</button>`
-        : `<button type="button" data-pay-invoice="${escapeHtml(invoice.id)}">${label}</button>`;
+        : `<button type="button" ${contractState && contractState.enabled ? `class="outline-button" ` : ""}data-pay-invoice="${escapeHtml(invoice.id)}">${label}</button>`;
     }
     return `<tr>
       <td>${escapeHtml(invoice.term)}<small class="muted-cell invoice-number">Invoice #${escapeHtml(invoice.id)}</small></td>
