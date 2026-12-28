@@ -1538,6 +1538,7 @@ const INVOICE_TEXT_FIELDS = ["scholarshipType", "scholarshipName", "discountCode
 const LOCK_LABELS = {
   completed_payment: "Paid – locked",
   pending_payment_request: "Payment pending – locked",
+  registered_in_contract: "In the contract – locked",
 };
 
 function invoiceForm() {
@@ -1773,7 +1774,7 @@ async function saveInvoice(event) {
     await loadInvoiceList();
   } catch (error) {
     showInvoiceErrors(apiErrorMessages(error));
-    if (error.code === "INVOICE_HAS_COMPLETED_PAYMENT" || error.code === "PAYMENT_ALREADY_PENDING") await loadInvoiceList();
+    if (["INVOICE_HAS_COMPLETED_PAYMENT", "PAYMENT_ALREADY_PENDING", "INVOICE_IN_CONTRACT"].includes(error.code)) await loadInvoiceList();
   } finally {
     button.disabled = false;
   }

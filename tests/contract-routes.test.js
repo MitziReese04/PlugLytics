@@ -159,6 +159,38 @@ describe("memo payments of a registered invoice", () => {
   });
 });
 
+describe("the admin's invoice list", () => {
+  const admin = (method, path) => request(app)[method](`/api/v1/invoices${path}`).set("Authorization", `Bearer ${tokens.admin}`);
+
+  test("shows what is registered, and locks its price", async () => {
+    const { contractInvoiceId } = (await prepare()).body.data;
+    expect((await admin("get", `/${invoiceId}`)).body.data).toMatchObject({ editable: true, contract: { status: "not_registered" } });
+    inContract = [{ contractInvoiceId, asset: "USDC", amount: "5.0000000", amountPaid: "0.0000000", registeredAt: "2026-12-29T00:00:00.000Z" }];
+    const list = await admin("get", "");
+    expect(list.body.meta.contract).toEqual({ enabled: true, available: true });
+    expect(list.body.data.find((row) => row.id === invoiceId)).toMatchObject({ editable: false, lockReason: "registered_in_contract", contract: { status: "registered", asset: "USDC" } });
+    const change = await admin("patch", `/${invoiceId}`).send({ basePrice: 1 });
+    expect(change.status).toBe(409);
+    expect(change.body.error.code).toBe("INVOICE_IN_CONTRACT");
+    expect(db.prepare("SELECT amount FROM invoices WHERE id = ?").get(invoiceId).amount).toBe(5);
+  });
+
+  test("a price change is refused when the contract cannot be checked", async () => {
+    client.getInvoices.mockRejectedValueOnce(new ContractError("CONTRACT_UNAVAILABLE", "offline", { definite: false }));
+    expect((await admin("patch", `/${invoiceId}`).send({ basePrice: 1 })).status).toBe(503);
+  });
+
+  test("still opens when Testnet is down or the contract is not set up", async () => {
+    client.getInvoices.mockRejectedValueOnce(new ContractError("CONTRACT_UNAVAILABLE", "offline", { definite: false }));
+    expect((await admin("get", "")).body.meta.contract).toEqual({ enabled: true, available: false });
+    delete process.env.CONTRACT_INVOICE_SECRET;
+    const list = await admin("get", "");
+    expect(list.status).toBe(200);
+    expect(list.body.meta.contract).toEqual({ enabled: false, available: false });
+    expect((await admin("patch", `/${invoiceId}`).send({ basePrice: 6 })).status).toBe(200);
+  });
+});
+
 describe("sending a registration", () => {
   test("checks the signed transaction against this invoice, then sends it once", async () => {
     const response = await submit();
