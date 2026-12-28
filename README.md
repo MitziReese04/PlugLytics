@@ -485,6 +485,7 @@ Known gaps in these definitions (for example, retention for finished terms, and 
 - Student identity derived from the signed-in account; instructor queries limited to owned sections
 - Minimum cohort size of five for privacy-sensitive aggregates
 - bcrypt password hashing, Helmet security headers, and per-IP rate limiting
+- Vercel Web Analytics counts page views on the public pages only (home, curriculum and tester page). It uses no cookies, and names, wallet addresses, invoice IDs and other link details are never sent
 - Failed sign-ins limited to 10 per IP per 15 minutes; the server refuses to start in production without a unique `JWT_SECRET`
 - Webhook URLs must use HTTPS and cannot point to private or internal IP addresses
 - Zod validation of inputs and query parameters
