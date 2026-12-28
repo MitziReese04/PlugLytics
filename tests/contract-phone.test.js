@@ -118,21 +118,28 @@ describe("WalletConnect's file", () => {
 });
 
 describe("turning WalletConnect on", () => {
+  test("needs the setting to be true", () => {
+    for (const off of [undefined, "", "false", "1", "yes"]) expect(walletConnectProjectId({ WALLETCONNECT_ENABLED: off, WALLETCONNECT_PROJECT_ID: PROJECT })).toBeNull();
+  });
+
   test("needs a real project ID", () => {
-    expect(walletConnectProjectId({ WALLETCONNECT_PROJECT_ID: PROJECT })).toBe(PROJECT);
-    for (const wrong of [undefined, "", "abc", `${PROJECT}0`, `${PROJECT.slice(2)}";`]) expect(walletConnectProjectId({ WALLETCONNECT_PROJECT_ID: wrong })).toBeNull();
+    expect(walletConnectProjectId({ WALLETCONNECT_ENABLED: "true", WALLETCONNECT_PROJECT_ID: PROJECT })).toBe(PROJECT);
+    for (const wrong of [undefined, "", "abc", `${PROJECT}0`, `${PROJECT.slice(2)}";`]) expect(walletConnectProjectId({ WALLETCONNECT_ENABLED: "true", WALLETCONNECT_PROJECT_ID: wrong })).toBeNull();
   });
 
   test("only then the dashboard may contact the relay, and no other page may", async () => {
-    const policy = async (id, page) => {
+    const policy = async (id, page, enabled = "true") => {
+      process.env.WALLETCONNECT_ENABLED = enabled;
       process.env.WALLETCONNECT_PROJECT_ID = id;
       let app;
       jest.isolateModules(() => { app = require("../src/app"); });
       delete process.env.WALLETCONNECT_PROJECT_ID;
+      delete process.env.WALLETCONNECT_ENABLED;
       return (await request(app).get(`/public/${page}`)).headers["content-security-policy"];
     };
     expect(await policy(PROJECT, "dashboard.html")).toContain("connect-src 'self' wss://relay.walletconnect.org wss://relay.walletconnect.com");
     expect(await policy(PROJECT, "index.html")).not.toContain("walletconnect");
     expect(await policy("", "dashboard.html")).not.toContain("walletconnect");
+    expect(await policy(PROJECT, "dashboard.html", "false")).not.toContain("walletconnect");
   });
 });

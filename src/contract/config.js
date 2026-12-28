@@ -44,8 +44,10 @@ function contractConfigOrNull(env = process.env) {
   }
 }
 
-// Lets a phone wallet connect through WalletConnect. The ID is public, not a secret. null = off.
+// Lets a phone wallet connect through WalletConnect. null = off: the option is hidden and the
+// page never loads their file. The ID is public, not a secret.
 function walletConnectProjectId(env = process.env) {
+  if (read(env, "WALLETCONNECT_ENABLED") !== "true") return null;
   const id = read(env, "WALLETCONNECT_PROJECT_ID");
   return /^[0-9a-f]{32}$/.test(id) ? id : null;
 }
