@@ -1,4 +1,4 @@
-const { statusHtml, canRegister, shortAmount } = require("../public/contract-admin");
+const { statusHtml, noticeText, canRegister, shortAmount } = require("../public/contract-admin");
 
 const ready = { enabled: true, available: true };
 const row = (contract, changes = {}) => ({ id: 1, outstanding: 5, lockReason: null, contract: { status: "not_registered", ...contract }, ...changes });
@@ -17,6 +17,11 @@ describe("contract status in the invoice list", () => {
     expect(statusHtml(row({}), { enabled: false, available: false })).toContain("Not set up");
     expect(statusHtml(row({}), undefined)).toContain("Not set up");
     expect(statusHtml(row({ status: "registered", ...registered }), { enabled: true, available: false })).toContain("Registered");
+  });
+
+  test("says clearly that registering is paused, only when we could not check", () => {
+    expect(noticeText({ enabled: true, available: false })).toContain("Registering and editing invoices are paused");
+    for (const state of [ready, { enabled: false, available: false }, undefined]) expect(noticeText(state)).toBe("");
   });
 
   test("a paid invoice has nothing to register, so it shows no warning", () => {

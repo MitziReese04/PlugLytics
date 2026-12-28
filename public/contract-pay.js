@@ -19,6 +19,12 @@
     return null;
   }
 
+  // Shown above the list when the contract could not be checked. "" = no message.
+  function noticeText(state) {
+    return state && state.enabled && !state.available
+      ? "Stellar payments cannot be checked right now. A recent payment may not show yet, and new payments are paused. Please try again in a few minutes." : "";
+  }
+
   // For a paid invoice: a link to the payment, when the watcher found it.
   function paidHtml(invoice) {
     const hash = invoice.contract && invoice.contract.payment && invoice.contract.payment.transactionHash;
@@ -317,7 +323,7 @@
     return { open, close };
   }
 
-  const api = { actionHtml, paidHtml, remaining, createPanel };
+  const api = { actionHtml, noticeText, paidHtml, remaining, createPanel };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ContractPay = api;
 })(typeof window !== "undefined" ? window : globalThis);

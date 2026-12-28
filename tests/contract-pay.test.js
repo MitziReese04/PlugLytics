@@ -1,4 +1,4 @@
-const { actionHtml, paidHtml, remaining, createPanel } = require("../public/contract-pay");
+const { actionHtml, noticeText, paidHtml, remaining, createPanel } = require("../public/contract-pay");
 
 const contract = { status: "registered", contractInvoiceId: "PL-7K3M9QXA", asset: "USDC", amount: "5.0000000", amountPaid: "0.0000000" };
 const ready = { enabled: true, available: true };
@@ -12,6 +12,11 @@ describe("what a student can do with an unpaid invoice", () => {
   test("while we cannot be sure, no payment is offered", () => {
     expect(actionHtml({ id: 1, contract: { status: "submitting" } }, ready)).not.toContain("<button");
     expect(actionHtml({ id: 1, contract: { status: "not_registered" } }, { enabled: true, available: false })).not.toContain("<button");
+  });
+
+  test("says clearly that payments are paused, only when we could not check", () => {
+    expect(noticeText({ enabled: true, available: false })).toContain("new payments are paused");
+    for (const state of [ready, { enabled: false, available: false }, undefined]) expect(noticeText(state)).toBe("");
   });
 
   test("other invoices keep the memo payment", () => {
