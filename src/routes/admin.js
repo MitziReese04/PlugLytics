@@ -164,7 +164,7 @@ finance.get("/overview", (req, res) => {
            ROUND(COALESCE(SUM(i.platform_fee + i.transaction_fee), 0), 2) AS fees,
            ROUND(COALESCE(SUM(i.final_amount), 0), 2) AS netBilled,
            ROUND((SELECT COALESCE(SUM(p.amount), 0)
-                  FROM payments p JOIN invoices pi ON pi.id = p.invoice_id
+                  FROM invoice_income p JOIN invoices pi ON pi.id = p.invoice_id
                   JOIN terms pt ON pt.id = pi.term_id
                   JOIN students ps ON ps.id = pi.student_id
                   JOIN programs pp ON pp.id = ps.program_id
@@ -194,7 +194,7 @@ finance.get("/income-by-specialization", (req, res) => {
   const filter = termParams(req);
   const rows = db.prepare(`
     SELECT sp.name AS specialization, ROUND(SUM(pay.amount), 2) AS income
-    FROM payments pay
+    FROM invoice_income pay
     JOIN invoices i ON i.id = pay.invoice_id
     JOIN terms t ON t.id = i.term_id
     JOIN students st ON st.id = i.student_id
@@ -212,8 +212,9 @@ finance.get("/outstanding", (req, res) => {
     SELECT CASE WHEN CAST(julianday('now') - julianday(i.due_at) AS INTEGER) <= 30 THEN '0-30'
                 WHEN CAST(julianday('now') - julianday(i.due_at) AS INTEGER) <= 60 THEN '31-60'
                 ELSE '60+' END AS agingBucket,
-           ROUND(SUM(i.final_amount - COALESCE((SELECT SUM(amount) FROM payments WHERE invoice_id = i.id), 0)), 2) AS outstanding
+           ROUND(SUM(i.final_amount - COALESCE(paid.amount, 0)), 2) AS outstanding
     FROM invoices i
+    LEFT JOIN (SELECT invoice_id, SUM(amount) AS amount FROM invoice_income GROUP BY invoice_id) paid ON paid.invoice_id = i.id
     JOIN terms t ON t.id = i.term_id
     JOIN students st ON st.id = i.student_id
     JOIN programs p ON p.id = st.program_id

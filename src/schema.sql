@@ -638,6 +638,23 @@ CREATE INDEX IF NOT EXISTS idx_attendance_student_date ON attendance_logs(studen
 CREATE INDEX IF NOT EXISTS idx_payments_invoice_date ON payments(invoice_id, paid_at);
 CREATE INDEX IF NOT EXISTS idx_invoices_term ON invoices(term_id);
 
+-- All money received for invoices, in the invoice's own currency. Only for finance totals.
+-- Cash, card and bank payments come from the payments table. An invoice that was paid with
+-- Stellar (through the contract or with a memo) gets one extra row: what was still due. So it
+-- counts once, and 12.5 XLM for an invoice of 5 USD counts as 5 USD.
+CREATE VIEW IF NOT EXISTS invoice_income AS
+SELECT invoice_id, amount FROM payments
+UNION ALL
+SELECT invoice_id, amount FROM (
+  SELECT i.id AS invoice_id,
+         ROUND(i.final_amount - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id), 0), 2) AS amount
+  FROM invoices i
+  WHERE i.id IN (
+    SELECT invoice_id FROM contract_payments
+    UNION SELECT invoice_id FROM payment_requests WHERE status = 'completed' AND invoice_id IS NOT NULL
+  )
+) WHERE amount > 0;
+
 CREATE VIEW IF NOT EXISTS student_course_progress AS
 SELECT e.student_id,
        c.id AS course_id,

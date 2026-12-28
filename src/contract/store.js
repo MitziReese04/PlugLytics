@@ -6,8 +6,8 @@ const db = require("../db");
 // Older databases (and the demo copy on Vercel) may not have the tables yet.
 // schema.sql only creates what is missing and never changes existing data.
 function ensureContractTables() {
-  const found = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('contract_invoices', 'contract_events', 'contract_positions', 'contract_payments')").get().n;
-  if (found < 4) db.exec(fs.readFileSync(path.join(__dirname, "../schema.sql"), "utf8"));
+  const found = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN ('contract_invoices', 'contract_events', 'contract_positions', 'contract_payments', 'invoice_income')").get().n;
+  if (found < 5) db.exec(fs.readFileSync(path.join(__dirname, "../schema.sql"), "utf8"));
 }
 ensureContractTables();
 
