@@ -219,6 +219,8 @@ The testnet is reset from time to time; after a reset, fund new accounts with Fr
 
 </details>
 
+Invoices can also be paid through our tuition contract, see [contract payments](./docs/stellar/contract-payments.md). To turn it on, set `CONTRACT_INVOICE_SECRET` in `.env`.
+
 ## Architecture
 
 ```text
