@@ -1606,7 +1606,7 @@ function renderInvoiceList(rows) {
   body.innerHTML = rows.map((row) => {
     const status = row.editable
       ? `<span class="payment-status payment-status-pending">Editable</span>`
-      : `<span class="invoice-status invoice-status-partial">${escapeHtml(LOCK_LABELS[row.lockReason] || "Locked")}</span>`;
+      : `<span class="invoice-status invoice-status-partial">${escapeHtml(row.lockReason === "completed_payment" && row.outstanding > 0 ? "Partly paid – locked" : LOCK_LABELS[row.lockReason] || "Locked")}</span>`;
     const action = row.editable
       ? `<button type="button" class="outline-button" data-edit-invoice="${escapeHtml(row.id)}">Edit</button>`
       : "";

@@ -19,6 +19,11 @@ describe("contract status in the invoice list", () => {
     expect(statusHtml(row({ status: "registered", ...registered }), { enabled: true, available: false })).toContain("Registered");
   });
 
+  test("a paid invoice has nothing to register, so it shows no warning", () => {
+    expect(statusHtml(row({}, { outstanding: 0 }), ready)).not.toContain("Not registered");
+    expect(statusHtml(row({ status: "paid", ...registered }, { outstanding: 0 }), ready)).toContain("Paid");
+  });
+
   test("never puts text from the server on the page as HTML", () => {
     expect(statusHtml(row({ status: "registered", ...registered, contractInvoiceId: "<img>" }), ready)).not.toContain("<img>");
   });

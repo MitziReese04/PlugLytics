@@ -13,6 +13,8 @@
 
   function statusHtml(row, state) {
     const contract = row.contract || { status: "not_registered" };
+    // Already paid in another way, so there is nothing to register.
+    if (contract.status === "not_registered" && !(row.outstanding > 0)) return `<span class="muted-cell">—</span>`;
     // Never say "Not registered" when we could not ask.
     if (contract.status === "not_registered" && !(state && state.available)) {
       return `<span class="muted-cell">${state && state.enabled ? "Could not check" : "Not set up"}</span>`;
@@ -144,8 +146,8 @@
         if (!current()) return;
         const { status, transactionStatus } = answer ? answer.data : {};
         if (status === "registered" || status === "paid") {
-          say(`Done. Invoice #${invoiceId} is registered. The student can now pay it.`);
           await reload();
+          if (current()) say(`Done. Invoice #${invoiceId} is registered. The student can now pay it.`);
           return;
         }
         if (transactionStatus === "failed") {
