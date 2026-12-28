@@ -48,7 +48,8 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 | Analytics API, dashboard, and public website | Working locally and on the [Vercel demo](https://pluglytics.xyz) |
 | Stellar Testnet payments, refunds, webhooks, API keys, reconciliation and settlement reports | Working on Testnet, covered by automated tests |
 | Tuition smart contract ([guide](./contracts/tuition/README.md)) | Deployed on Stellar Testnet and covered by automated tests ([evidence](./docs/week1-evidence.md)) |
-| Tester page for sample invoices (`/pay`) | Built and tested on Stellar Testnet; not live on the website yet |
+| Tester page for sample invoices (`/pay`) | Live on the website, on Stellar Testnet |
+| Invoice payments through the contract, with automatic confirmation ([guide](./docs/stellar/contract-payments.md)) | Built and tested on Stellar Testnet; not live on the website yet ([evidence](./docs/week2-evidence.md)) |
 | USDC, anchors, subscriptions | Planned |
 | Canvas LTI 1.3 launch (PlugLytics tab inside Canvas) | Working: tested end to end in an Instructure-hosted Canvas (Nov 22, 2026) and covered by automated tests ([install guide](./docs/pilot/canvas-lti-install.md)) |
 | Metrics that follow the Canvas data model | Working on seeded demo data ([metric mapping](./docs/pilot/lms-integration.md#metrics-and-their-canvas-source)) |
@@ -63,7 +64,7 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 ```bash
 cp .env.example .env      # Windows: copy .env.example .env
 npm install
-npm run seed              # builds the demo SQLite database
+npm run seed              # builds your own demo database (data/local.db)
 npm run dev               # starts the server on http://localhost:3000
 ```
 
@@ -211,13 +212,15 @@ Testnet XLM has **no real value**, so nothing here costs money.
    ```
 
 5. **Restart the server** so it reads the new settings (run `npm run seed` first if you have not seeded since pulling).
-6. **Sign in as the demo student.** In **Payments**, click **Pay with Stellar (Testnet)** on the unpaid 50 USD invoice. It asks for 125 XLM (sandbox rate: 1 USD = 2.5 XLM). Copy the **destination address**, **amount**, and **memo**.
+6. **Sign in as the demo student.** In **Payments**, click **Pay with Stellar (Testnet)** on the unpaid 50 USD invoice. (When contract payments are turned on, this button is called **Pay with a memo (Testnet)**.) It asks for 125 XLM (sandbox rate: 1 USD = 2.5 XLM). Copy the **destination address**, **amount**, and **memo**.
 7. **Pay from a second testnet account:** fund another keypair with Friendbot and send exactly that amount of XLM to the destination with the memo as a **text memo**, within 30 minutes. Without the memo, an admin has to match the payment manually.
 8. The page checks every few seconds and shows **Completed** once the payment is found, or **Failed** with the reason. Sign in as the admin to see the request under **Stellar Payments**, linked to the transaction on [stellar.expert](https://stellar.expert/explorer/testnet).
 
 The testnet is reset from time to time; after a reset, fund new accounts with Friendbot again.
 
 </details>
+
+Invoices can also be paid through our tuition contract, and are then marked as paid automatically, see [contract payments](./docs/stellar/contract-payments.md). To turn it on, set `CONTRACT_INVOICE_SECRET` in `.env`.
 
 ## Architecture
 
@@ -301,7 +304,7 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | `PORT` | API listen port | `3000` | No |
 | `JWT_SECRET` | Signs JWTs | Development fallback | In production |
 | `JWT_EXPIRES_IN` | JWT lifetime | `8h` | No |
-| `DATABASE_PATH` | SQLite database location | `./data/pluglytics.db` | No |
+| `DATABASE_PATH` | SQLite database location. `data/pluglytics.db` is refused: it is the shared demo in Git | `./data/local.db`, your own copy that Git ignores | No |
 | `TRUST_PROXY` | Reverse proxies in front of the app, so rate limiting sees each visitor's IP | `0` | Behind a hosting proxy (Render, Vercel): `1` |
 | `BACKUP_DIR` | Where `npm run backup` writes copies | `backups/` next to the database | No |
 | `BACKUP_KEEP` | Backup copies to keep | `7` | No |
@@ -316,7 +319,8 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | --- | --- |
 | `npm run dev` | Starts the server and restarts it on file changes |
 | `npm start` | Starts the server |
-| `npm run seed` | Rebuilds the demo database. **Replaces all data**; never run it on real data |
+| `npm run seed` | Rebuilds your local demo database (`data/local.db`, ignored by Git). **Replaces all data**; never run it on real data |
+| `npm run build:demo` | Rebuilds `data/pluglytics.db`, the shared demo that the live website uses. Only when the demo data itself must change |
 | `npm run migrate` | Creates missing tables, indexes, views, and triggers, and adds the Canvas columns to older databases; never deletes data |
 | `npm run backup` | Writes a checked copy of the database and keeps the newest `BACKUP_KEEP` copies |
 | `npm run reconcile` | Reconciles the Stellar Testnet merchant account and saves settlement reports (`-- daily YYYY-MM-DD` or `-- weekly [YYYY-MM-DD]`; default: yesterday). Read-only on Horizon; see [settlement.md](./docs/stellar/settlement.md#what-is-built) |
@@ -531,6 +535,7 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 | --- | --- |
 | [PROPOSAL.md](./PROPOSAL.md) | Grant proposal, roadmap, impact, and evaluation metrics |
 | [Tuition contract](./contracts/tuition/README.md) | Smart contract functions, rules, who signs, build and tests |
+| [What is left](./docs/next-weeks.md) | Open work for the next weeks |
 | [Tester links](./docs/week1-tester-links.md) | One sample invoice link for each Week 1 tester |
 | [Payments API](./docs/stellar/payments-api.md) | Payment flow, endpoints, API keys, error codes, sandbox vs production |
 | [Webhooks](./docs/stellar/webhooks.md) | Event types, payloads, signature verification, retries |
@@ -592,5 +597,7 @@ The suites in [`tests/`](./tests) cover authentication and role boundaries, filt
 ## License
 
 A license has not been selected yet. Until one is added, all rights are reserved by the authors.
+
+The optional phone payment uses WalletConnect: Portions © 2025 Reown, Inc. All Rights Reserved. It has [its own license](./public/vendor/walletconnect/LICENSE.md), which is not open source.
 
 The tuition contract adapts patterns from [Doqtri](https://github.com/armlynobinguar/doqtri), used under the MIT License. The full notice is in the [contract guide](./contracts/tuition/README.md#credit).

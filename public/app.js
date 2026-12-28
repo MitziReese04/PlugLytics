@@ -1102,7 +1102,7 @@ if (state.token) {
 // ---------------------------------------------------------------------------
 
 const PAYMENT_POLL_MS = 5000;
-const payment = { current: null, timer: null, checking: false };
+const payment = { current: null, timer: null, checking: false, invoices: [] };
 
 const INVOICE_STATUS_LABELS = { due: "Due", partial: "Partly paid", settled: "Paid" };
 const FAILURE_LABELS = {
@@ -1135,14 +1135,16 @@ async function loadInvoices() {
   byId("paymentsSection").hidden = false;
   try {
     const result = await api("/payments/invoices");
-    renderInvoices(result.data);
+    payment.invoices = result.data;
+    payment.contractState = result.meta.contract;
+    renderInvoices(result.data, result.meta.contract);
   } catch (error) {
     byId("invoiceRows").innerHTML = "";
     setPaymentsMessage(`Unable to load your invoices: ${error.message}`, true);
   }
 }
 
-function renderInvoices(invoices) {
+function renderInvoices(invoices, contractState) {
   const rows = byId("invoiceRows");
   if (!invoices.length) {
     rows.innerHTML = `<tr><td colspan="5" class="muted-cell">You have no invoices.</td></tr>`;
@@ -1150,17 +1152,24 @@ function renderInvoices(invoices) {
   }
   rows.innerHTML = invoices.map((invoice) => {
     let action = `<span class="muted-cell">—</span>`;
-    if (invoice.status !== "settled") {
+    const contractAction = invoice.status === "settled" ? null : ContractPay.actionHtml(invoice, contractState);
+    if (invoice.status === "settled") {
+      action = ContractPay.paidHtml(invoice) || action;
+    } else if (contractAction) {
+      action = contractAction;
+    } else {
+      const label = contractState && contractState.enabled ? "Pay with a memo (Testnet)" : "Pay with Stellar (Testnet)";
       action = isOpenRequest(invoice.latestPaymentRequest)
         ? `<button type="button" class="outline-button" data-open-payment="${escapeHtml(invoice.latestPaymentRequest.id)}">View pending payment</button>`
-        : `<button type="button" data-pay-invoice="${escapeHtml(invoice.id)}">Pay with Stellar (Testnet)</button>`;
+        : `<button type="button" ${contractState && contractState.enabled ? `class="outline-button" ` : ""}data-pay-invoice="${escapeHtml(invoice.id)}">${label}</button>`;
     }
-    return `<tr>
-      <td>${escapeHtml(invoice.term)}</td>
-      <td>${escapeHtml(formatMoney(invoice.finalAmount, invoice.currency))}</td>
-      <td>${escapeHtml(formatMoney(invoice.outstanding, invoice.currency))}</td>
-      <td><span class="invoice-status invoice-status-${escapeHtml(invoice.status)}">${escapeHtml(INVOICE_STATUS_LABELS[invoice.status] || invoice.status)}</span></td>
-      <td class="action-cell">${action}</td>
+    // The roles keep it a table for screen readers when small screens show it as cards.
+    return `<tr role="row">
+      <td role="cell">${escapeHtml(invoice.term)}<small class="muted-cell invoice-number">Invoice #${escapeHtml(invoice.id)}</small></td>
+      <td role="cell" data-label="Amount">${escapeHtml(formatMoney(invoice.finalAmount, invoice.currency))}</td>
+      <td role="cell" data-label="Still due">${escapeHtml(formatMoney(invoice.outstanding, invoice.currency))}</td>
+      <td role="cell"><span class="invoice-status invoice-status-${escapeHtml(invoice.status)}">${escapeHtml(INVOICE_STATUS_LABELS[invoice.status] || invoice.status)}</span></td>
+      <td role="cell" class="action-cell">${action}</td>
     </tr>`;
   }).join("");
 }
@@ -1244,6 +1253,7 @@ async function openPayment(id) {
 }
 
 async function payInvoice(invoiceId, button) {
+  const label = button.textContent;
   setPaymentsMessage("");
   button.disabled = true;
   button.textContent = "Creating payment…";
@@ -1266,8 +1276,8 @@ async function payInvoice(invoiceId, button) {
     };
     setPaymentsMessage(messages[error.code] || `Unable to create the payment: ${error.message}`, true);
     button.disabled = false;
-    button.textContent = "Pay with Stellar (Testnet)";
-    if (error.code === "INVOICE_NOTHING_DUE") await loadInvoices();
+    button.textContent = label;
+    if (error.code === "INVOICE_NOTHING_DUE" || error.code === "INVOICE_IN_CONTRACT") await loadInvoices();
   }
 }
 
@@ -1289,6 +1299,15 @@ async function copyText(text, button) {
   button.textContent = "Copied";
   setTimeout(() => { button.textContent = original; }, 1500);
 }
+
+const contractPayPanel = ContractPay.createPanel({
+  api, wallet: ContractWallet.createWallet(), phone: ContractPhone, element: byId, reload: loadInvoices,
+});
+byId("invoiceRows").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-pay-contract]");
+  const invoice = button && payment.invoices.find((item) => String(item.id) === button.dataset.payContract);
+  if (invoice) contractPayPanel.open(invoice, payment.contractState);
+});
 
 byId("paymentsSection").addEventListener("click", async (event) => {
   const payButton = event.target.closest("[data-pay-invoice]");
@@ -1538,6 +1557,7 @@ const INVOICE_TEXT_FIELDS = ["scholarshipType", "scholarshipName", "discountCode
 const LOCK_LABELS = {
   completed_payment: "Paid – locked",
   pending_payment_request: "Payment pending – locked",
+  registered_in_contract: "In the contract – locked",
 };
 
 function invoiceForm() {
@@ -1583,6 +1603,7 @@ async function loadInvoiceList() {
     const result = await api(`/invoices?${params.toString()}`);
     adminInvoices.total = result.meta.total;
     adminInvoices.pageSize = result.meta.pageSize || adminInvoices.pageSize;
+    adminInvoices.contract = result.meta.contract;
     renderInvoiceList(result.data);
   } catch (error) {
     byId("adminInvoiceRows").innerHTML = "";
@@ -1598,16 +1619,19 @@ function renderInvoiceList(rows) {
   byId("adminInvoicesNext").disabled = adminInvoices.page >= pages;
   const body = byId("adminInvoiceRows");
   if (!rows.length) {
-    body.innerHTML = `<tr><td colspan="7" class="muted-cell">No invoices match these filters.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="8" class="muted-cell">No invoices match these filters.</td></tr>`;
     return;
   }
   body.innerHTML = rows.map((row) => {
     const status = row.editable
       ? `<span class="payment-status payment-status-pending">Editable</span>`
-      : `<span class="invoice-status invoice-status-partial">${escapeHtml(LOCK_LABELS[row.lockReason] || "Locked")}</span>`;
+      : `<span class="invoice-status invoice-status-partial">${escapeHtml(row.lockReason === "completed_payment" && row.outstanding > 0 ? "Partly paid – locked" : LOCK_LABELS[row.lockReason] || "Locked")}</span>`;
     const action = row.editable
       ? `<button type="button" class="outline-button" data-edit-invoice="${escapeHtml(row.id)}">Edit</button>`
-      : `<span class="muted-cell">—</span>`;
+      : "";
+    const register = ContractAdmin.canRegister(row, adminInvoices.contract)
+      ? `<button type="button" data-register-invoice="${escapeHtml(row.id)}" aria-label="Register invoice ${escapeHtml(row.id)} in the contract">Register</button>`
+      : "";
     return `<tr>
       <td>${escapeHtml(row.id)}</td>
       <td>${escapeHtml(row.studentNumber)} <small class="muted-cell">${escapeHtml(row.studentName)}</small></td>
@@ -1615,7 +1639,8 @@ function renderInvoiceList(rows) {
       <td>${escapeHtml(formatAmount(row.basePrice, row.currency))}</td>
       <td><strong>${escapeHtml(formatAmount(row.finalAmount, row.currency))}</strong></td>
       <td>${status}</td>
-      <td class="action-cell">${action}</td>
+      <td>${ContractAdmin.statusHtml(row, adminInvoices.contract)}</td>
+      <td class="action-cell">${action || register ? `${action} ${register}` : `<span class="muted-cell">—</span>`}</td>
     </tr>`;
   }).join("");
 }
@@ -1773,7 +1798,7 @@ async function saveInvoice(event) {
     await loadInvoiceList();
   } catch (error) {
     showInvoiceErrors(apiErrorMessages(error));
-    if (error.code === "INVOICE_HAS_COMPLETED_PAYMENT" || error.code === "PAYMENT_ALREADY_PENDING") await loadInvoiceList();
+    if (["INVOICE_HAS_COMPLETED_PAYMENT", "PAYMENT_ALREADY_PENDING", "INVOICE_IN_CONTRACT"].includes(error.code)) await loadInvoiceList();
   } finally {
     button.disabled = false;
   }
@@ -1806,6 +1831,13 @@ byId("adminInvoiceRows").addEventListener("click", async (event) => {
   } catch (error) {
     setInvoicesMessage(`Unable to open the invoice: ${error.message}`, true);
   }
+});
+const registerPanel = ContractAdmin.createPanel({
+  api, wallet: ContractWallet.createWallet(), element: byId, reload: loadInvoiceList,
+});
+byId("adminInvoiceRows").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-register-invoice]");
+  if (button) registerPanel.open(Number(button.dataset.registerInvoice));
 });
 byId("adminInvoicesPrev").addEventListener("click", () => {
   if (adminInvoices.page > 1) {

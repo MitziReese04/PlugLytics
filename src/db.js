@@ -9,17 +9,24 @@ const dbPath = path.isAbsolute(config.databasePath)
   ? config.databasePath
   : path.resolve(projectRoot, config.databasePath);
 
+// The demo database that the live website starts from. It is saved in Git, so nobody may
+// use it for testing: local test data could be committed by accident.
+const demoPath = path.join(projectRoot, "data", "pluglytics.db");
+if (path.resolve(dbPath) === demoPath && !process.env.VERCEL) {
+  throw new Error("data/pluglytics.db is the shared demo database, so it is protected. Remove DATABASE_PATH from your .env file to use your own copy (data/local.db).");
+}
+
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
-// On Vercel the app folder is read-only, so start from a copy of the seeded demo DB.
+// Vercel and a new computer start with a copy of the demo database.
 if (
-  process.env.VERCEL &&
+  (process.env.VERCEL || path.resolve(dbPath) === path.join(projectRoot, "data", "local.db")) &&
   (!fs.existsSync(dbPath) || fs.statSync(dbPath).size === 0)
 ) {
   try {
     fs.writeFileSync(
       dbPath,
-      fs.readFileSync(path.join(__dirname, "..", "data", "pluglytics.db"))
+      fs.readFileSync(demoPath)
     );
   } catch (err) {
     console.error("Could not copy seeded database:", err.message);

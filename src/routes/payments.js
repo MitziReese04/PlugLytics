@@ -13,6 +13,12 @@ const {
   HorizonError, findPaymentsWithMemo, decideOutcome, getTransactionWithPayments, checkManualMatch,
 } = require("../stellarHorizon");
 const { enqueuePaymentEvent } = require("../webhookDelivery");
+const { clearFinanceCache } = require("../utils/financeCache");
+const { ContractError } = require("../contract/client");
+const contractService = require("../contract/service");
+const contractStore = require("../contract/store");
+const { checkDuringVisit } = require("../contract/watcher");
+const { USDC_ISSUER, walletConnectProjectId } = require("../contract/config");
 
 const router = express.Router();
 
@@ -136,6 +142,21 @@ const settleRequest = db.prepare(`
   WHERE id = @id AND status = 'pending'
 `);
 
+// An invoice in the payment contract must never get a memo payment too, or it could be paid
+// twice. Returns the HTTP error to send, or null when a memo payment is fine.
+async function contractBlocksMemo(invoiceId) {
+  try {
+    await contractService.requireNotInContract(invoiceId);
+    return null;
+  } catch (error) {
+    if (!(error instanceof ContractError)) throw error;
+    if (error.code === "INVOICE_IN_CONTRACT") {
+      return [409, "INVOICE_IN_CONTRACT", "This invoice is paid through the payment contract, so it cannot also be paid with a memo"];
+    }
+    return [503, error.code, error.message];
+  }
+}
+
 // Checks a pending request on Horizon and settles it if Horizon shows an outcome
 // (see docs/stellar/settlement.md). Returns { row } with the latest stored row,
 // or { error } with the HTTP error to send. Used by GET /:id and before a new
@@ -166,6 +187,7 @@ async function checkPendingRequest(row, stellar) {
       return { error: [409, "TRANSACTION_ALREADY_LINKED", "The matching transaction is already linked to another payment record"] };
     }
     if (changed) {
+      clearFinanceCache();
       const settled = findRequest.get(row.id);
       enqueuePaymentEvent(settled.status === "completed" ? "payment.completed" : "payment.failed", settled, stellar.env);
       return { row: settled };
@@ -229,6 +251,13 @@ async function createPaymentRequest(req, res) {
     if (checked.error) return sendError(res, ...checked.error);
   }
 
+  const blocked = await contractBlocksMemo(invoice.id);
+  if (blocked) return sendError(res, ...blocked);
+
+  // Nothing below waits for the network, so two requests at the same moment cannot both pass.
+  if (contractService.find(invoice.id).status !== "not_registered") {
+    return sendError(res, 409, "INVOICE_IN_CONTRACT", "This invoice is being registered in the payment contract");
+  }
   const now = new Date();
   const open = findOpenRequest.get(invoice.id, now.toISOString());
   if (open && open.status === "completed") {
@@ -297,7 +326,7 @@ async function createPaymentRequest(req, res) {
 // and the latest Stellar payment request for each (so the dashboard can resume
 // a pending one). Invoice status: due (nothing paid), partial, or settled.
 const listStudentInvoices = db.prepare(`
-  SELECT i.id, t.code AS term_code, t.name AS term_name, i.currency, i.final_amount, i.due_at,
+  SELECT i.id, i.student_id, i.term_id, i.issued_at, t.code AS term_code, t.name AS term_name, i.currency, i.final_amount, i.due_at,
          ROUND(COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id), 0), 2) AS recorded
   FROM invoices i
   JOIN terms t ON t.id = i.term_id
@@ -371,16 +400,24 @@ router.get("/", authenticateOrApiKey("admin"), (req, res) => {
   });
 });
 
-router.get("/invoices", authenticate, authorize("student"), (req, res) => {
+router.get("/invoices", authenticate, authorize("student"), async (req, res) => {
   const studentId = studentIdFor(req.user.id);
   if (studentId === null) return sendSuccess(res, [], { total: 0 });
 
-  const invoices = listStudentInvoices.all(studentId).map((invoice) => {
+  const rows = listStudentInvoices.all(studentId);
+  const contractState = await contractService.sync(rows);
+  await checkDuringVisit(rows.map((row) => row.id));
+  const invoices = rows.map((invoice) => {
+    const contract = contractService.find(invoice.id);
     const paidThroughStellar = Boolean(hasCompletedRequest.get(invoice.id));
-    const outstanding = paidThroughStellar ? 0 : Math.max(0, Math.round((invoice.final_amount - invoice.recorded) * 100) / 100);
+    let outstanding = paidThroughStellar ? 0 : Math.max(0, Math.round((invoice.final_amount - invoice.recorded) * 100) / 100);
+    // The contract holds what was due at registration, and what was paid since then.
+    const contractPart = contract.amountPaid ? Number(contract.amountPaid) / Number(contract.amount) : 0;
+    if (contract.status === "paid") outstanding = 0;
+    else if (contractPart > 0) outstanding = Math.max(0.01, Math.round(outstanding * (1 - contractPart) * 100) / 100);
     let status = "partial";
     if (outstanding <= 0) status = "settled";
-    else if (invoice.recorded <= 0) status = "due";
+    else if (invoice.recorded <= 0 && contractPart === 0) status = "due";
     const latest = latestRequestFor.get(invoice.id);
     return {
       id: invoice.id,
@@ -392,6 +429,11 @@ router.get("/invoices", authenticate, authorize("student"), (req, res) => {
       outstanding: outstanding.toFixed(2),
       dueAt: invoice.due_at,
       status,
+      contract: {
+        status: contract.status, contractInvoiceId: contract.contractInvoiceId || null,
+        asset: contract.asset || null, amount: contract.amount || null, amountPaid: contract.amountPaid || null,
+        payment: contract.payment || null,
+      },
       latestPaymentRequest: latest
         ? {
           id: latest.id,
@@ -405,14 +447,27 @@ router.get("/invoices", authenticate, authorize("student"), (req, res) => {
         : null,
     };
   });
-  return sendSuccess(res, invoices, { total: invoices.length });
+  return sendSuccess(res, invoices, { total: invoices.length, extra: { contract: { ...contractState, walletConnectProjectId: walletConnectProjectId() } } });
 });
+
+// A payment through the tuition contract, in the same form where it makes sense. There is no
+// memo, and it has no pending or failed state: it exists only when the contract confirmed it.
+function contractPaymentResponse(row) {
+  return {
+    id: row.payment_id, type: "invoice", status: "completed", reason: null, method: "contract",
+    invoiceId: row.invoice_id, contractId: row.contract_id, contractInvoiceId: row.contract_invoice_id,
+    amount: row.amount, amountReceived: row.amount_paid, asset: row.asset, assetIssuer: row.asset === "USDC" ? USDC_ISSUER : null,
+    memo: null, network: "sandbox", sourceAccount: row.payer, transactionHash: row.tx_hash, ledger: row.ledger, paidAt: row.paid_at, confirmedAt: row.confirmed_at,
+  };
+}
 
 // Returns a payment request. While it is pending, checks Horizon first and
 // marks it completed or failed (see docs/stellar/settlement.md).
 router.get("/:id", authenticateOrApiKey("student", "admin"), async (req, res, next) => {
   try {
     let row = findRequest.get(req.params.id);
+    const throughContract = row ? null : contractStore.findPaymentById(req.params.id);
+    if (throughContract) row = throughContract;
     // Students only see requests for their own invoices, and API keys only their
     // own school's; anything else looks missing.
     const ownStudentId = req.user && req.user.role === "student" ? studentIdFor(req.user.id) : null;
@@ -422,6 +477,7 @@ router.get("/:id", authenticateOrApiKey("student", "admin"), async (req, res, ne
     if (hidden) {
       return sendError(res, 404, "PAYMENT_NOT_FOUND", "No payment request has that ID");
     }
+    if (throughContract) return sendSuccess(res, contractPaymentResponse(throughContract));
 
     let stellar = null;
     try {
@@ -579,6 +635,11 @@ async function linkTransactionByHand(req, res, mode) {
   const check = checkManualMatch(original, found, { mode, memoBelongsToARequest: (memo) => Boolean(memoInUse.get(memo)) });
   if (!check.ok) return sendError(res, 422, "TRANSACTION_MISMATCH", check.problem, { transactionHash: hash });
 
+  if (original.invoice_id) {
+    const blocked = await contractBlocksMemo(original.invoice_id);
+    if (blocked) return sendError(res, ...blocked);
+  }
+
   const createdAt = new Date().toISOString();
   const from = check.payment.from;
   const record = {
@@ -608,6 +669,7 @@ async function linkTransactionByHand(req, res, mode) {
     record.memo = `PL-${randomCode(8)}`;
     try {
       insertManualRecord.run(record);
+      clearFinanceCache();
       const created = findRequest.get(record.id);
       enqueuePaymentEvent("payment.completed", created, stellar.env);
       return sendSuccess(res, toResponse(created, stellar.env), {}, 201);
@@ -635,4 +697,22 @@ router.post("/:id/accept-late-payment", authenticate, authorize("admin"), manual
 // A payment that arrived without a memo (or with one that matches no request).
 router.post("/:id/match-transaction", authenticate, authorize("admin"), manualRoute("no_memo"));
 
+// Used before an invoice is registered in the contract: the student may have paid a memo
+// request just before it expired. Does nothing when there is no expired request.
+async function settleExpiredRequests(invoiceId) {
+  const expired = findExpiredPending.all(invoiceId, new Date().toISOString());
+  if (!expired.length) return;
+  let stellar;
+  try {
+    stellar = loadStellarConfig();
+  } catch (error) {
+    throw new ContractError("MEMO_PAYMENT_UNCHECKED", "This invoice has an old memo payment, and this server is not set up to check it");
+  }
+  for (const row of expired) {
+    const { error } = await checkPendingRequest(row, stellar);
+    if (error) throw new ContractError("MEMO_PAYMENT_UNCHECKED", "This invoice has an old memo payment that we could not check. Try again later.");
+  }
+}
+
 module.exports = router;
+module.exports.settleExpiredRequests = settleExpiredRequests;

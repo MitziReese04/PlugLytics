@@ -9,6 +9,7 @@ const { loadPaymentPolicy } = require("../paymentPolicy");
 const { HorizonError, toStroops, fromStroops, getAccount, canReceiveAsset, getTransactionWithPayments } = require("../stellarHorizon");
 const { enqueueRefundIssued } = require("../webhookDelivery");
 const signer = require("../stellarRefundSigner");
+const contractStore = require("../contract/store");
 
 // Stellar refunds: request -> approve (a second admin above the threshold) or reject
 // -> issue. See docs/stellar/refunds-and-chargebacks.md. A refund is a NEW payment
@@ -113,6 +114,10 @@ router.post("/", (req, res) => {
   if (!policy) return undefined;
 
   const payment = findPayment.get(body.paymentId);
+  // This money is in the contract's treasury, not in the account that sends these refunds.
+  if (!payment && contractStore.findPaymentById(body.paymentId)) {
+    return sendError(res, 409, "PAYMENT_NOT_REFUNDABLE", "This invoice was paid through the payment contract. Refunds for contract payments are not available yet");
+  }
   if (!payment) return sendError(res, 404, "PAYMENT_NOT_FOUND", "No payment request has that ID");
   // Only payments where money arrived in the request's own asset can be refunded.
   const refundable = payment.tx_hash && payment.amount_received

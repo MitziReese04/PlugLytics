@@ -10,6 +10,8 @@ const widgetsRoutes = require("./routes/widgets");
 const dashboardRoutes = require("./routes/dashboard");
 const paymentRoutes = require("./routes/payments");
 const invoiceRoutes = require("./routes/invoices");
+const contractInvoiceRoutes = require("./routes/contractInvoices");
+const contractPaymentRoutes = require("./routes/contractPayments");
 const apiKeyRoutes = require("./routes/apiKeys");
 const { router: webhookRoutes } = require("./routes/webhooks");
 const { router: refundRoutes } = require("./routes/refunds");
@@ -22,6 +24,7 @@ const swaggerUi = require("swagger-ui-express");
 const openApi = require("./openapi");
 const config = require("./config");
 const testerConfig = require("../public/tester-config");
+const { walletConnectProjectId } = require("./contract/config");
 
 const app = express();
 const contentSecurityPolicy = helmet.contentSecurityPolicy.getDefaultDirectives();
@@ -44,6 +47,12 @@ app.use("/public/pay.html", helmet.contentSecurityPolicy({
     "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.friendbotUrl],
   },
 }));
+// The dashboard may contact only WalletConnect's relay, and only when that is turned on.
+if (walletConnectProjectId()) {
+  app.use("/public/dashboard.html", helmet.contentSecurityPolicy({
+    directives: { ...contentSecurityPolicy, "connect-src": ["'self'", "wss://relay.walletconnect.org", "wss://relay.walletconnect.com"] },
+  }));
+}
 app.use(express.json({ limit: "1mb" }));
 app.use(
   rateLimit({
@@ -81,6 +90,8 @@ app.use("/api/v1/widgets", widgetsRoutes);
 app.use("/api/v1/me", dashboardRoutes);
 app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/invoices", invoiceRoutes);
+app.use("/api/v1/contract-invoices", contractInvoiceRoutes);
+app.use("/api/v1/contract-payments", contractPaymentRoutes);
 app.use("/api/v1/api-keys", apiKeyRoutes);
 app.use("/api/v1/webhooks", webhookRoutes);
 app.use("/api/v1/refunds", refundRoutes);

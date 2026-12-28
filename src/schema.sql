@@ -332,6 +332,71 @@ BEGIN
   SELECT RAISE(ABORT, 'related_payment_id must point to a failed payment request');
 END;
 
+-- Invoices that are registered in the tuition contract on Stellar (contracts/tuition).
+-- The contract is the source of truth. If this table is lost, src/contract/service.js
+-- fills it again from the contract.
+CREATE TABLE IF NOT EXISTS contract_invoices (
+  invoice_id INTEGER PRIMARY KEY,
+  -- The ID in the contract, such as PL-7K3M9QXA. It reveals nothing about the student.
+  contract_invoice_id TEXT NOT NULL UNIQUE CHECK(length(contract_invoice_id) = 11 AND contract_invoice_id GLOB 'PL-*'),
+  contract_id TEXT NOT NULL CHECK(length(contract_id) = 56 AND contract_id GLOB 'C*'),
+  asset TEXT NOT NULL CHECK(asset IN ('XLM','USDC')),
+  -- 7-decimal strings, like payment_requests.
+  amount TEXT NOT NULL CHECK(amount GLOB '[0-9]*.[0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND amount NOT GLOB '*[^0-9.]*' AND CAST(amount AS REAL) > 0),
+  amount_paid TEXT NOT NULL DEFAULT '0.0000000' CHECK(amount_paid GLOB '[0-9]*.[0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND amount_paid NOT GLOB '*[^0-9.]*'),
+  -- submitting: the admin signed, and we wait for the network. registered: the contract has it.
+  status TEXT NOT NULL CHECK(status IN ('submitting','registered')),
+  -- The registration transaction. Unknown (NULL) when we found the invoice in the contract later.
+  tx_hash TEXT UNIQUE CHECK(tx_hash IS NULL OR (length(tx_hash) = 64 AND tx_hash NOT GLOB '*[^0-9a-f]*')),
+  -- After this time the network can no longer accept the registration transaction.
+  submit_expires_at TEXT,
+  registered_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  registered_at TEXT,
+  CHECK(status <> 'submitting' OR (tx_hash IS NOT NULL AND submit_expires_at IS NOT NULL)),
+  FOREIGN KEY (invoice_id) REFERENCES invoices(id)
+);
+
+-- Every payment event that the watcher read from the contract. The network's own event ID
+-- is the key, so an event that is read again is never recorded twice.
+CREATE TABLE IF NOT EXISTS contract_events (
+  id TEXT PRIMARY KEY,
+  contract_id TEXT NOT NULL,
+  contract_invoice_id TEXT NOT NULL,
+  payer TEXT NOT NULL,
+  asset TEXT NOT NULL CHECK(asset IN ('XLM','USDC')),
+  amount TEXT NOT NULL CHECK(amount GLOB '[0-9]*.[0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND amount NOT GLOB '*[^0-9.]*'),
+  tx_hash TEXT NOT NULL,
+  ledger INTEGER NOT NULL,
+  paid_at TEXT NOT NULL,
+  recorded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contract_events_invoice ON contract_events(contract_invoice_id);
+
+-- Where the watcher continues after a restart.
+CREATE TABLE IF NOT EXISTS contract_positions (
+  contract_id TEXT PRIMARY KEY,
+  cursor TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- One row for each invoice that is fully paid through the contract. The invoice is the key,
+-- so it is confirmed once, and its webhook is saved once, in the same step.
+CREATE TABLE IF NOT EXISTS contract_payments (
+  invoice_id INTEGER PRIMARY KEY,
+  payment_id TEXT NOT NULL UNIQUE,
+  -- event: we read the payment event. contract: the event was gone (the network keeps events
+  -- for about 7 days), but the contract says that the invoice is paid.
+  found_by TEXT NOT NULL CHECK(found_by IN ('event','contract')),
+  payer TEXT,
+  tx_hash TEXT,
+  ledger INTEGER,
+  paid_at TEXT,
+  confirmed_at TEXT NOT NULL,
+  CHECK((found_by = 'event') = (tx_hash IS NOT NULL)),
+  FOREIGN KEY (invoice_id) REFERENCES invoices(id)
+);
+
 -- Customer (school) API keys: read-only, scoped to one school's payments
 -- (see "Customer API keys" in docs/stellar/payments-api.md). Only a SHA-256 hash
 -- of each key is stored; the key itself is shown once, when it is created.
@@ -572,6 +637,23 @@ CREATE INDEX IF NOT EXISTS idx_activity_student_date ON activity_logs(student_id
 CREATE INDEX IF NOT EXISTS idx_attendance_student_date ON attendance_logs(student_id, attended_at);
 CREATE INDEX IF NOT EXISTS idx_payments_invoice_date ON payments(invoice_id, paid_at);
 CREATE INDEX IF NOT EXISTS idx_invoices_term ON invoices(term_id);
+
+-- All money received for invoices, in the invoice's own currency. Only for finance totals.
+-- Cash, card and bank payments come from the payments table. An invoice that was paid with
+-- Stellar (through the contract or with a memo) gets one extra row: what was still due. So it
+-- counts once, and 12.5 XLM for an invoice of 5 USD counts as 5 USD.
+CREATE VIEW IF NOT EXISTS invoice_income AS
+SELECT invoice_id, amount FROM payments
+UNION ALL
+SELECT invoice_id, amount FROM (
+  SELECT i.id AS invoice_id,
+         ROUND(i.final_amount - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id), 0), 2) AS amount
+  FROM invoices i
+  WHERE i.id IN (
+    SELECT invoice_id FROM contract_payments
+    UNION SELECT invoice_id FROM payment_requests WHERE status = 'completed' AND invoice_id IS NOT NULL
+  )
+) WHERE amount > 0;
 
 CREATE VIEW IF NOT EXISTS student_course_progress AS
 SELECT e.student_id,

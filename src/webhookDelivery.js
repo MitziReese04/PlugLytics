@@ -59,6 +59,8 @@ function paymentEventData(type, row) {
     asset: row.asset,
     assetIssuer: row.asset_issuer || null,
     memo: row.memo,
+    // Only for payments through the tuition contract, which have no memo.
+    ...(row.contract_invoice_id ? { contractInvoiceId: row.contract_invoice_id } : {}),
     relatedPaymentId: row.related_payment_id || null,
   };
   if (type === "payment.pending") {

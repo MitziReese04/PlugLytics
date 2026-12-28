@@ -482,6 +482,24 @@ main { min-width: 0; }
 .dashboard-page .invoice-table th, .dashboard-page .invoice-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .dashboard-page .invoice-table button { padding: 8px 11px; font-size: 12px; white-space: nowrap; }
 .action-cell { text-align: right; }
+.action-cell a { color: var(--primary); }
+.invoice-number { display: block; font-size: 11px; }
+/* On a phone every invoice is a card, so the Pay button is always visible. */
+@media (max-width: 640px) {
+  .student-invoices, .student-invoices tbody { display: block; }
+  .student-invoices thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .student-invoices tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .dashboard-page .student-invoices td { padding: 0; border: 0; }
+  .student-invoices td[colspan] { grid-column: 1 / -1; }
+  .student-invoices td:nth-child(4) { grid-area: 1 / 2; text-align: right; }
+  .student-invoices td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; }
+  .student-invoices td:nth-child(3) { text-align: right; }
+  .student-invoices .action-cell { grid-column: 1 / -1; text-align: left; }
+  .dashboard-page .student-invoices button { width: 100%; min-height: 44px; font-size: 14px; }
+  .student-invoices .action-cell a { display: inline-block; padding: 8px 0; }
+  .payment-panel { padding: 12px; }
+  .dashboard-page .payment-panel-actions button { flex: 1 1 100%; min-height: 44px; }
+}
 .muted-cell { color: var(--muted); }
 .invoice-status, .payment-status { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
 .invoice-status-due { background: #fff2e8; color: #a34a15; }
@@ -504,10 +522,25 @@ main { min-width: 0; }
 .payment-detail dd { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin: 0; }
 .payment-detail code { min-width: 0; overflow-wrap: anywhere; color: var(--text); font-size: 13px; }
 .dashboard-page .copy-button { flex: 0 0 auto; min-height: 32px; padding: 5px 10px; font-size: 12px; }
+.register-details { margin-top: 12px; }
+.register-details:empty { display: none; }
 .memo-warning { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 .payment-status-line { margin: 12px 0 0; font-size: 13px; }
 .payment-status-line small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
-.payment-panel-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.payment-panel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.payment-detail a { color: var(--primary); }
+.phone-area { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 12px; }
+.phone-area > div { padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.phone-area > div[hidden], .phone-area[hidden], .phone-code[hidden] { display: none; }
+.phone-area h4 { margin: 0 0 4px; font-size: 14px; }
+.phone-area p, .phone-area label { display: block; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+.dashboard-page .phone-area input { width: 100%; min-height: 44px; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+.phone-code { display: grid; justify-items: center; gap: 12px; margin-top: 14px; }
+.phone-code #contractPayQr { max-width: 100%; }
+.phone-code svg { display: block; max-width: 100%; height: auto; }
+.dashboard-page .phone-code a { padding: 10px 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 700; text-align: center; text-decoration: none; }
+@media (max-width: 640px) { .dashboard-page .phone-code a { order: -1; width: 100%; } }
+.payment-detail a code { color: inherit; }
 .dashboard-page .cancel-payment-button { border-color: #e3a1a1; color: #a32d2d; }
 .dashboard-page .cancel-payment-button:hover { border-color: #a32d2d; background: #fdecec; }
 .dashboard-page.dark .cancel-payment-button { border-color: #7a3434; color: #ffb3b3; }

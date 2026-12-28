@@ -63,8 +63,9 @@ describe("GET /api/v1/payments/invoices", () => {
     // unpaid invoice in the current term (so the Pay button appears).
     const seeded = rows.filter((r) => !createdInvoices.includes(r.id));
     const unpaid = seeded.filter((r) => r.status !== "settled");
-    expect(unpaid).toHaveLength(1);
-    expect(unpaid[0]).toMatchObject({ term: currentTerm.name, finalAmount: "50.00", outstanding: "50.00", status: "due" });
+    // One of 50 USD, and six small ones to try contract payments with.
+    expect(unpaid.map((r) => r.finalAmount).sort()).toEqual([...Array(6).fill("5.00"), "50.00"]);
+    for (const row of unpaid) expect(row).toMatchObject({ term: currentTerm.name, outstanding: row.finalAmount, status: "due" });
     expect(seeded.filter((r) => r.status === "settled").every((r) => r.outstanding === "0.00")).toBe(true);
   });
 

@@ -1,0 +1,138 @@
+# Payments through the tuition contract
+
+Stellar **Testnet** only, no real money. The contract is described in [contracts/tuition](../../contracts/tuition/README.md).
+
+## How an invoice gets into the contract
+
+1. In **Invoices**, the admin clicks **Register** and chooses XLM or USDC.
+2. The admin connects the contract's admin wallet. Any other wallet is refused.
+3. The page shows the invoice ID, the amount and the highest possible fee. Then the admin approves it in the wallet.
+4. The server checks that the signed transaction is exactly this registration, and sends it.
+5. The list shows **Registered** only after the contract confirms it.
+
+The website and the server never see a wallet's secret key.
+
+## How a student pays
+
+1. In **Payments**, the student clicks **Pay with Stellar** on an own invoice. Students see and pay only their own invoices.
+2. The student connects a wallet. The page shows the amount, the asset and the estimated network fee.
+3. The student approves the payment in the wallet, within 5 minutes.
+4. The server checks that the signed payment is exactly for this invoice and the amount that is still due, and sends it.
+5. The page thanks the student only after the contract confirms the payment.
+
+A wallet needs a one-time permission (a trustline) before it can hold USDC. When it is missing, the page offers **Allow USDC**. Free test USDC: <https://faucet.circle.com>, choose Stellar Testnet.
+
+### With a phone
+
+The student clicks **Pay with my phone**. There are two ways:
+
+- **Payment link (SEP-7).** The student pastes the public address of the phone wallet. The page shows a QR code and a link (`web+stellar:tx?...`) that hold the whole payment, ready to approve. The wallet app signs it and sends it to Stellar itself. The page sees the result in the contract. A code works for 5 minutes. The address is needed first, because a contract payment is prepared for one wallet.
+- **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. This option is hidden until it is turned on (see below). The dashboard may then contact WalletConnect's relay, and no other page may.
+
+**What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can sign our contract payment through SEP-7, so WalletConnect is the backup.
+
+### WalletConnect: turn off, replace or remove
+
+It is **off by default**. Two settings turn it on, in `.env` on your computer or in Vercel under Settings > Environment Variables:
+
+| Setting | Value |
+| --- | --- |
+| `WALLETCONNECT_ENABLED` | `true` |
+| `WALLETCONNECT_PROJECT_ID` | The project ID from https://dashboard.reown.com. It is public, not a secret |
+
+**Turn it off.** Set `WALLETCONNECT_ENABLED` to `false`, then restart the server (in Vercel: redeploy). The option disappears, the page no longer loads their file, and the browser blocks their relay. Wallets in the browser, the payment link and memo payments keep working.
+
+**Replace it.** The rest of the page uses only `createPhoneWallet` in `public/contract-phone.js`. Write a new version that gives back the same functions, and change the relay addresses in `src/app.js`. Our server needs no other change, because it only receives a signed transaction and checks it.
+
+**Remove it.**
+
+1. Delete `public/vendor/walletconnect/` and `tools/walletconnect/`.
+2. In `public/contract-phone.js`, delete `createPhoneWallet` and `loadWalletConnect`. In `public/contract-pay.js`, delete the code that uses them.
+3. In `public/dashboard.html`, delete the box `contractPayPhoneConnectArea`.
+4. Delete `walletConnectProjectId` in `src/contract/config.js`, and where `src/app.js` and `src/routes/payments.js` use it. Delete the two settings.
+5. Delete the WalletConnect tests and the notice in the README, then run `npm test`.
+
+The old file stays in the Git history. Their license is not open source: see [tools/walletconnect](../../tools/walletconnect/README.md).
+
+### With a memo
+
+An invoice that is not registered shows **Pay with a memo**, the older way to pay, which stays as a backup.
+
+## Paid automatically: the watcher
+
+The watcher (`src/contract/watcher.js`) is a small program that runs next to the website and looks at the contract every 5 seconds. It also finds payments that did not start on our website.
+
+1. It reads the new payment events from Stellar RPC, and saves each event once, together with its position (after which event it stopped).
+2. It asks the contract whether the invoice is fully paid. An event alone is not enough.
+3. It saves one confirmation for the invoice and one `payment.completed` [webhook](./webhooks.md), in the same step. Either both are saved, or none.
+
+| What can happen | What the watcher does |
+| --- | --- |
+| The server restarts | It continues from the saved position |
+| The same event is read again | It recognises the event's ID and counts nothing twice |
+| Two payments at the same time, or two watchers | Every invoice can have only one confirmation |
+| An invoice is paid in parts | It is confirmed when everything is paid, with the last transaction |
+| The server was off for more than about 7 days, so the events are gone | It asks the contract about every invoice. The payment is confirmed without a transaction link |
+| Testnet does not answer | It writes that in the log once, and tries again every 5 seconds |
+
+The log lines start with `[watcher]`. They contain invoice IDs and transactions, never names.
+
+**Where it runs.** With `npm start`, all the time. **Vercel does not keep programs running** between visits, so there the check happens when somebody opens a list with a paid invoice that has no confirmation yet. The paid status itself always comes straight from the contract, so it is correct on Vercel too. Webhooks for contract payments need a server that stays on: they are sent by `npm start`, not by the Vercel demo, until we move to an always-on server (Week 4).
+
+**Finance totals.** The admin's collected, outstanding and income totals include invoices paid through the contract or with a memo (`invoice_income` in `src/schema.sql`). Every invoice counts once, in its own currency: 12.5 XLM for a 5 USD invoice counts as 5 USD. An invoice that is only partly paid through the contract counts when it is fully paid. Like cash payments, a payment stays in "collected" when it is refunded later. On Vercel, a copy of the site only counts the payments it has confirmed, until we have a permanent database. The totals change when the watcher confirms the payment, usually a few seconds after the student sees it.
+
+Not built yet: refunds of contract payments. The refund page refuses them with a clear message.
+
+## Who uses which demo account
+
+The contract is shared by every computer and the live website. An invoice that was paid on one computer is therefore paid everywhere. So every use has its own accounts, all with the password `Demo123!` and with 5 USD invoices:
+
+| Account | Invoices | For |
+| --- | --- | --- |
+| `student@` | 6 (#2002 to #2007) | Tests on a developer's computer |
+| `student2@` to `student31@` | 2 each | 30 testers: one invoice for XLM, one for USDC |
+| `student32@` | 6 (#2068 to #2073) | The phone test |
+| `student33@` | 6 (#2074 to #2079) | Our own checks on the live website |
+
+The addresses end in `pluglytics.local`. Give every tester one account, so nobody pays another tester's invoice. An admin must register the invoices before they can be paid. A registration stays for about 30 days, so do it shortly before the test.
+
+## Fixed school rate
+
+The amount is calculated once, at registration, and saved in the contract: 1 USD = 1 USDC, and 1 USD = 2.5 XLM (`PAYMENT_MANUAL_RATE_USD_XLM`). After that, the price of the invoice cannot be edited.
+
+## Invoice IDs reveal nothing
+
+An ID such as `PL-7K3M9QXA` is calculated (HMAC-SHA256) from the invoice and a private code, `CONTRACT_INVOICE_SECRET`. Without the code, nobody can connect an ID to a student or invoice. Everything else in the contract is public: the ID, asset, amount, and the wallets that paid.
+
+The server can always calculate the same ID again, so it finds a registered invoice even after the demo database was reset.
+
+**Never change or lose the code.** With another code, the server calculates other IDs. Invoices that are already registered would look like "Not registered", could be registered a second time, and could then be paid twice. The money and the contract stay safe, but the link between old IDs and invoices is lost.
+
+## Never paid twice
+
+- A registered invoice, or one that is being registered, gets no new memo payment.
+- An invoice with an open or completed memo payment cannot be registered.
+- If Testnet cannot be reached, both are refused until we can check.
+
+**Limit of the live demo:** on Vercel, each copy of the site has its own database until we have a permanent one (Week 4). A memo request that was made on one copy is not visible on another.
+
+## Endpoints
+
+For admins:
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /api/v1/contract-invoices/:id/prepare` | Checks the invoice and returns the transaction to sign. Body: `asset`, `walletAddress` |
+| `POST /api/v1/contract-invoices/:id/submit` | Checks and sends the signed transaction. Body: `asset`, `signedTransaction` |
+| `GET /api/v1/contract-invoices/:id` | The status, straight from the contract: `not_registered`, `submitting`, `registered` or `paid` |
+
+For students, and only for their own invoices:
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /api/v1/contract-payments/:id/prepare` | Checks the invoice and the wallet's balance, and returns the payment to sign. Body: `walletAddress` |
+| `POST /api/v1/contract-payments/:id/submit` | Checks and sends the signed payment. Body: `signedTransaction` |
+| `POST /api/v1/contract-payments/:id/allow-usdc/prepare` and `/submit` | The same two steps for the USDC permission |
+| `GET /api/v1/contract-payments/:id` | The status from the contract. `?transaction=<hash>` adds the result of that transaction |
+
+`GET /api/v1/payments/:id` also finds a confirmed contract payment by the `paymentId` from its webhook. The list `GET /api/v1/payments` contains memo payments only.

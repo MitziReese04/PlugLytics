@@ -4,6 +4,9 @@ const db = require("../db");
 const { authenticate, authorize } = require("../middleware/auth");
 const { sendSuccess, sendError } = require("../utils/envelope");
 const { pricingSchema, computeFinalAmount, SCHOLARSHIP_TYPES } = require("../pricing");
+const contractService = require("../contract/service");
+const { checkDuringVisit } = require("../contract/watcher");
+const { ContractError } = require("../contract/client");
 const { clearFinanceCache } = require("../utils/financeCache");
 
 // Admin-only endpoints to create and update invoices with pricing fields.
@@ -49,6 +52,7 @@ const hasRecordedPayment = db.prepare("SELECT 1 FROM payments WHERE invoice_id =
 const hasCompletedRequest = db.prepare(
   "SELECT 1 FROM payment_requests WHERE invoice_id = ? AND status = 'completed' LIMIT 1"
 );
+const recordedPayments = db.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE invoice_id = ?");
 const findPendingRequest = db.prepare(
   "SELECT id FROM payment_requests WHERE invoice_id = ? AND status = 'pending' AND expires_at > ? LIMIT 1"
 );
@@ -104,8 +108,15 @@ function checkDates(res, issuedAt, dueAt) {
 // Why an invoice cannot be edited right now, or null when it can.
 function lockReason(invoiceId) {
   if (hasCompletedRequest.get(invoiceId) || hasRecordedPayment.get(invoiceId)) return "completed_payment";
+  if (contractService.find(invoiceId).status !== "not_registered") return "registered_in_contract";
   if (findPendingRequest.get(invoiceId, new Date().toISOString())) return "pending_payment_request";
   return null;
+}
+
+// What the student still has to pay, before any contract payment.
+function outstanding(row) {
+  if (hasCompletedRequest.get(row.id)) return 0;
+  return Math.max(0, Math.round((row.final_amount - recordedPayments.get(row.id).total) * 100) / 100);
 }
 
 function withEditable(row) {
@@ -117,6 +128,8 @@ function withEditable(row) {
     termName: row.term_name,
     editable: reason === null,
     lockReason: reason,
+    outstanding: outstanding(row),
+    contract: contractService.find(row.id),
   };
 }
 
@@ -155,7 +168,7 @@ router.get("/students", (req, res) => {
 });
 
 // Lists invoices, newest first, optionally for one student (number) and/or term.
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   const parsed = listSchema.safeParse(req.query);
   if (!parsed.success) return validationError(res, "Invalid filters", parsed.error);
   const { student, termId, page } = parsed.data;
@@ -166,16 +179,20 @@ router.get("/", (req, res) => {
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const total = db.prepare(`SELECT COUNT(*) AS n FROM (${INVOICE_LIST_SQL} ${whereSql})`).get(params).n;
   const rows = db.prepare(`${INVOICE_LIST_SQL} ${whereSql} ORDER BY i.id DESC LIMIT @limit OFFSET @offset`).all(params);
+  // Shows what the contract says now, also after our database was reset.
+  const contract = await contractService.sync(rows);
+  await checkDuringVisit(rows.map((row) => row.id));
   const filtersApplied = {};
   if (student) filtersApplied.student = student;
   if (termId) filtersApplied.termId = termId;
-  return sendSuccess(res, rows.map(withEditable), { page, total, filtersApplied, pageSize: LIST_PAGE_SIZE });
+  return sendSuccess(res, rows.map(withEditable), { page, total, filtersApplied, pageSize: LIST_PAGE_SIZE, extra: { contract } });
 });
 
-router.get("/:id", (req, res) => {
+router.get("/:id", async (req, res) => {
   const id = Number(req.params.id);
   const row = Number.isInteger(id) && id > 0 ? db.prepare(`${INVOICE_LIST_SQL} WHERE i.id = ?`).get(id) : undefined;
   if (!row) return sendError(res, 404, "INVOICE_NOT_FOUND", "No invoice has that ID");
+  await contractService.sync([row]);
   return sendSuccess(res, withEditable(row));
 });
 
@@ -205,9 +222,9 @@ router.post("/", (req, res) => {
   return sendSuccess(res, { ...toResponse(row), finalAmount: computeFinalAmount(p) }, {}, 201);
 });
 
-router.patch("/:id", (req, res) => {
+router.patch("/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const invoice = Number.isInteger(id) && id > 0 ? findInvoice.get(id) : undefined;
+  let invoice = Number.isInteger(id) && id > 0 ? findInvoice.get(id) : undefined;
   if (!invoice) return sendError(res, 404, "INVOICE_NOT_FOUND", "No invoice has that ID");
 
   const { pricing, other } = splitBody(req.body);
@@ -220,6 +237,16 @@ router.patch("/:id", (req, res) => {
   if (Object.keys(pricing).length === 0 && !extra.data.dueAt) {
     return sendError(res, 400, "VALIDATION_ERROR", "Send at least one field to change");
   }
+
+  // The contract holds the amount to pay, so the price here must not change anymore.
+  try {
+    await contractService.requireNotInContract(invoice.id);
+  } catch (error) {
+    if (!(error instanceof ContractError)) throw error;
+    if (error.code !== "INVOICE_IN_CONTRACT") return sendError(res, 503, error.code, error.message);
+    return sendError(res, 409, "INVOICE_IN_CONTRACT", "This invoice is registered in the payment contract, so it cannot be changed");
+  }
+  invoice = findInvoice.get(invoice.id);
 
   // Money has already been received for this invoice, so its price is final.
   if (hasCompletedRequest.get(invoice.id) || hasRecordedPayment.get(invoice.id)) {
