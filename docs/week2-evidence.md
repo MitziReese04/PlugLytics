@@ -37,6 +37,18 @@ These are our own tests. A program signed them with test wallets. They are not t
 | [b44d67cc...](https://stellar.expert/explorer/testnet/tx/b44d67cc24f7356808b8379f9a66c5c376f34505a9bc54508afb9a343abb78d4) | 12.5 XLM | 6492130 | 18:58:31 | QR code (SEP-7), simulated phone |
 | [befbe6bb...](https://stellar.expert/explorer/testnet/tx/befbe6bb1c09d7aac1b97cd8b39730baef78455bcf319cbff56a5adc201a88ec) | 12.5 XLM | 6492146 | 18:59:51 | QR code (SEP-7), simulated phone |
 
+## Tester invoices registered
+
+**These are not payments.** On December 29, 2026 (about 01:15 UTC), we registered 30 invoices for testers in the contract, 12.5 XLM each, so they are ready to be paid.
+
+| Item | Result |
+| --- | --- |
+| Registered | 30 of 30, checked again in the contract afterwards |
+| Total network fee | 0.7332 test XLM, paid by the admin wallet |
+| Script | `contracts/tuition/scripts/tester-invoices.js` |
+
+A registration lasts about 30 days. We do not publish which invoice number has which ID in the contract.
+
 ## Watcher log
 
 From the test on December 28, 2026, 18:24-18:26 UTC. The lines are copied from the server. We left out the older payments that it read at the start.
