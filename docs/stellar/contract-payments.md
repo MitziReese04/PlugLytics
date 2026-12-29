@@ -96,6 +96,8 @@ The contract is shared by every computer and the live website. An invoice that w
 
 The addresses end in `pluglytics.local`. Give every tester one account, so nobody pays another tester's invoice. An admin must register the invoices before they can be paid. A registration stays for about 30 days, so do it shortly before the test.
 
+To register the first invoice of `student2@` to `student31@` in one go, in XLM, run `node scripts/tester-invoices.js` in `contracts/tuition`. It only shows the plan and the fee, until you add `send`. It needs the saved admin wallet, `CONTRACT_INVOICE_SECRET`, and the two known IDs in `private/contract-id-check.json`, which is never saved in Git.
+
 ## Fixed school rate
 
 The amount is calculated once, at registration, and saved in the contract: 1 USD = 1 USDC, and 1 USD = 2.5 XLM (`PAYMENT_MANUAL_RATE_USD_XLM`). After that, the price of the invoice cannot be edited.
