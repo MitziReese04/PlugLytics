@@ -26,6 +26,13 @@ function run(program, args, options = {}) {
 const stellar = (...args) => run("stellar", args);
 const publicKey = async (wallet) => (await stellar("keys", "public-key", wallet)).stdout;
 
+// How much XLM a wallet has.
+async function balanceOf(address) {
+  const response = await fetch(`${HORIZON_URL}/accounts/${address}`);
+  if (!response.ok) throw new Error(`Horizon answered ${response.status} for the wallet balance`);
+  return Number((await response.json()).balances.find((item) => item.asset_type === "native").balance);
+}
+
 async function rpc(method, params) {
   const response = await fetch(RPC_URL, {
     method: "POST",
@@ -107,6 +114,6 @@ function main(fn) {
 }
 
 module.exports = {
-  CONTRACT_DIR, RPC_URL, HORIZON_URL, NETWORK, WALLETS, XLM, run, stellar, publicKey, rpc, send, invoke, read, confirm, newInvoiceId,
+  CONTRACT_DIR, RPC_URL, HORIZON_URL, NETWORK, WALLETS, XLM, run, stellar, publicKey, balanceOf, rpc, send, invoke, read, confirm, newInvoiceId,
   loadState, saveState, requireState, main,
 };

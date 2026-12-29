@@ -3,17 +3,11 @@
 //   node scripts/public-invoices.js        shows the price and the wallet balance, sends nothing
 //   node scripts/public-invoices.js send   registers them
 // Safe to run again: it continues where it stopped.
-const { HORIZON_URL, NETWORK, WALLETS, XLM, stellar, publicKey, rpc, invoke, newInvoiceId, requireState, saveState, main } = require("./lib");
+const { NETWORK, WALLETS, XLM, stellar, publicKey, balanceOf, rpc, invoke, newInvoiceId, requireState, saveState, main } = require("./lib");
 
 const COUNT = 30;
 const AMOUNT = 5n * XLM;
 const MAX_TOTAL = 2000; // The most we agree to pay for all of them, in test XLM.
-
-async function balanceOf(address) {
-  const response = await fetch(`${HORIZON_URL}/accounts/${address}`);
-  if (!response.ok) throw new Error(`Horizon answered ${response.status} for the wallet balance`);
-  return Number((await response.json()).balances.find((item) => item.asset_type === "native").balance);
-}
 
 main(async () => {
   const state = requireState();
