@@ -15,6 +15,7 @@ module.exports = {
   paths: {
     "/health": { get: { summary: "API health", responses: { "200": { description: "Healthy" } } } },
     "/auth/login": { post: { summary: "Log in", responses: { "200": { description: "JWT token" } } } },
+    "/auth/demo-student": { post: { summary: "Sign in to a free demo student", description: "Gives a random demo student. testInvoice is ready, none_left or unknown.", responses: { "200": { description: "JWT token" } } } },
     "/auth/me": { get: { summary: "Current user", responses: { "200": { description: "Authenticated user" } } } },
     "/student/progress": { get: { summary: "Student course progress", responses: { "200": { description: "Progress rows" } } } },
     "/student/calendar": { get: { summary: "Student calendar deadlines", responses: { "200": { description: "Assignment deadlines in the requested date range" } } } },
