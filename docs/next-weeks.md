@@ -4,10 +4,7 @@ Updated on December 31, 2026. Everything stays on Stellar **Testnet**.
 
 ## Week 2
 
-Week 2 is merged and live on the website. The proof is in [week2-evidence.md](./week2-evidence.md). Still open:
-
-1. Add screenshots with a real wallet, a real phone, and the admin page.
-2. Save the log of the program that receives the webhooks, the next time we test them.
+Week 2 is merged and live on the website. The proof is in [week2-evidence.md](./week2-evidence.md). Still open: screenshots with a real wallet, a real phone, and the admin page.
 
 These settings are in Vercel, under Settings > Environment Variables. They work only after a new deployment:
 
