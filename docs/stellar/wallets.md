@@ -10,16 +10,31 @@ Which Stellar wallets a student can use to pay, which ones we left out, and why.
 | --- | --- | --- | --- | --- | --- |
 | **Varial** (Freighter) | Yes | Not with our setup | Yes | Yes | On |
 | **Albedo** | Yes | Yes | Yes | Yes | On. First choice on a phone |
-| **Hana** | Yes | Not sure | Yes, in another team's test | Yes, in that test, on a similar contract | **Off** until we make one real Testnet payment with it |
 
-In the student guide, all three go through Stellar Wallets Kit. Hana is behind the **More wallets** button in step 2. That button is hidden while Hana is off.
+In the student guide, both go through Stellar Wallets Kit. The **More wallets** button in step 2 is ready for other wallets. It is hidden, because Hana is the only wallet in its list and Hana is off.
 
-The proof for Hana is [one test by another team](https://github.com/Astrea-Payouts/astrea/pull/145). It was not merged and it has no screenshots. That is why we test it ourselves first.
+## Our tests with real wallets
+
+A team member did these tests on December 31, 2026, in the student guide on our own computer. No payment was made.
+
+| Wallet | Browser | Result |
+| --- | --- | --- |
+| **Varial**, through Stellar Wallets Kit | Firefox | Connected. The page said "Connected, and on Testnet." We only connected it. We did not pay |
+| **Hana** | Edge | Not safe for our test. It has only two network choices, "Mainnet" and "BTP testnet". After a click on **Connect with Hana**, it said that continuing would connect to Mainnet. We stopped there |
+
+## Why we do not show Hana to students
+
+- We did not see a choice for Stellar Testnet in Hana. We do not know if "BTP testnet" has anything to do with Stellar Testnet.
+- Hana told us that it would connect to Mainnet. Mainnet is for real money, and our students must never use it.
+- [Another team's test](https://github.com/Astrea-Payouts/astrea/pull/145) says that Hana can pay on Stellar Testnet. It was not merged and it has no screenshots. We did not see the same thing, and we do not know why.
+
+So Hana stays **off**. We can test it again when Hana clearly shows Stellar Testnet.
 
 ## Wallets we left out
 
 | Wallet | Laptop | Phone | Testnet | Signs our contract payment | Why we left it out |
 | --- | --- | --- | --- | --- | --- |
+| **Hana** | Yes, but it said Mainnet | Not sure | We saw no Stellar Testnet choice. Another team says yes | Not sure. Another team says yes | It wanted to connect to Mainnet in our test. It is built in, but **off** |
 | **xBull** | Yes | Not sure | Yes, says the same team | Yes, says the same team | License question. Its code on GitHub is open source (AGPL-3.0), but the package that the kit installs states no license |
 | **D'CENT** | Not sure | Yes, in its own app | [Yes, in its app](https://dev-docs.dcentwallet.com/in-app-browser/stellar-network) | Not sure | No proof for our contract payment |
 | **OneKey** | Yes | Not sure | [Yes, in its code](https://github.com/OneKeyHQ/app-monorepo) | Not sure | No proof for our contract payment |
@@ -41,26 +56,30 @@ The proof for Hana is [one test by another team](https://github.com/Astrea-Payou
 
 - **Varial** tells us its network. We check it when the student connects, and again before paying.
 - **Albedo** cannot tell us. We ask it to sign for Testnet.
-- **Hana** cannot tell us through the kit. We ask it to sign for Testnet, and then check the signature **before we send anything**. When it is for another network, another account or another payment, we send nothing and show a simple message.
+- **Hana** is off. It cannot tell us its network through the kit. If we ever turn it on, we ask it to sign for Testnet, and then check the signature **before we send anything**. When it is for another network, another account or another payment, we send nothing and show a simple message.
 
 We did not change any security setting for this. The Hana icon is our own copy.
 
 ## Turn Hana on or off
 
+**Keep it off for now** (see [why](#why-we-do-not-show-hana-to-students)).
+
 Open `public/tester-wallet-list.js` and change one word: `on: false` hides Hana, `on: true` shows it.
 
 One test checks that Hana is off (`tests/tester-kit.test.js`, "Hana is off until..."). When we turn Hana on for students, change that test too.
 
-## Test Hana on your computer
+## Test Hana again later
+
+Do this only when Hana clearly shows a choice for **Stellar Testnet**. On December 31, 2026 it did not.
 
 Use a **new** wallet with no real money. Never type a recovery phrase or secret key into our page.
 
 1. In Chrome or Edge, install Hana from [its official website](https://www.hanawallet.io/). Make a **new** wallet and write the recovery phrase on paper.
-2. Look in Hana's settings for the network, and choose **Testnet**. We could not check where this is.
+2. Look in Hana's settings for the network, and choose **Stellar Testnet**. If you cannot find it, stop here.
 3. In `public/tester-wallet-list.js`, change `on: false` to `on: true`, and save.
 4. In the project folder, run `npm start`. Open <http://localhost:3000/dashboard> in the same browser.
 5. Click **Student**. In Payments, click **Pay with Stellar**.
-6. In step 2, click **More wallets**, then **Connect with Hana**. Check that the address is the same as in Hana.
+6. In step 2, click **More wallets**, then **Connect with Hana**. If Hana says Mainnet, refuse and stop. Check that the address is the same as in Hana.
 7. In step 3, click **Get free test XLM**.
 8. In step 4, click the pay button. Before you approve, check in Hana that it says **Testnet**. If it says Mainnet or Public, refuse.
 9. When you see **Payment successful!**, click **View on Stellar Expert**. The address of that page must have `/testnet/` in it. Keep the transaction hash.
