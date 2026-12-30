@@ -8,8 +8,8 @@ const policy = async (url) => Object.fromEntries((await request(app).get(url)).h
 const pages = fs.readdirSync(path.join(__dirname, "../public")).filter((file) => file.endsWith(".html"));
 
 describe("the link between our pages and a wallet's window", () => {
-  test("only the dashboard may talk to a window that it opened, and the protection stays on", async () => {
-    expect(await opener("/public/dashboard.html")).toBe("same-origin-allow-popups");
+  test("only the dashboard and the student guide may talk to a window that they opened, and the protection stays on", async () => {
+    for (const url of ["/public/dashboard.html", "/public/student-pay.html"]) expect(await opener(url)).toBe("same-origin-allow-popups");
   });
 
   test("every other page keeps the strictest setting", async () => {
@@ -23,4 +23,20 @@ test("the dashboard may contact only our site and the free test XLM service", as
   const { "connect-src": contact, ...rest } = await policy("/public/dashboard.html");
   expect(contact).toEqual(["'self'", "https://friendbot.stellar.org"]);
   expect(rest).toEqual(await policy("/public/index.html")); // Everything else is the same as on other pages.
+});
+
+describe("the student guide", () => {
+  test("is exactly the /pay page, and is never kept in the browser's cache", async () => {
+    const [guide, pay] = await Promise.all(["/public/student-pay.html", "/public/pay.html"].map((url) => request(app).get(url)));
+    expect(guide.status).toBe(200);
+    expect(guide.headers["content-type"]).toMatch(/text\/html/);
+    expect(guide.headers["cache-control"]).toBe("no-store");
+    expect(guide.text).toBe(pay.text);
+  });
+
+  test("has the same rules as /pay, and may contact the free test XLM service", async () => {
+    const rules = await policy("/public/student-pay.html");
+    expect(rules).toEqual(await policy("/public/pay.html"));
+    expect(rules["connect-src"]).toContain("https://friendbot.stellar.org");
+  });
 });

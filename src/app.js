@@ -41,8 +41,10 @@ app.use(helmet({
   // X-Frame-Options cannot list other sites, so it is dropped when frame-ancestors allows them.
   frameguard: config.frameAncestors.length > 0 ? false : { action: "sameorigin" },
 }));
-// Only the tester page may contact Stellar Testnet. Every other page keeps the rules above.
-app.use("/public/pay.html", helmet.contentSecurityPolicy({
+// Only the tester page and the student guide may contact Stellar Testnet. Every other page keeps the rules above.
+// The student guide is the same page, opened from the dashboard to pay an own invoice.
+const STUDENT_GUIDE = "/public/student-pay.html";
+app.use(["/public/pay.html", STUDENT_GUIDE], helmet.contentSecurityPolicy({
   directives: {
     ...contentSecurityPolicy,
     "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.horizonUrl, testerConfig.friendbotUrl],
@@ -56,10 +58,10 @@ app.use("/public/dashboard.html", helmet.contentSecurityPolicy({
     "connect-src": ["'self'", testerConfig.friendbotUrl, ...(walletConnectProjectId() ? ["wss://relay.walletconnect.org", "wss://relay.walletconnect.com"] : [])],
   },
 }));
-// Albedo's window must be able to answer the dashboard. The normal rule (same-origin) cuts that
+// Albedo's window must be able to answer the dashboard and the student guide. The normal rule (same-origin) cuts that
 // link, and Albedo then stays blank. This is the strictest value that works: other websites still
-// cannot keep a link to our dashboard. Every other page keeps same-origin.
-app.use("/public/dashboard.html", helmet.crossOriginOpenerPolicy({ policy: "same-origin-allow-popups" }));
+// cannot keep a link to these pages. Every other page, also /pay, keeps same-origin.
+app.use(["/public/dashboard.html", STUDENT_GUIDE], helmet.crossOriginOpenerPolicy({ policy: "same-origin-allow-popups" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(
   rateLimit({
@@ -71,6 +73,7 @@ app.use(
 );
 
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApi));
+app.get(STUDENT_GUIDE, (req, res) => res.sendFile(path.join(__dirname, "../public/pay.html"), { etag: false, lastModified: false, cacheControl: false, headers: { "Cache-Control": "no-store" } }));
 app.use("/public", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
