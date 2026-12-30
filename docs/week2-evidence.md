@@ -15,8 +15,8 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 | Watcher log | Done | [Watcher log](#watcher-log) |
 | Restart | Done | [Watcher log](#watcher-log): the payment made while the server was off |
 | Duplicate replay: the same events read again | Done | [Watcher log](#watcher-log): nothing was counted twice |
-| Webhook | Tested on a computer: 2 payments, 2 webhooks. Not sent by the Vercel website ([why](./stellar/contract-payments.md#paid-automatically-the-watcher)) | The [two payments](#test-payments-signed-by-a-program) and automated tests. **We did not save the receiver's log** |
-| Memo payment as a backup | Works. The payment on Testnet is from before Week 2 | [Memo payment](#memo-payment-the-backup) and automated tests. **No new memo payment was made in Week 2** |
+| Webhook | Done on a computer: one `payment.completed` webhook for each of 6 paid invoices, and none again after two restarts. Not sent by the Vercel website ([why](./stellar/contract-payments.md#paid-automatically-the-watcher)) | [Receiver's log](#webhook-log) and automated tests |
+| Memo payment as a backup | Done, with a test wallet | [Memo payment](#memo-payment-the-backup), [memo-paid.png](./week2-screenshots/memo-paid.png) and automated tests |
 | Merged pull request with tests | Done | [Pull requests](#pull-requests) and [test results](#test-results) |
 
 ## Blocker: SEP-7 on a real phone
@@ -67,13 +67,23 @@ These 12 are our own tests from December 28, 2026 (times in UTC). A program sign
 
 ### Memo payment, the backup
 
-This is the older way to pay, without our contract. It is from November 22, 2026, before Week 2.
+This is the older way to pay, without our contract.
 
-| Transaction | Amount | Ledger | Time (UTC) |
-| --- | --- | --- | --- |
-| [4dbc3ad9...](https://stellar.expert/explorer/testnet/tx/4dbc3ad9bbc828a68ae34ece5b3c573738e26a37e855662230af13ffc936f74d) | 125 XLM, with a memo | 5866914 | 14:36:51 |
+**A program made this payment for our own test. It is not a tester.** It used a new throwaway wallet, on a website running on our computer, not on the live website.
 
-In Week 2, automated tests check that memo payments still work for invoices that are not in the contract, and are refused for invoices that are (`tests/contract-routes.test.js`).
+| Transaction | Amount | Network fee | Ledger | Date and time (UTC) |
+| --- | --- | --- | --- | --- |
+| [bc674d2e...](https://stellar.expert/explorer/testnet/tx/bc674d2edbd9364e81956976556809d2ee366809802fb17a9fac9a541c9ba4e0) | 12.5 XLM, with a memo | 0.00001 XLM | 6525173 | 2026-12-30 16:52:07 |
+
+1. The program clicked **Pay with a memo** on the website. It showed the address, the amount and the memo.
+2. The program sent exactly that payment on Testnet.
+3. The website found it by its memo, and showed **Completed – payment received** and the invoice as **Paid** ([screenshot](./week2-screenshots/memo-paid.png)).
+
+The memo starts with `PL-`, but it is a random code for one payment. It is not the invoice's ID in the contract. The payment is not in the live results on `/pay`: we checked, and they count only payments made with our contract.
+
+An older memo payment, from before Week 2: [4dbc3ad9...](https://stellar.expert/explorer/testnet/tx/4dbc3ad9bbc828a68ae34ece5b3c573738e26a37e855662230af13ffc936f74d), 125 XLM, November 22, 2026.
+
+Automated tests also check that memo payments still work for invoices that are not in the contract, and are refused for invoices that are (`tests/contract-routes.test.js`).
 
 ## Invoices registered by the admin
 
@@ -125,7 +135,47 @@ PlugLytics API listening on http://localhost:3100
 [watcher] 6 payment event(s) were read again. Already recorded, so nothing was counted twice.
 ```
 
-**Webhooks.** In that first run, our test webhook address was not set up correctly, so it received nothing. We fixed the test and ran it again with two payments: the receiver got 2 webhooks, one for each.
+**Webhooks.** In that first run, our test webhook address was not set up correctly, so it received nothing. We fixed the test and ran it again with two payments: the receiver got 2 webhooks, one for each. We did not save its log then, so we repeated the test, see below.
+
+## Webhook log
+
+From our own test on December 30, 2026, 16:51-16:53 UTC, on our computer. A small program was the receiver. It also checked the signature of every webhook.
+
+**Which payments.** We started with a new copy of the demo database, so the server found the contract payments of the last 7 days again and sent their webhooks. We made no new contract payment, so the live results did not change. **Only the memo payment is new, and a program made it.** The 5 contract payments were already on Testnet: 3 are [our team's own](#our-teams-own-payments-with-real-wallets), and this test does not say who made the other 2.
+
+| Step | Webhooks received |
+| --- | --- |
+| Run 1: 5 contract payments and 1 memo payment | 6 `payment.completed`, one for each, and 1 `payment.pending` for the memo payment |
+| Run 2: the server starts again | 0 |
+| Run 3: we deleted the saved position, so it read all events again | 0 |
+
+All 7 had a valid signature and a different event ID. The lines are copied from the test. We left out the `New payment` and `Confirmed as paid` lines, because they contain real `PL-` IDs, and the payers' wallets.
+
+```
+=== RUN 1: the watcher reads the contract for the first time ===
+2026-12-30T16:51:45.175Z [watcher] Started for the first time. Reads the last 7 days.
+2026-12-30T16:51:57.126Z [receiver] #1 payment.pending event=evt_6A5432TT6GA0PB40 payment=pay_NPYTF7E757K4SQWP 12.5000000 XLM memo transaction=- signature=valid
+2026-12-30T16:52:00.388Z [receiver] #2 payment.completed event=evt_7F7R1HE0QM2F1ZSA payment=pay_XRAB72ZWA740TQ6W 5.0000000 USDC contract transaction=5c1dc437fa5001a2f98dbf921c69a3a4257f404b8175b9b5999aa38042ed2e5a signature=valid
+2026-12-30T16:52:00.390Z [receiver] #3 payment.completed event=evt_8DGX9EVX4V6156F9 payment=pay_FBYXD7B7J57K0E0P 12.5000000 XLM contract transaction=7ffdded9dd0712a930465aad9a452d7aae4735979481b49702d6f51832e2ed91 signature=valid
+2026-12-30T16:52:00.404Z [receiver] #4 payment.completed event=evt_ED6GRZKN5Y7S3HG1 payment=pay_0VVXCTWAF5A8FB8G 12.5000000 XLM contract transaction=27efef8084957e350e6badf563760f5239ba46348ddc617e0b72126d9f2e7cb4 signature=valid
+2026-12-30T16:52:00.420Z [receiver] #5 payment.completed event=evt_HFXHMZG9TSXQD2K8 payment=pay_5H2PN06KH7Q8R3R1 12.5000000 XLM contract transaction=6f7a8047669b9adda4e72f70dda06531f61e01ad6a21b3b7d9bd91b9041d05ed signature=valid
+2026-12-30T16:52:00.436Z [receiver] #6 payment.completed event=evt_PB93VV9HYW6D9DV8 payment=pay_1B6NBE1B8YM0BWM9 12.5000000 XLM contract transaction=f743933889c34d7d0bed114662abffa4c99c8d780defd8e78a4256af6ef3688e signature=valid
+2026-12-30T16:52:07.324Z [test program] memo payment sent: 12.5000000 XLM, transaction=bc674d2edbd9364e81956976556809d2ee366809802fb17a9fac9a541c9ba4e0
+2026-12-30T16:52:08.360Z [receiver] #7 payment.completed event=evt_F7FY9FT6E0PESQTC payment=pay_NPYTF7E757K4SQWP 12.5000000 XLM memo transaction=bc674d2edbd9364e81956976556809d2ee366809802fb17a9fac9a541c9ba4e0 signature=valid
+2026-12-30T16:52:48.927Z --- server stopped ---
+=== RUN 2: the server starts again ===
+2026-12-30T16:52:49.192Z [watcher] Started. Continues after ledger 6525180.
+new webhooks after the restart: 0
+2026-12-30T16:53:10.630Z --- server stopped ---
+=== RUN 3: the saved position was deleted on purpose, so every event is read again ===
+2026-12-30T16:53:10.874Z [watcher] Started for the first time. Reads the last 7 days.
+2026-12-30T16:53:15.424Z [watcher] 12 payment event(s) were read again. Already recorded, so nothing was counted twice.
+2026-12-30T16:53:15.667Z [watcher] 4 payment event(s) were read again. Already recorded, so nothing was counted twice.
+2026-12-30T16:53:16.467Z [watcher] 4 payment event(s) were read again. Already recorded, so nothing was counted twice.
+2026-12-30T16:53:16.852Z [watcher] 1 payment event(s) were read again. Already recorded, so nothing was counted twice.
+new webhooks after reading everything again: 0
+2026-12-30T16:53:37.304Z --- server stopped ---
+```
 
 ## Pull requests
 
@@ -161,6 +211,7 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 | [phone-choices.png](./week2-screenshots/phone-choices.png) | The two ways to pay with a phone |
 | [qr-code.png](./week2-screenshots/qr-code.png) | The QR code of a payment. It worked for 5 minutes |
 | [qr-paid.png](./week2-screenshots/qr-paid.png) | The page after that payment |
+| [memo-paid.png](./week2-screenshots/memo-paid.png) | The website confirmed the memo payment. We covered the invoice numbers |
 | [small-screen.png](./week2-screenshots/small-screen.png) | The invoice list on a phone-sized screen |
 | [albedo-choose.png](./week2-screenshots/albedo-choose.png) | Albedo is the first choice on a phone-sized screen |
 | [albedo-free-xlm.png](./week2-screenshots/albedo-free-xlm.png) | A new, empty Albedo wallet can get free test XLM |
