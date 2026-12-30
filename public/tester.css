@@ -66,10 +66,21 @@
 .tester-note { color: #c5c6c7; font-size: 15px; }
 .tester-results .tester-link { color: #66fcf1; }
 .tester-results .tester-message { color: #0b0c10; }
+.tester-results h3 { margin: 22px 0 10px; color: #fff; font-size: 19px; }
+.tester-paid { display: grid; gap: 10px; margin: 0 0 22px; padding: 0; list-style: none; }
+.tester-paid li { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 18px; border-radius: 12px; background: #0b0c10; font-size: 15px; line-height: 1.5; }
+.tester-paid li > :nth-child(even) { text-align: right; }
+.tester-paid .tester-link { grid-column: 1 / -1; justify-self: start; padding: 4px 0; }
+.tester-paid-amount { color: #fff; font-size: 18px; }
+.tester-paid-source { color: #66fcf1; font-weight: 700; }
+.tester-paid-date, .tester-paid-wallet { color: #c5c6c7; }
 
 @media (max-width: 640px) {
   .tester-words dl, .tester-numbers { grid-template-columns: 1fr; }
   .tester-step { padding: 80px 20px 22px; }
   .tester-step::before { left: 20px; }
   .tester-page .tester-button { width: 100%; }
+  .tester-results { padding: 24px 18px; }
+  .tester-paid li { grid-template-columns: 1fr; }
+  .tester-paid li > :nth-child(even) { text-align: left; }
 }
