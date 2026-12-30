@@ -4,11 +4,11 @@
 
 https://www.pluglytics.xyz/pay
 
-This one link can be shared with many people. The page gives each person a random unpaid invoice from a separate list of 30.
+This one link can be shared with many people. The page gives each person a random unpaid invoice from a list of 47: the first 30, and 17 that were private links before.
 
 ## Private links
 
-Give each tester **one** link, and use each link once. The links work after the tester page is live on the website.
+**Do not give these to new testers.** On December 30, 2026, the 17 unpaid ones were moved to the public link. The old links still work, but the public link may give the same invoice to someone else first.
 
 Do not write names or emails here. This file is public. Keep your own private list of who got which number.
 
