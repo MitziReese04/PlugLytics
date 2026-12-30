@@ -43,11 +43,12 @@ const check = (options) => client.checkRegistration(signed(options).toXDR(), inv
 const refuses = (options, code) => assert.throws(() => check(options), (error) => error.code === code && error.definite, JSON.stringify(options));
 
 // What the student's wallet would sign.
-function signedPayment({ payer = stranger, from = payer.publicKey(), source = payer.publicKey(), changes = {}, signer = payer } = {}) {
+const inFiveMinutes = Math.floor(Date.now() / 1000) + 300;
+function signedPayment({ payer = stranger, from = payer.publicKey(), source = payer.publicKey(), changes = {}, signer = payer, network = config.networkPassphrase, fee = "100000" } = {}) {
   const wanted = { ...invoice, ...changes };
   const call = new sdk.Contract(config.contractId).call("pay", sdk.nativeToScVal(from, { type: "address" }), sdk.nativeToScVal(wanted.contractInvoiceId, { type: "string" }),
     sdk.nativeToScVal(config.assets[wanted.asset], { type: "address" }), sdk.nativeToScVal(BigInt(wanted.amount.replace(".", "")), { type: "i128" }));
-  const transaction = new sdk.TransactionBuilder(new sdk.Account(source, "1"), { fee: "100000", networkPassphrase: config.networkPassphrase }).addOperation(call).setTimeout(300).build();
+  const transaction = new sdk.TransactionBuilder(new sdk.Account(source, "1"), { fee, networkPassphrase: network }).addOperation(call).setTimebounds(0, inFiveMinutes).build();
   transaction.sign(signer);
   return transaction.toXDR();
 }
@@ -71,6 +72,15 @@ const tests = {
     refused({ signer: admin }, "WRONG_WALLET");
     assert.throws(() => client.checkPayment(signed().toXDR(), invoice), (error) => error.code === "WRONG_TRANSACTION");
     assert.throws(() => client.checkRegistration(signedPayment(), invoice), (error) => error.code === "WRONG_TRANSACTION");
+  },
+  "refuses a payment signed for Mainnet, or with another wallet than the one that pays"() {
+    const refused = (options) => assert.throws(() => client.checkPayment(signedPayment(options), invoice), (error) => error.code === "WRONG_WALLET");
+    refused({ network: sdk.Networks.PUBLIC });
+    refused({ signer: sdk.Keypair.random() });
+    // Another fee gives another hash, so the proof from /prepare does not match (src/contract/proof.js).
+    const hash = (options) => client.checkPayment(signedPayment(options), invoice).hash;
+    assert.equal(hash(), hash());
+    assert.notEqual(hash(), hash({ fee: "100001" }));
   },
   "accepts only the permission for the real test USDC"() {
     assert.ok(client.checkUsdcPermission(signedTrust()).hash);

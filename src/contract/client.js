@@ -180,6 +180,9 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
     return { xlm, usdc: usdcBalance };
   }
 
+  const hashOf = (transaction) => Buffer.from(transaction.hash()).toString("hex");
+  const ready = (transaction) => ({ transaction: transaction.toXDR(), hash: hashOf(transaction), maximumFee: fromStroops(BigInt(transaction.fee)) });
+
   // Asks what a contract call would cost. Sends nothing.
   async function prepareCall(address, call, emptyMessage) {
     const account = await getAccount(address, emptyMessage);
@@ -190,7 +193,7 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
     if (simulation.restorePreamble) throw new ContractError("CONTRACT_NEEDS_RENEWAL", "The contract must be renewed before it can take invoices");
     const transaction = sdk.rpc.assembleTransaction(unpriced, simulation).build();
     if (BigInt(transaction.fee) > MAX_FEE) throw new ContractError("FEE_TOO_HIGH", "The Testnet network fee is unusually high right now. Try again later.");
-    return { transaction: transaction.toXDR(), maximumFee: fromStroops(BigInt(transaction.fee)) };
+    return ready(transaction);
   }
 
   const prepareRegistration = (invoice) => prepareCall(config.admin, registerCall(invoice), "The contract's admin wallet has no test XLM");
@@ -221,7 +224,7 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
     if (xlm < HALF_XLM + BigInt(sdk.BASE_FEE)) throw new ContractError("NOT_ENOUGH_XLM", "Your wallet needs at least 0.5 free test XLM to accept USDC");
     const transaction = new TransactionBuilder(account, { fee: sdk.BASE_FEE, networkPassphrase: config.networkPassphrase })
       .addOperation(Operation.changeTrust({ asset: usdc })).setTimeout(SIGN_WITHIN_SECONDS).build();
-    return { transaction: transaction.toXDR(), maximumFee: fromStroops(BigInt(transaction.fee)) };
+    return ready(transaction);
   }
 
   // The browser could send us anything. This accepts only the exact action we prepared, for
@@ -250,7 +253,7 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
       }
     });
     if (!signed) throw new ContractError("WRONG_WALLET", wrongWallet);
-    return { transaction, source, hash: Buffer.from(transaction.hash()).toString("hex"), expiresAt: new Date(maxTime).toISOString() };
+    return { transaction, source, hash: hashOf(transaction), expiresAt: new Date(maxTime).toISOString() };
   }
 
   const isCall = (operation, call) => operation.type === "invokeHostFunction"
