@@ -24,6 +24,16 @@ describe("what a student can do with an unpaid invoice", () => {
     expect(actionHtml({ id: 1 }, { enabled: false, available: false })).toBeNull();
   });
 
+  test("the small QR link is under the main button, only on a laptop and only for a registered invoice", () => {
+    const html = actionHtml({ id: 1, contract }, ready);
+    expect(html).toContain('data-pay-qr="1"');
+    expect(html.indexOf("data-pay-contract")).toBeLessThan(html.indexOf("data-pay-qr"));
+    expect(actionHtml({ id: 1, contract }, ready, { isPhone: true })).toBe(html.slice(0, html.indexOf("</button>") + 9));
+    for (const status of ["submitting", "not_registered"]) {
+      for (const available of [true, false]) expect(String(actionHtml({ id: 1, contract: { status } }, { enabled: true, available }))).not.toContain("data-pay-qr");
+    }
+  });
+
   test("the amount left is exact", () => {
     expect(remaining(contract)).toBe("5");
     expect(remaining({ amount: "12.5000000", amountPaid: "0.0000001" })).toBe("12.4999999");
@@ -180,6 +190,62 @@ describe("the Pay panel", () => {
       expect(elements.contractPayDetails.innerHTML).toContain("/tx/abc");
       expect(reload).toHaveBeenCalledTimes(1);
       expect(wallet.sign).not.toHaveBeenCalled();
+    });
+
+    describe("opened with the small QR link", () => {
+      const show = async () => {
+        elements.contractPayPhoneAddress.value = PHONE;
+        await click("contractPayPhoneShow");
+      };
+      const choices = () => ["contractPayConnect", "contractPayAlbedo", "contractPayPhone"].filter((id) => !elements[id].hidden);
+
+      beforeEach(() => panel.open({ id: 7, contract }, { walletConnectProjectId: "p", qrOnly: true }));
+
+      test("shows only the QR code, with the advice to use Pay with Stellar", async () => {
+        panel = createPanel({ ...options, pause: () => new Promise(() => {}) }); // Time stands still, so the code stays.
+        panel.open({ id: 7, contract }, { walletConnectProjectId: "p", qrOnly: true });
+        expect(elements.contractPayPhoneArea.hidden).toBe(false);
+        expect(elements.contractPayPhoneConnectArea.hidden).toBe(true);
+        expect(elements.contractPayQrNote.hidden).toBe(false);
+        expect(choices()).toEqual([]);
+        await show();
+        expect(elements.contractPayQr.innerHTML).toBe("<svg>web+stellar:tx?xdr=unsigned</svg>");
+        expect(elements.contractPayCodeLink.textContent).toContain("payment link");
+        expect(choices()).toEqual([]);
+      });
+
+      test("never shows the ID in the contract next to the invoice number", async () => {
+        expect(elements.contractPayHeading.textContent).toContain("#7");
+        expect(elements.contractPayDetails.innerHTML).not.toContain("PL-");
+        await show();
+        expect(elements.contractPayDetails.innerHTML).toContain("5 USDC");
+        expect(elements.contractPayDetails.innerHTML).not.toContain("PL-");
+      });
+
+      test("a problem offers no button that is not part of this view", async () => {
+        answers.prepare = () => { throw fail("USDC_NOT_ALLOWED"); };
+        await show();
+        expect(message()).toContain("use Pay with Stellar instead");
+        expect(choices()).toEqual([]);
+        expect(button()).toBeNull();
+      });
+
+      test("does not use a wallet that was connected before", async () => {
+        panel.open({ id: 7, contract });
+        await click("contractPayConnect");
+        api.mockClear();
+        panel.open({ id: 7, contract }, { qrOnly: true });
+        await settle();
+        expect(api).not.toHaveBeenCalled();
+        expect(elements.contractPayDetails.innerHTML).not.toContain("GME");
+      });
+
+      test("the normal panel is the same as before when it is opened next", () => {
+        panel.open({ id: 7, contract });
+        expect(choices()).toEqual(["contractPayConnect", "contractPayAlbedo", "contractPayPhone"]);
+        expect(elements.contractPayQrNote.hidden).toBe(true);
+        expect(elements.contractPayDetails.innerHTML).toContain("PL-7K3M9QXA");
+      });
     });
 
     test("an unpaid code expires with a clear message", async () => {

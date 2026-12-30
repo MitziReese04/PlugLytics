@@ -8,10 +8,11 @@
 
   // What a student can do with an unpaid invoice. null = the contract has nothing to say, so
   // the memo payment is offered as before.
-  function actionHtml(invoice, state) {
+  // isPhone: a phone cannot scan its own screen, so the QR code is only offered on a laptop.
+  function actionHtml(invoice, state, { isPhone = false } = {}) {
     const contract = invoice.contract || {};
     if (contract.status === "registered") {
-      return `<button type="button" data-pay-contract="${escape(invoice.id)}" aria-label="Pay invoice ${escape(invoice.id)} with Stellar">Pay with Stellar</button>`;
+      return `<button type="button" data-pay-contract="${escape(invoice.id)}" aria-label="Pay invoice ${escape(invoice.id)} with Stellar">Pay with Stellar</button>${isPhone ? "" : `<button type="button" class="qr-link" data-pay-qr="${escape(invoice.id)}" aria-label="Pay invoice ${escape(invoice.id)} with a QR code">Pay with a QR code</button>`}`;
     }
     if (contract.status === "submitting") return `<span class="muted-cell">Opening for payment… Reload in a moment.</span>`;
     // Without an answer from the contract we do not offer a memo payment: it could pay twice.
@@ -49,6 +50,7 @@
     let phoneWallet = null;
     let address = null;
     let linkFor = null; // The phone wallet that a payment link is made for.
+    let qrOnly = false; // Opened with "Pay with a QR code": only the payment link (SEP-7).
     let next = null; // What the main button does now.
     const { say, show, restart, step, waitFor } = createSteps({
       element, pause, onError: explain,
@@ -65,7 +67,10 @@
     }
 
     const price = () => ["You pay", `${remaining(invoice.contract)} ${invoice.contract.asset}`];
-    const walletRow = () => (linkFor || address ? [["Your wallet", linkFor || address]] : []);
+    const payerNow = () => linkFor || (qrOnly ? null : address);
+    const walletRow = () => (payerNow() ? [["Your wallet", payerNow()]] : []);
+    // The title shows our invoice number, so the QR view leaves out the ID in the contract.
+    const idRow = (id) => (qrOnly ? [] : [["Invoice ID in the contract", id]]);
 
     // code: { text, link, linkText, label }, or null to hide it.
     async function showCode(code) {
@@ -99,13 +104,18 @@
       element("contractPayPhoneArea").hidden = !visible;
       labelConnect();
       element("contractPayPhone").hidden = visible;
-      element("contractPayPhoneConnectArea").hidden = !projectId;
+      element("contractPayPhoneConnectArea").hidden = !projectId || qrOnly;
+      element("contractPayQrNote").hidden = !visible || !qrOnly;
     }
 
     function clear() {
       mainButton();
       showCode(null);
-      show([price(), ["Invoice ID in the contract", invoice.contract.contractInvoiceId], ...walletRow()]);
+      show([price(), ...idRow(invoice.contract.contractInvoiceId), ...walletRow()]);
+      if (qrOnly) {
+        hideChoices();
+        return;
+      }
       element("contractPayConnect").hidden = false;
       element("contractPayAlbedo").hidden = false;
       if (element("contractPayPhoneArea").hidden) element("contractPayPhone").hidden = false;
@@ -115,12 +125,18 @@
     function open(chosen, options = {}) {
       restart();
       invoice = chosen;
+      qrOnly = Boolean(options.qrOnly);
       projectId = options.walletConnectProjectId || null;
       linkFor = null;
-      showPhoneArea(false);
+      showPhoneArea(qrOnly);
       element("contractPayHeading").textContent = `Pay invoice #${invoice.id}`;
       element("contractPayPanel").hidden = false;
       clear();
+      if (qrOnly) {
+        say("Paste the public address of your phone wallet, then click Show QR code. Nothing is paid until you approve it in your wallet app.");
+        element("contractPayPanel").scrollIntoView({ block: "start" });
+        return undefined;
+      }
       albedo.preload().catch(() => {}); // Without it, a tap on the button tries again.
       say(address ? "" : isPhone ? "Tap Pay with Albedo. It opens in a new window, and you do not need an app. Nothing is paid until you approve it there."
         : "Choose how you want to pay. Connect your wallet to see the network fee. Nothing is paid until you approve it in your wallet.");
@@ -149,10 +165,10 @@
         await reload();
         return;
       }
-      const payer = linkFor || address;
+      const payer = payerNow();
       if (!payer) return;
       if (error.code === "USDC_NOT_ALLOWED" && linkFor) {
-        say("This wallet does not accept USDC yet. Add test USDC in your wallet app first, or connect the wallet here so we can ask it for you.", true);
+        say(`This wallet does not accept USDC yet. Add test USDC in your wallet app first, or ${qrOnly ? "use Pay with Stellar instead" : "connect the wallet here so we can ask it for you"}.`, true);
         return;
       }
       if (error.code === "USDC_NOT_ALLOWED") {
@@ -239,8 +255,8 @@
         const { data } = await post("/prepare", { walletAddress: typed });
         if (!current()) return;
         const amount = `${shortAmount(data.amount)} ${data.asset}`;
-        show([["You pay", amount], ["Estimated network fee", `${shortAmount(data.maximumFee)} XLM or less`], ["Invoice ID in the contract", data.contractInvoiceId], ["Your wallet", typed]]);
-        await showCode({ text: phone.paymentLink(data), link: phone.paymentLink(data), linkText: "On this phone? Open the payment in your wallet app", label: "QR code with the payment" });
+        show([["You pay", amount], ["Estimated network fee", `${shortAmount(data.maximumFee)} XLM or less`], ...idRow(data.contractInvoiceId), ["Your wallet", typed]]);
+        await showCode({ text: phone.paymentLink(data), link: phone.paymentLink(data), linkText: qrOnly ? "Or open the payment link in a wallet app" : "On this phone? Open the payment in your wallet app", label: "QR code with the payment" });
         say("Scan this code with your wallet app within 5 minutes, and approve the payment there. This page then shows the result by itself.");
         waitForPhone(current).catch(() => {});
       });

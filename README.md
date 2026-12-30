@@ -49,9 +49,9 @@ Built with Node.js, Express, SQLite, JWT, Zod, Chart.js, and Swagger/OpenAPI, pl
 | Stellar Testnet payments, refunds, webhooks, API keys, reconciliation and settlement reports | Working on Testnet, covered by automated tests |
 | Tuition smart contract ([guide](./contracts/tuition/README.md)) | Deployed on Stellar Testnet and covered by automated tests ([evidence](./docs/week1-evidence.md)) |
 | Tester page for sample invoices (`/pay`) | Live on the website, on Stellar Testnet |
-| One path for testers: the **Student** button, then the step-by-step guide ([how it works](./docs/stellar/contract-payments.md#one-link-for-testers)) | Built and tested on Stellar Testnet |
-| Invoice payments through the contract, with automatic confirmation ([guide](./docs/stellar/contract-payments.md)) | Built and tested on Stellar Testnet; not live on the website yet ([evidence](./docs/week2-evidence.md)) |
-| USDC, anchors, subscriptions | Planned |
+| One path for testers: the **Student** button, then the step-by-step guide ([how it works](./docs/stellar/contract-payments.md#one-link-for-testers)) | Live on the website, on Stellar Testnet |
+| Invoice payments through the contract, with automatic confirmation ([guide](./docs/stellar/contract-payments.md)) | Live on the website, on Stellar Testnet, in XLM and USDC ([evidence](./docs/week2-evidence.md)) |
+| USDC for memo payments, anchors, subscriptions | Planned |
 | Canvas LTI 1.3 launch (PlugLytics tab inside Canvas) | Working: tested end to end in an Instructure-hosted Canvas (Nov 22, 2026) and covered by automated tests ([install guide](./docs/pilot/canvas-lti-install.md)) |
 | Metrics that follow the Canvas data model | Working on seeded demo data ([metric mapping](./docs/pilot/lms-integration.md#metrics-and-their-canvas-source)) |
 | Canvas data import | Built: courses, enrollments, scores, submissions, page views, and participations ([guide](./docs/pilot/lms-integration.md#importing-canvas-data)). Tested against a simulated Canvas; not yet run with a real Canvas account. Quiz questions and attendance are not imported |

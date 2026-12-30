@@ -1181,7 +1181,7 @@ function renderInvoices(invoices, contractState) {
   }
   rows.innerHTML = invoices.map((invoice) => {
     let action = `<span class="muted-cell">—</span>`;
-    const contractAction = invoice.status === "settled" ? null : ContractPay.actionHtml(invoice, contractState);
+    const contractAction = invoice.status === "settled" ? null : ContractPay.actionHtml(invoice, contractState, { isPhone: DeviceCheck.isPhone(navigator) });
     if (invoice.status === "settled") {
       action = ContractPay.paidHtml(invoice) || action;
     } else if (contractAction) {
@@ -1334,6 +1334,12 @@ const contractPayPanel = ContractPay.createPanel({
   phone: ContractPhone, isPhone: DeviceCheck.isPhone(navigator), element: byId, reload: loadInvoices,
 });
 byId("invoiceRows").addEventListener("click", (event) => {
+  const qrButton = event.target.closest("[data-pay-qr]");
+  const qrInvoice = qrButton && payment.invoices.find((item) => String(item.id) === qrButton.dataset.payQr);
+  if (qrInvoice) {
+    contractPayPanel.open(qrInvoice, { qrOnly: true });
+    return;
+  }
   const button = event.target.closest("[data-pay-contract]");
   const invoice = button && payment.invoices.find((item) => String(item.id) === button.dataset.payContract);
   if (!invoice) return;
