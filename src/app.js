@@ -48,12 +48,18 @@ app.use("/public/pay.html", helmet.contentSecurityPolicy({
     "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.friendbotUrl],
   },
 }));
-// The dashboard may contact only WalletConnect's relay, and only when that is turned on.
-if (walletConnectProjectId()) {
-  app.use("/public/dashboard.html", helmet.contentSecurityPolicy({
-    directives: { ...contentSecurityPolicy, "connect-src": ["'self'", "wss://relay.walletconnect.org", "wss://relay.walletconnect.com"] },
-  }));
-}
+// The dashboard may contact only the service that gives free test XLM, and WalletConnect's relay
+// when that is turned on. Albedo needs no address here, because it opens in its own window.
+app.use("/public/dashboard.html", helmet.contentSecurityPolicy({
+  directives: {
+    ...contentSecurityPolicy,
+    "connect-src": ["'self'", testerConfig.friendbotUrl, ...(walletConnectProjectId() ? ["wss://relay.walletconnect.org", "wss://relay.walletconnect.com"] : [])],
+  },
+}));
+// Albedo's window must be able to answer the dashboard. The normal rule (same-origin) cuts that
+// link, and Albedo then stays blank. This is the strictest value that works: other websites still
+// cannot keep a link to our dashboard. Every other page keeps same-origin.
+app.use("/public/dashboard.html", helmet.crossOriginOpenerPolicy({ policy: "same-origin-allow-popups" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(
   rateLimit({

@@ -24,8 +24,8 @@ describe("tester page security rules", () => {
     }
   });
 
-  test("other pages may not contact Stellar", async () => {
-    for (const url of ["/public/index.html", "/public/dashboard.html"]) expect(await rule(url, "connect-src")).toBeUndefined();
+  test("other pages may not contact Stellar", async () => { // The dashboard: see dashboard-security.test.js.
+    for (const url of ["/public/index.html", "/public/curriculum.html"]) expect(await rule(url, "connect-src")).toBeUndefined();
   });
 });
 

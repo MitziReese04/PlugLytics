@@ -11,6 +11,8 @@
     WALLET_CHANGED: "Your wallet switched to a different account, so nothing was sent. Check the account, then try again.",
     PHONE_NO_ANSWER: "Your phone did not answer in time, so nothing was paid. Please try again.",
     PHONE_ERROR: "The connection to your phone did not work, so nothing was paid. Please try again, or pay with a wallet in your browser.",
+    POPUP_BLOCKED: "Your browser blocked the Albedo window, so nothing was sent. Allow pop-ups for this website, then tap the button again. If you opened this page inside another app, open it in Chrome or Safari.",
+    FAUCET_BUSY: "The free test XLM service did not answer. Wait a minute, then try again.",
     KIT_MISSING: "The wallet window did not load. Check your internet connection, then reload this page.",
   };
 
@@ -36,7 +38,7 @@
     if (root.StellarWallets) return Promise.resolve(root.StellarWallets);
     return new Promise((resolve, reject) => {
       const script = root.document.createElement("script");
-      script.src = "./vendor/stellar-wallets-kit.js?v=1";
+      script.src = "./vendor/stellar-wallets-kit.js?v=2";
       script.onload = () => resolve(root.StellarWallets);
       script.onerror = () => {
         script.remove(); // So a second click can try again.
@@ -44,6 +46,20 @@
       };
       root.document.head.appendChild(script);
     });
+  }
+
+  // Stellar's own service gives every new Testnet wallet free test money, once.
+  async function getFreeXlm(address, ask = root.fetch.bind(root)) {
+    let answer;
+    try {
+      answer = await ask(`https://friendbot.stellar.org/?addr=${encodeURIComponent(address)}`);
+    } catch (error) {
+      throw new WalletError("FAUCET_BUSY", error);
+    }
+    if (answer.ok) return;
+    // The wallet already has money: nothing is wrong, and the payment can continue.
+    if (answer.status === 400 && /already|exist/i.test(await answer.text().catch(() => ""))) return;
+    throw new WalletError("FAUCET_BUSY");
   }
 
   function createWallet(loadKit = loadKitScript) {
@@ -92,7 +108,7 @@
     return { connect, sign };
   }
 
-  const api = { MESSAGES, WalletError, toWalletError, createWallet, TESTNET };
+  const api = { MESSAGES, WalletError, toWalletError, loadKitScript, getFreeXlm, createWallet, TESTNET };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ContractWallet = api;
 })(typeof window !== "undefined" ? window : globalThis);

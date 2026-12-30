@@ -37,17 +37,19 @@
     return shortAmount(`${left.slice(0, -7)}.${left.slice(-7)}`);
   }
 
-  function createPanel({ api, wallet, phone, element, reload, pause }) {
+  // wallet: Varial in the browser. albedo: a website that is a wallet. phone: SEP-7 and WalletConnect.
+  // isPhone: this page is open on a phone, so Albedo comes first.
+  function createPanel({ api, wallet, albedo, getFreeXlm, phone, isPhone = false, element, reload, pause }) {
     let invoice = null;
     let projectId = null; // WalletConnect. null = off.
-    let signer = wallet; // The wallet in the browser, or the connected phone.
+    let signer = wallet; // The wallet in the browser, Albedo, or the connected phone.
     let phoneWallet = null;
     let address = null;
     let linkFor = null; // The phone wallet that a payment link is made for.
     let next = null; // What the main button does now.
     const { say, show, restart, step, waitFor } = createSteps({
       element, pause, onError: explain,
-      ids: { message: "contractPayMessage", details: "contractPayDetails", buttons: ["contractPayConnect", "contractPaySubmit", "contractPayPhone", "contractPayPhoneConnect", "contractPayPhoneShow"] },
+      ids: { message: "contractPayMessage", details: "contractPayDetails", buttons: ["contractPayConnect", "contractPayAlbedo", "contractPaySubmit", "contractPayPhone", "contractPayPhoneConnect", "contractPayPhoneShow"] },
     });
 
     const path = (action = "") => `/contract-payments/${invoice.id}${action}`;
@@ -71,11 +73,23 @@
       element("contractPayCodeLink").textContent = code.linkText;
     }
 
-    // The main button connects a wallet in this browser. It steps back when there is another choice.
+    // Which window the student must look at now.
+    const lookAt = (request) => (signer === wallet ? `Look at your wallet, and approve the ${request}.`
+      : signer === albedo ? `Look at the Albedo window, and approve the ${request}.`
+        : `Look at your phone, and approve the ${request} in your wallet app.`);
+
+    function hideChoices() {
+      for (const id of ["contractPayConnect", "contractPayAlbedo", "contractPayPhone"]) element(id).hidden = true;
+    }
+
+    // One button stands out: Albedo on a phone, the wallet in this browser on a laptop. They step
+    // back when there is another choice.
     function labelConnect() {
       const usesPhone = !element("contractPayPhoneArea").hidden;
       element("contractPayConnect").textContent = usesPhone ? "Use a wallet in this browser" : address ? "Use another wallet" : "Connect wallet";
-      element("contractPayConnect").classList.toggle("outline-button", usesPhone || Boolean(address));
+      element("contractPayConnect").classList.toggle("outline-button", isPhone || usesPhone || Boolean(address));
+      element("contractPayAlbedo").textContent = address && signer === albedo ? "Use another Albedo account" : "Pay with Albedo";
+      element("contractPayAlbedo").classList.toggle("outline-button", !isPhone || usesPhone || Boolean(address));
     }
 
     function showPhoneArea(visible) {
@@ -90,6 +104,7 @@
       showCode(null);
       show([price(), ["Invoice ID in the contract", invoice.contract.contractInvoiceId], ...walletRow()]);
       element("contractPayConnect").hidden = false;
+      element("contractPayAlbedo").hidden = false;
       if (element("contractPayPhoneArea").hidden) element("contractPayPhone").hidden = false;
       labelConnect();
     }
@@ -103,7 +118,9 @@
       element("contractPayHeading").textContent = `Pay invoice #${invoice.id}`;
       element("contractPayPanel").hidden = false;
       clear();
-      say(address ? "" : "Choose how you want to pay. Connect your wallet to see the network fee. Nothing is paid until you approve it in your wallet.");
+      albedo.preload().catch(() => {}); // Without it, a tap on the button tries again.
+      say(address ? "" : isPhone ? "Tap Pay with Albedo. It opens in a new window, and you do not need an app. Nothing is paid until you approve it there."
+        : "Choose how you want to pay. Connect your wallet to see the network fee. Nothing is paid until you approve it in your wallet.");
       element("contractPayPanel").scrollIntoView({ block: "start" });
       return address ? prepare() : undefined;
     }
@@ -124,8 +141,7 @@
       clear();
       say(error.message, true);
       if (error.code === "ALREADY_PAID") {
-        element("contractPayConnect").hidden = true;
-        element("contractPayPhone").hidden = true;
+        hideChoices();
         element("contractPayPhoneArea").hidden = true;
         await reload();
         return;
@@ -143,8 +159,17 @@
       }
       if (error.code === "NOT_ENOUGH_USDC") show([price(), ...walletRow(), ["Free test USDC", "faucet.circle.com (choose Stellar Testnet)", USDC_FAUCET]]);
       if (error.code === "WALLET_EMPTY") show([price(), ...walletRow(), ["Free test XLM", "Get test XLM for this wallet", XLM_FAUCET + encodeURIComponent(payer)]]);
-      if (!linkFor) mainButton("Check again", prepare);
+      if (linkFor) return;
+      if (error.code === "WALLET_EMPTY") mainButton("Get free test XLM", fund);
+      else mainButton("Check again", prepare);
     }
+
+    const fund = () => step("Getting free test XLM. This takes a few seconds…", async (current) => {
+      await getFreeXlm(address);
+      // Our server can see the new money a few seconds later.
+      await waitFor(() => post("/prepare", { walletAddress: address }), () => true, current, 15000);
+      if (current()) await prepare();
+    });
 
     const prepare = () => step("Checking the invoice, your balance and the fee…", async (current) => {
       clear();
@@ -161,7 +186,7 @@
       say("Check the amount and the fee. Then approve the payment in your wallet within 5 minutes.");
     });
 
-    // chosen: the browser wallet or the phone. It counts only after it is connected.
+    // chosen: the browser wallet, Albedo or the phone. It counts only after it is connected.
     async function connectTo(chosen, current, options) {
       const connected = await chosen.connect(options);
       if (!current()) return;
@@ -173,11 +198,11 @@
       await prepare();
     }
 
-    function connect() {
+    function connect(chosen, text) {
       restart(); // Stops waiting for a payment link.
       linkFor = null;
       showCode(null);
-      return step("Look at your wallet…", (current) => connectTo(wallet, current));
+      return step(text, (current) => connectTo(chosen, current));
     }
 
     function connectPhone() {
@@ -228,8 +253,7 @@
         return;
       }
       showPhoneArea(false);
-      element("contractPayPhone").hidden = true;
-      element("contractPayConnect").hidden = true;
+      hideChoices();
       const hash = answer.data.payment && answer.data.payment.transactionHash;
       show([["Paid", price()[1]], ...(hash ? [["Transaction", hash, EXPLORER + hash]] : [])]);
       say(`Thank you. Invoice #${invoice.id} is paid. The contract confirmed it.`);
@@ -241,11 +265,10 @@
       const signedTransaction = await signer.sign(ready.transaction, ready.walletAddress);
       if (!current()) return null;
       say("Sending to Stellar Testnet…");
-      const { data } = await post(action, { signedTransaction });
+      const { data } = await post(action, { signedTransaction, preparedProof: ready.preparedProof });
       if (!current()) return null;
       mainButton();
-      element("contractPayConnect").hidden = true;
-      element("contractPayPhone").hidden = true;
+      hideChoices();
       say("Sent. Waiting for Stellar Testnet, usually about 5 seconds. Please do not close this page.");
       return data;
     }
@@ -260,7 +283,7 @@
       return { outcome: answer && outcome(answer), contract: answer && answer.data };
     }
 
-    const pay = (ready) => step(signer === wallet ? "Look at your wallet, and approve the payment." : "Look at your phone, and approve the payment in your wallet app.", async (current) => {
+    const pay = (ready) => step(lookAt("payment"), async (current) => {
       const sent = await signAndSend(ready, "/submit", current);
       if (sent) await showResult(sent, current);
     });
@@ -294,9 +317,19 @@
       mainButton("Check again", prepare);
     }
 
-    const allowUsdc = () => step(signer === wallet ? "Look at your wallet, and approve the request." : "Look at your phone, and approve the request in your wallet app.", async (current) => {
+    const allowUsdc = () => step(lookAt("request"), async (current) => {
       const { data } = await post("/allow-usdc/prepare", { walletAddress: address });
       if (!current()) return;
+      if (signer !== albedo) {
+        await sendPermission(data, current);
+        return;
+      }
+      // A phone opens Albedo's window only directly after a tap, so this needs one more tap.
+      say("Ready. Tap Approve in Albedo to allow USDC.");
+      mainButton("Approve in Albedo", () => step(lookAt("request"), (stillCurrent) => sendPermission(data, stillCurrent)));
+    });
+
+    async function sendPermission(data, current) {
       const sent = await signAndSend(data, "/allow-usdc/submit", current);
       if (!sent) return;
       const { outcome } = await follow(sent, current);
@@ -308,10 +341,15 @@
       clear();
       say(outcome ? "Your wallet could not allow USDC. Please try again." : "We do not know yet if this worked. Click Check again.", true);
       mainButton("Check again", prepare);
-    });
+    }
 
+    if (isPhone) element("contractPayConnect").before(element("contractPaySubmit"), element("contractPayAlbedo"));
+    // Albedo's file catches clicks on every payment link in the page, opens Albedo for it, and does
+    // not say "Testnet". This link is for other wallet apps, so the click stops here.
+    element("contractPayCodeLink").addEventListener("click", (event) => event.stopPropagation());
     element("contractPayClose").addEventListener("click", close);
-    element("contractPayConnect").addEventListener("click", connect);
+    element("contractPayConnect").addEventListener("click", () => connect(wallet, "Look at your wallet…"));
+    element("contractPayAlbedo").addEventListener("click", () => connect(albedo, "Look at the Albedo window…"));
     element("contractPayPhone").addEventListener("click", () => {
       restart();
       showPhoneArea(true);

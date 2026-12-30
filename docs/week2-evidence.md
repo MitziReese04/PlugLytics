@@ -12,7 +12,8 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 | At least one USDC payment through the contract, confirmed automatically | Done with test wallets |
 | One payment from a mobile wallet | **Not done yet** |
 | Confirmed once each, also after a restart | Done, see the log below |
-| Payment link and QR code (SEP-7) | Built. No phone wallet that we found can sign it yet ([details](./stellar/contract-payments.md#with-a-phone)) |
+| Payment link and QR code (SEP-7) | Built. No phone wallet that we found can sign it yet ([details](./stellar/contract-payments.md#with-another-phone-wallet)) |
+| Albedo, a wallet for phone browsers without an app | Built and tested on a computer at phone size. **Not tested on a real phone yet** ([details](./stellar/contract-payments.md#with-albedo-for-phones)) |
 | Memo payments still work as a fallback | Covered by automated tests |
 | Merged pull request with tests | **Not done yet** |
 
@@ -99,5 +100,11 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 | [qr-code.png](./week2-screenshots/qr-code.png) | The QR code of a payment. It worked for 5 minutes |
 | [qr-paid.png](./week2-screenshots/qr-paid.png) | The page after that payment |
 | [small-screen.png](./week2-screenshots/small-screen.png) | The invoice list on a phone-sized screen |
+| [albedo-choose.png](./week2-screenshots/albedo-choose.png) | Albedo is the first choice on a phone-sized screen |
+| [albedo-free-xlm.png](./week2-screenshots/albedo-free-xlm.png) | A new, empty Albedo wallet can get free test XLM |
+| [albedo-ready.png](./week2-screenshots/albedo-ready.png) | The price and the fee, before paying |
+| [albedo-approve.png](./week2-screenshots/albedo-approve.png) | Albedo asks to approve the payment, on Testnet |
+
+The Albedo screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent.
 
 Still to add: screenshots with a real wallet and a real phone.

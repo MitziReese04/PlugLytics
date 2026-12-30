@@ -10,6 +10,6 @@ describe.each([
   const output = execFileSync(process.execPath, [...flags, path.join(__dirname, "helpers-contract-client.js")], { encoding: "utf8" });
   const results = JSON.parse(output.trim().split("\n").pop());
 
-  test("all checks ran", () => expect(results).toHaveLength(14));
+  test("all checks ran", () => expect(results).toHaveLength(15));
   test.each(results.map(({ name, error }) => [name, error]))("%s", (name, error) => expect(error).toBeNull());
 });

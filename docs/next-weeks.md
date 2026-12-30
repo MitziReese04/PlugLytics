@@ -1,10 +1,10 @@
 # What is left
 
-Updated on December 29, 2026. Everything stays on Stellar **Testnet**.
+Updated on December 30, 2026. Everything stays on Stellar **Testnet**.
 
 ## Before Week 2 goes live
 
-1. Pay one XLM and one USDC invoice with a real wallet, and at least one of them from a real phone. Add the transactions and screenshots to [week2-evidence.md](./week2-evidence.md).
+1. Pay one XLM and one USDC invoice with a real wallet, and at least one of them from a real phone with [Albedo](./stellar/contract-payments.md#with-albedo-for-phones). Add the transactions and screenshots to [week2-evidence.md](./week2-evidence.md).
 2. In Vercel, under Settings > Environment Variables, add:
 
    | Setting | Value |

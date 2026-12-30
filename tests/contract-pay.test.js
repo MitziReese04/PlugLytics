@@ -33,7 +33,7 @@ describe("what a student can do with an unpaid invoice", () => {
 
 describe("the Pay panel", () => {
   const PHONE = `G${"P".repeat(55)}`;
-  const prepared = { asset: "USDC", amount: "5.0000000", maximumFee: "0.0154225", contractInvoiceId: "PL-7K3M9QXA", transaction: "unsigned", walletAddress: "GME" };
+  const prepared = { asset: "USDC", amount: "5.0000000", maximumFee: "0.0154225", contractInvoiceId: "PL-7K3M9QXA", transaction: "unsigned", walletAddress: "GME", preparedProof: "pay proof" };
   let elements;
   let element;
   let api;
@@ -43,6 +43,9 @@ describe("the Pay panel", () => {
   let panel;
   let phone;
   let phoneWallet;
+  let albedo;
+  let getFreeXlm;
+  let options;
   const fail = (code) => Object.assign(new Error(`Explained ${code}`), { code });
   const settle = async () => { for (let i = 0; i < 400; i += 1) await Promise.resolve(); };
   const click = async (id) => { elements[id].on.click(); await settle(); };
@@ -53,12 +56,12 @@ describe("the Pay panel", () => {
   beforeEach(() => {
     elements = {};
     element = (id) => {
-      elements[id] = elements[id] || { on: {}, hidden: true, classList: { toggle() {} }, scrollIntoView() {}, value: "", attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(name, run) { this.on[name] = run; } };
+      elements[id] = elements[id] || { on: {}, hidden: true, classes: new Set(), classList: { toggle(name, on) { if (on) elements[id].classes.add(name); else elements[id].classes.delete(name); } }, scrollIntoView() {}, before(...items) { this.moved = items; }, value: "", attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(name, run) { this.on[name] = run; } };
       return elements[id];
     };
     element("contractPayPhoneAddress"); // The student types here before we read it.
     answers = {
-      "allow-usdc/prepare": () => ({ transaction: "permission", walletAddress: "GME" }),
+      "allow-usdc/prepare": () => ({ transaction: "permission", walletAddress: "GME", preparedProof: "usdc proof" }),
       "allow-usdc/submit": () => ({ transactionHash: "trust", expiresAt: "2026-12-29T00:05:00.000Z" }),
       prepare: () => prepared,
       submit: () => ({ transactionHash: "abc", expiresAt: "2026-12-29T00:05:00.000Z" }),
@@ -72,8 +75,79 @@ describe("the Pay panel", () => {
       sign: jest.fn(async () => "signed on the phone"), disconnect: jest.fn(async () => {}),
     };
     phone = { isPublicAddress: (text) => text === PHONE, paymentLink: (data) => `web+stellar:tx?xdr=${data.transaction}`, qrSvg: jest.fn(async (text) => `<svg>${text}</svg>`), createPhoneWallet: jest.fn(() => phoneWallet) };
-    panel = createPanel({ api, wallet, phone, element, reload, pause: async () => {} });
+    albedo = { preload: jest.fn(async () => {}), connect: jest.fn(async () => "GME"), sign: jest.fn(async () => "signed by Albedo") };
+    getFreeXlm = jest.fn(async () => {});
+    options = { api, wallet, albedo, getFreeXlm, phone, element, reload, pause: async () => {} };
+    panel = createPanel(options);
     panel.open({ id: 7, contract });
+  });
+
+  describe("with Albedo", () => {
+    const main = () => ["contractPayConnect", "contractPayAlbedo"].filter((id) => !elements[id].classes.has("outline-button"));
+
+    test("on a phone Albedo is the first choice, on a laptop the wallet in the browser stays first", () => {
+      expect(main()).toEqual(["contractPayConnect"]);
+      expect(elements.contractPayConnect.moved).toBeUndefined();
+      expect(message()).toContain("Choose how you want to pay");
+      createPanel({ ...options, isPhone: true }).open({ id: 7, contract });
+      expect(main()).toEqual(["contractPayAlbedo"]);
+      expect(elements.contractPayConnect.moved).toEqual([elements.contractPaySubmit, elements.contractPayAlbedo]);
+      expect(message()).toContain("you do not need an app");
+    });
+
+    test("is loaded before the tap, and pays like any other wallet", async () => {
+      expect(albedo.preload).toHaveBeenCalled();
+      elements.contractPayAlbedo.on.click();
+      expect(albedo.connect).toHaveBeenCalledTimes(1); // During the tap itself, or the window is blocked.
+      await settle();
+      expect(button()).toBe("Pay 5 USDC");
+      elements.contractPaySubmit.on.click();
+      expect(albedo.sign).toHaveBeenCalledWith("unsigned", "GME");
+      await settle();
+      expect(wallet.sign).not.toHaveBeenCalled();
+      expect(JSON.parse(api.mock.calls.find(([path]) => path.endsWith("/submit"))[1].body)).toEqual({ signedTransaction: "signed by Albedo", preparedProof: "pay proof" });
+      expect(message()).toContain("confirmed by the contract");
+      expect(elements.contractPayAlbedo.hidden).toBe(true);
+    });
+
+    test("allowing USDC waits for one more tap, because a phone blocks a window without a tap", async () => {
+      answers.prepare = () => { throw fail("USDC_NOT_ALLOWED"); };
+      await click("contractPayAlbedo");
+      await click("contractPaySubmit");
+      expect(albedo.sign).not.toHaveBeenCalled();
+      expect(button()).toBe("Approve in Albedo");
+      answers.prepare = () => prepared;
+      elements.contractPaySubmit.on.click();
+      expect(albedo.sign).toHaveBeenCalledWith("permission", "GME");
+      await settle();
+      expect(button()).toBe("Pay 5 USDC");
+    });
+
+    test("a new, empty wallet gets free test XLM, then continues to the payment", async () => {
+      answers.prepare = () => { throw fail("WALLET_EMPTY"); };
+      await click("contractPayAlbedo");
+      expect(button()).toBe("Get free test XLM");
+      getFreeXlm.mockImplementationOnce(async () => { answers.prepare = () => prepared; });
+      await click("contractPaySubmit");
+      expect(getFreeXlm).toHaveBeenCalledWith("GME");
+      expect(button()).toBe("Pay 5 USDC");
+    });
+
+    test("when the free XLM service is busy, the student can try again", async () => {
+      answers.prepare = () => { throw fail("WALLET_EMPTY"); };
+      await click("contractPayAlbedo");
+      getFreeXlm.mockRejectedValueOnce(fail("FAUCET_BUSY"));
+      await click("contractPaySubmit");
+      expect(message()).toBe("Explained FAUCET_BUSY");
+      await click("contractPaySubmit");
+      expect(button()).toBe("Get free test XLM");
+    });
+
+    test("never takes over the payment link for other wallet apps", () => {
+      const event = { stopPropagation: jest.fn() };
+      elements.contractPayCodeLink.on.click(event);
+      expect(event.stopPropagation).toHaveBeenCalled();
+    });
   });
 
   describe("with a phone", () => {
@@ -88,7 +162,7 @@ describe("the Pay panel", () => {
       answers["contract-payments/7"] = () => (paid ? { status: "paid", payment: { transactionHash: "abc" } } : { status: "registered" });
       const waits = [];
       api.mockClear();
-      panel = createPanel({ api, wallet, phone, element, reload, pause: () => new Promise((resolve) => { waits.push(resolve); }) });
+      panel = createPanel({ ...options, pause: () => new Promise((resolve) => { waits.push(resolve); }) });
       panel.open({ id: 7, contract });
       await typeAddress(` ${PHONE} `);
       expect(elements.contractPayDetails.innerHTML).toMatch(/5 USDC.*0\.0154225 XLM or less/s);

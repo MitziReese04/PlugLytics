@@ -15,21 +15,45 @@ The website and the server never see a wallet's secret key.
 ## How a student pays
 
 1. In **Payments**, the student clicks **Pay with Stellar** on an own invoice. Students see and pay only their own invoices.
-2. The student connects a wallet. The page shows the amount, the asset and the estimated network fee.
+2. The student connects a wallet: Varial in a laptop's browser, or Albedo on a phone. The page shows the amount, the asset and the estimated network fee.
 3. The student approves the payment in the wallet, within 5 minutes.
-4. The server checks that the signed payment is exactly for this invoice and the amount that is still due, and sends it.
+4. The server checks that the signed payment is exactly the one it prepared, for this invoice and the amount that is still due, for Testnet, and signed by the wallet that pays. Then it sends it.
 5. The page thanks the student only after the contract confirms the payment.
 
 A wallet needs a one-time permission (a trustline) before it can hold USDC. When it is missing, the page offers **Allow USDC**. Free test USDC: <https://faucet.circle.com>, choose Stellar Testnet.
 
-### With a phone
+### With Albedo, for phones
+
+[Albedo](https://albedo.link) is a wallet that is a website, so a phone needs no app. On a phone, **Pay with Albedo** is the first button. On a laptop, Varial stays first and Albedo is the second choice.
+
+1. The student taps **Pay with Albedo**. Albedo opens in a new window.
+2. A new student creates an account there: choose a password, then save the recovery phrase. PlugLytics never sees them.
+3. If the wallet is new and empty, the page shows **Get free test XLM**. This comes from Stellar's own Testnet service.
+4. The student checks the price, taps **Pay**, and approves it in Albedo's window.
+
+**Not tested on a real phone yet.** On December 30, 2026 we tested these steps with the real Albedo in Chrome on a computer, at phone size and with the pop-up blocker on. Our server accepted the signed payment, but the test did not send it. We have not tested Safari.
+
+**How we make sure it is Testnet.** Varial tells us its network, and we check it. Albedo cannot do that. So we ask Albedo to sign for Testnet, and it shows "Network: testnet". Then our server checks the signature. A signature for another network does not fit, and is refused.
+
+**Exactly our payment.** With every prepared payment, the server gives the page a proof (`preparedProof`), and the page sends it back with the signed payment. Only our server can make this proof. If a wallet changes anything, also the fee, the proof does not fit and nothing is sent. This is the same for every wallet.
+
+**Security settings, only for the dashboard page** (`src/app.js`):
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| `Cross-Origin-Opener-Policy` | `same-origin-allow-popups` | With the normal value, `same-origin`, Albedo's window stays blank. All other pages keep `same-origin` |
+| `connect-src` | our site and `friendbot.stellar.org` | For the free test XLM. Albedo needs no address here |
+
+**Good to know for developers.** A phone opens a new window only directly after a tap. So `public/contract-albedo.js` loads the wallet file before the tap, and nothing may wait between the tap and the window. A blocked or closed window gives a clear message.
+
+### With another phone wallet
 
 The student clicks **Pay with my phone**. There are two ways:
 
 - **Payment link (SEP-7).** The student pastes the public address of the phone wallet. The page shows a QR code and a link (`web+stellar:tx?...`) that hold the whole payment, ready to approve. The wallet app signs it and sends it to Stellar itself. The page sees the result in the contract. A code works for 5 minutes. The address is needed first, because a contract payment is prepared for one wallet.
 - **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. This option is hidden until it is turned on (see below). The dashboard may then contact WalletConnect's relay, and no other page may.
 
-**What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can sign our contract payment through SEP-7, so WalletConnect is the backup.
+**What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can sign our contract payment through SEP-7, so students use Albedo, and WalletConnect is the backup.
 
 ### WalletConnect: turn off, replace or remove
 
@@ -133,7 +157,7 @@ For students, and only for their own invoices:
 | Endpoint | What it does |
 | --- | --- |
 | `POST /api/v1/contract-payments/:id/prepare` | Checks the invoice and the wallet's balance, and returns the payment to sign. Body: `walletAddress` |
-| `POST /api/v1/contract-payments/:id/submit` | Checks and sends the signed payment. Body: `signedTransaction` |
+| `POST /api/v1/contract-payments/:id/submit` | Checks and sends the signed payment. Body: `signedTransaction` and the `preparedProof` from `prepare` |
 | `POST /api/v1/contract-payments/:id/allow-usdc/prepare` and `/submit` | The same two steps for the USDC permission |
 | `GET /api/v1/contract-payments/:id` | The status from the contract. `?transaction=<hash>` adds the result of that transaction |
 

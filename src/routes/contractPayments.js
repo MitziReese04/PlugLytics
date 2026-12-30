@@ -7,6 +7,7 @@ const { loadContractConfig } = require("../contract/config");
 const { ContractError, createContractClient } = require("../contract/client");
 const { sendContractError } = require("../contract/httpErrors");
 const { toStroops, fromStroops } = require("../stellarHorizon");
+const { preparedProof, isPrepared } = require("../contract/proof");
 const service = require("../contract/service");
 const { checkDuringVisit } = require("../contract/watcher");
 
@@ -17,7 +18,7 @@ const router = express.Router();
 router.use(authenticate, authorize("student"));
 
 const walletSchema = z.object({ walletAddress: z.string().regex(/^G[A-Z2-7]{55}$/, "must be a Stellar public address") }).strict();
-const signedSchema = z.object({ signedTransaction: z.string().min(1).max(20000) }).strict();
+const signedSchema = z.object({ signedTransaction: z.string().min(1).max(20000), preparedProof: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 const hashSchema = z.string().regex(/^[0-9a-f]{64}$/).optional();
 
 const findOwnInvoice = db.prepare(`
@@ -44,6 +45,16 @@ const parse = (schema, req) => {
   return parsed.data;
 };
 
+const proofFor = (action, hash, req, invoice) => ({ action, hash, invoiceId: invoice.id, userId: req.user.id });
+
+// The checks in client.js look at the action, the network, the wallet and its signature. This
+// one makes sure that nothing else was changed either, such as the fee.
+function requirePrepared(action, checked, proof, { req, invoice, config }) {
+  if (!isPrepared(proof, proofFor(action, checked.hash, req, invoice), config)) {
+    throw new ContractError("WRONG_TRANSACTION", "The wallet did not sign exactly the transaction that we prepared, so nothing was sent. Please try again.");
+  }
+}
+
 // What is left to pay right now, straight from the contract.
 async function remainingPayment(invoice) {
   const { available } = await service.sync([invoice]);
@@ -60,25 +71,29 @@ async function remainingPayment(invoice) {
 router.post("/:id/prepare", handle(async (req, res, invoice, { config, client }) => {
   const { walletAddress } = parse(walletSchema, req);
   const payment = await remainingPayment(invoice);
-  const prepared = await client.preparePayment({ ...payment, payer: walletAddress });
-  return sendSuccess(res, { ...payment, ...prepared, invoiceId: invoice.id, walletAddress, networkPassphrase: config.networkPassphrase });
+  const { hash, ...prepared } = await client.preparePayment({ ...payment, payer: walletAddress });
+  return sendSuccess(res, { ...payment, ...prepared, preparedProof: preparedProof(proofFor("pay", hash, req, invoice), config), invoiceId: invoice.id, walletAddress, networkPassphrase: config.networkPassphrase });
 }));
 
-router.post("/:id/submit", handle(async (req, res, invoice, { client }) => {
-  const { signedTransaction } = parse(signedSchema, req);
+router.post("/:id/submit", handle(async (req, res, invoice, { config, client }) => {
+  const { signedTransaction, preparedProof: proof } = parse(signedSchema, req);
   const checked = client.checkPayment(signedTransaction, await remainingPayment(invoice));
+  requirePrepared("pay", checked, proof, { req, invoice, config });
   await client.send(checked);
   return sendSuccess(res, { transactionHash: checked.hash, expiresAt: checked.expiresAt }, {}, 202);
 }));
 
 // The wallet's one-time permission to hold USDC.
-router.post("/:id/allow-usdc/prepare", handle(async (req, res, invoice, { client }) => {
+router.post("/:id/allow-usdc/prepare", handle(async (req, res, invoice, { config, client }) => {
   const { walletAddress } = parse(walletSchema, req);
-  return sendSuccess(res, { ...(await client.prepareUsdcPermission(walletAddress)), walletAddress });
+  const { hash, ...prepared } = await client.prepareUsdcPermission(walletAddress);
+  return sendSuccess(res, { ...prepared, preparedProof: preparedProof(proofFor("allow-usdc", hash, req, invoice), config), walletAddress });
 }));
 
-router.post("/:id/allow-usdc/submit", handle(async (req, res, invoice, { client }) => {
-  const checked = client.checkUsdcPermission(parse(signedSchema, req).signedTransaction);
+router.post("/:id/allow-usdc/submit", handle(async (req, res, invoice, { config, client }) => {
+  const { signedTransaction, preparedProof: proof } = parse(signedSchema, req);
+  const checked = client.checkUsdcPermission(signedTransaction);
+  requirePrepared("allow-usdc", checked, proof, { req, invoice, config });
   await client.send(checked);
   return sendSuccess(res, { transactionHash: checked.hash, expiresAt: checked.expiresAt }, {}, 202);
 }));

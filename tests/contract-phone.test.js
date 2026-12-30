@@ -137,7 +137,7 @@ describe("turning WalletConnect on", () => {
       delete process.env.WALLETCONNECT_ENABLED;
       return (await request(app).get(`/public/${page}`)).headers["content-security-policy"];
     };
-    expect(await policy(PROJECT, "dashboard.html")).toContain("connect-src 'self' wss://relay.walletconnect.org wss://relay.walletconnect.com");
+    expect(await policy(PROJECT, "dashboard.html")).toContain("connect-src 'self' https://friendbot.stellar.org wss://relay.walletconnect.org wss://relay.walletconnect.com");
     expect(await policy(PROJECT, "index.html")).not.toContain("walletconnect");
     expect(await policy("", "dashboard.html")).not.toContain("walletconnect");
     expect(await policy(PROJECT, "dashboard.html", "false")).not.toContain("walletconnect");

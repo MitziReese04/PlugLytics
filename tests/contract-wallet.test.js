@@ -53,12 +53,13 @@ describe("wallet connection", () => {
 
 describe("wallet kit file", () => {
   test("is served by our own website, with its icon", async () => {
-    for (const file of ["stellar-wallets-kit.js", "varial.png"]) expect((await request(app).get(`/public/vendor/${file}`)).status).toBe(200);
+    for (const file of ["stellar-wallets-kit.js", "varial.png", "albedo-LICENSE.txt"]) expect((await request(app).get(`/public/vendor/${file}`)).status).toBe(200);
   });
 
   test("needs nothing that our security rules block", () => {
     const code = fs.readFileSync(path.join(__dirname, "../public/vendor/stellar-wallets-kit.js"), "utf8");
     expect(code).not.toMatch(/\beval\(|new Function\(/);
     expect(code).toContain("StellarWallets");
+    expect(code).toContain("AlbedoModule");
   });
 });
