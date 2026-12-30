@@ -49,6 +49,12 @@
 /* Only in the student guide. */
 .tester-skip { margin: 0 0 18px; }
 .tester-actions + .tester-actions { margin-top: 14px; }
+#moreWallets { margin-top: 14px; }
+.tester-page #moreWallets .tester-button { margin-bottom: 0; }
+.tester-wallet { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.tester-wallet img { flex: none; border-radius: 10px; }
+#walletMissing { margin-top: 14px; }
+#walletMissing .tester-substeps { margin-bottom: 0; }
 #studentSuccess { margin-top: 22px; padding-top: 4px; border-top: 1px solid #dce3e6; }
 
 .tester-caution { padding: 13px 16px; border-left: 5px solid #c98a1b; border-radius: 8px; background: #fff6e0; }
