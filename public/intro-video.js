@@ -1,22 +1,16 @@
-// Homepage "What is PlugLytics?" video: a large play button, chapter links,
+// Homepage "What is PlugLytics?" video: a large play button,
 // and a hero button that scrolls down to the video and starts it.
 (() => {
   const video = document.getElementById("intro-video");
   if (!video) return;
   const frame = video.closest(".intro-video-frame");
   const playButton = frame.querySelector(".intro-video-play");
-  const chapterButtons = [...document.querySelectorAll("[data-chapter]")];
-  const chapterTimes = chapterButtons.map((button) => Number(button.dataset.chapter));
 
   // Without this script the video keeps its own controls; with it, a large play button shows first.
   video.controls = false;
   playButton.hidden = false;
 
-  function play(at) {
-    if (Number.isFinite(at)) {
-      if (video.readyState > 0) video.currentTime = at;
-      else video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, { once: true });
-    }
+  function play() {
     frame.classList.add("is-playing");
     video.controls = true;
     const started = video.play();
@@ -32,23 +26,11 @@
   }
 
   playButton.addEventListener("click", () => play());
-  chapterButtons.forEach((button, index) => {
-    button.addEventListener("click", () => { showFrame(); play(chapterTimes[index]); });
-  });
   document.querySelectorAll("[data-play-intro]").forEach((link) => {
     link.addEventListener("click", (event) => {
       event.preventDefault();
       showFrame();
       play();
-    });
-  });
-
-  video.addEventListener("timeupdate", () => {
-    let current = 0;
-    chapterTimes.forEach((time, index) => { if (video.currentTime >= time) current = index; });
-    chapterButtons.forEach((button, index) => {
-      if (index === current) button.setAttribute("aria-current", "true");
-      else button.removeAttribute("aria-current");
     });
   });
 

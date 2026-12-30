@@ -1303,10 +1303,10 @@ main { min-width: 0; }
 .watch-icon::after, .intro-video-play-icon::after { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 #66fcf199; animation: intro-pulse 2.2s ease-out infinite; content: ""; }
 @keyframes intro-pulse { 0% { box-shadow: 0 0 0 0 #66fcf199; } 70% { box-shadow: 0 0 0 16px #66fcf100; } 100% { box-shadow: 0 0 0 0 #66fcf100; } }
 
-.intro-video-section { position: relative; padding: 96px 24px 80px; overflow: hidden; background: radial-gradient(ellipse at 50% 0%, #66fcf11f 0, transparent 60%), linear-gradient(180deg, #11171d 0%, #0b0c10 100%); color: #fff; text-align: center; scroll-margin-top: 20px; }
+.intro-video-section { position: relative; padding: 56px 24px 48px; overflow: hidden; background: radial-gradient(ellipse at 50% 0%, #66fcf11f 0, transparent 60%), linear-gradient(180deg, #11171d 0%, #0b0c10 100%); color: #fff; text-align: center; scroll-margin-top: 20px; }
 .intro-video-section::before { position: absolute; inset: 0; background: repeating-linear-gradient(145deg, transparent 0 64px, #ffffff05 65px 66px); content: ""; pointer-events: none; }
 .intro-video-section > * { position: relative; }
-.intro-video-heading { max-width: 760px; margin: 0 auto 40px; }
+.intro-video-heading { max-width: 760px; margin: 0 auto 28px; }
 .intro-video-heading .kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 14px; color: #66fcf1; letter-spacing: .1em; }
 .intro-video-heading h2 { margin: 0 0 16px; color: #fff; font-size: clamp(38px, 5.4vw, 64px); line-height: 1.04; letter-spacing: -.05em; }
 .intro-video-heading h2 em { color: #66fcf1; font-style: normal; }
@@ -1327,20 +1327,19 @@ main { min-width: 0; }
 .intro-video-frame.is-playing .intro-video-play { display: none; }
 /* On a narrow video the label would cover the poster, so only the play button shows. */
 @container (max-width: 900px) { .intro-video-play-label { display: none; } }
-.intro-video-chapters { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 1000px; margin: 28px auto 0; padding: 0; list-style: none; }
-.intro-video-chapters button { min-height: 40px; padding: 0 14px; border: 1px solid #ffffff24; border-radius: 999px; background: #ffffff0a; color: #e8f0f1; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s, border-color .2s; }
-.intro-video-chapters button b { margin-right: 6px; color: #66fcf1; font-variant-numeric: tabular-nums; }
-.intro-video-chapters button:hover, .intro-video-chapters button:focus-visible { border-color: #66fcf1aa; background: #66fcf11a; }
-.intro-video-chapters button[aria-current="true"] { border-color: #66fcf1; background: #66fcf1; color: #0b0c10; }
-.intro-video-chapters button[aria-current="true"] b { color: #0b0c10; }
-.intro-video-note { margin: 20px 0 0; color: #9da8ad; font-size: 12px; }
 @media (max-width: 600px) {
-  .intro-video-section { padding: 64px 16px 56px; }
+  .intro-video-section { padding: 40px 16px 36px; }
   .intro-video-heading > p:last-child { font-size: 15px; }
   .intro-video-frame { border-radius: 12px; }
   .intro-video-play-icon::before { margin-left: 6px; border-top-width: 12px; border-bottom-width: 12px; border-left-width: 20px; }
-  .intro-video-chapters button { min-height: 36px; padding: 0 11px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .watch-icon::after, .intro-video-play-icon::after { animation: none; }
+}
+
+/* Homepage: less space between sections */
+.marketing-section, .use-cases-section, .how-section, .plugin-cta, .final-cta { padding-top: 40px; padding-bottom: 40px; }
+.role-preview-section { padding-top: 40px; }
+@media (max-width: 760px) {
+  .marketing-section, .use-cases-section, .how-section, .plugin-cta, .final-cta { padding-top: 32px; padding-bottom: 32px; }
 }
