@@ -84,13 +84,18 @@ The full hashes are in [testnet.json](../contracts/tuition/testnet.json).
 
 ## Storage that must be renewed
 
-| Data | Last ledger | Date (UTC, estimated from ledger speed) |
-| --- | --- | --- |
-| **Contract code** | 6508027 | **2026-12-29 17:03** |
-| Contract settings | 6905475 | 2027-01-21 17:03 |
-| First sample invoice to expire | 6905501 | 2027-01-21 17:06 |
+Checked on Testnet on December 31, 2026. The ledger is exact. The date is an estimate from the ledger speed.
 
-Check again at any time with `node scripts/expiry.js` in `contracts/tuition`.
+| Data | Last ledger | Date (UTC) |
+| --- | --- | --- |
+| Contract code | 7077514 | 2027-01-31 16:00 |
+| Contract settings | 7077515 | 2027-01-31 16:00 |
+| All 50 invoices of the `/pay` page | 7077515 | 2027-01-31 16:00 |
+| **First dashboard invoice to expire (Week 2)** | 7014693 | **2027-01-28 00:45** |
+
+The data was renewed after the first check. On December 22, 2026 the dates were: contract code December 29, 2026, contract settings and the first sample invoice January 21, 2027.
+
+Check again at any time with `node scripts/expiry.js` in `contracts/tuition`. It does not list the dashboard invoices.
 
 ## Fee for one tester payment
 

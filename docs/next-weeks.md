@@ -1,22 +1,21 @@
 # What is left
 
-Updated on December 30, 2026. Everything stays on Stellar **Testnet**.
+Updated on December 31, 2026. Everything stays on Stellar **Testnet**.
 
-## Before Week 2 goes live
+## Week 2
 
-1. Pay one XLM and one USDC invoice with a real wallet, and at least one of them from a real phone with [Albedo](./stellar/contract-payments.md#with-albedo-for-phones). Add the transactions and screenshots to [week2-evidence.md](./week2-evidence.md).
-2. In Vercel, under Settings > Environment Variables, add:
+Week 2 is merged and live on the website. The proof is in [week2-evidence.md](./week2-evidence.md). Still open:
 
-   | Setting | Value |
-   | --- | --- |
-   | `CONTRACT_INVOICE_SECRET` | The private code. Share it privately, never in GitHub or a group chat |
-   | `WALLETCONNECT_ENABLED` | `true`, or leave it out to keep WalletConnect off |
-   | `WALLETCONNECT_PROJECT_ID` | The public project ID, only when WalletConnect is on |
+1. Add screenshots with a real wallet, a real phone, and the admin page.
+2. Save the log of the program that receives the webhooks, the next time we test them.
 
-   Settings work only after a new deployment.
-3. Merge the pull request with a merge commit, and run "Sync live repo".
-4. Register the testers' invoices as an admin. Do this after step 2, because the invoice IDs depend on the private code.
-5. Check the live website.
+These settings are in Vercel, under Settings > Environment Variables. They work only after a new deployment:
+
+| Setting | Value |
+| --- | --- |
+| `CONTRACT_INVOICE_SECRET` | The private code. It is set. Never change it, and never share it in GitHub or a group chat |
+| `WALLETCONNECT_ENABLED` | `true`, or leave it out to keep WalletConnect off. It is off now |
+| `WALLETCONNECT_PROJECT_ID` | The public project ID, only when WalletConnect is on |
 
 ## Week 3
 
@@ -34,8 +33,8 @@ Updated on December 30, 2026. Everything stays on Stellar **Testnet**.
 
 ## Keep in mind
 
-- **Storage on Testnet ends.** The contract code, its settings and the Week 1 invoices last until the end of January 31, 2027 (Philippine time). Renew them by January 29. New invoices last about 30 days after registration.
-- **Phone payments (SEP-7).** Check again later if the Varial app can open our payment link ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
+- **Storage on Testnet ends.** The dates are estimates, checked on December 31, 2026. **The dashboard invoices end first: from January 28, 2027, about 8:45 AM (Philippine time).** The contract code, its settings and the `/pay` invoices last until the end of January 31, 2027 (Philippine time). Renew everything by January 26. New invoices last about 30 days after registration.
+- **Phone payments (SEP-7).** No phone wallet that we found can pay with our link or QR code yet, so students on a phone use Albedo. Check again later if the Varial app can open it ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
 - **WalletConnect.** It has its own license, which is not open source ([how to turn it off or replace it](./stellar/contract-payments.md#walletconnect-turn-off-replace-or-remove)).
 - `GET /payments` lists memo payments only. One contract payment can be looked up by its ID.
 
