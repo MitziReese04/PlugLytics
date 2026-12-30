@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="PlugLytics is tailored for Canvas LMS. It turns Canvas learning activity into clear, privacy-conscious insights for students, instructors, and education leaders.">
   <title>PlugLytics | Learning analytics tailored for Canvas LMS</title>
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=24">
   <script src="./analytics.js?v=1" defer></script>
 </head>
 <body class="marketing-page">
@@ -37,31 +37,43 @@
         <p class="hero-note">Synthetic demo data. No Canvas account is required to try it.</p>
       </div>
 
-      <div class="analytics-preview" aria-label="Illustrative PlugLytics student dashboard">
-        <div class="preview-header">
-          <div class="preview-brand"><img class="logo-mark" src="./pluglytics-logo-mark.png" alt=""><span>Student learning overview</span></div>
-          <span class="preview-period">My dashboard <span aria-hidden="true">⌄</span></span>
+      <div class="analytics-preview pv" role="img" aria-label="Illustrative PlugLytics student dashboard with sample data: Canvas current score 80 percent, up 9 points this term; 92 percent of work on time; 2 missing items; 4.2 hours of Canvas activity this week. Focus first on Statistics at 58 percent with 2 missing items, then Data Structures at 71 percent with no Canvas activity for 8 days.">
+        <div class="pv-top">
+          <div class="pv-brand"><img class="logo-mark" src="./pluglytics-logo-mark.png" alt=""><span><b>My progress</b><small>Spring term · Week 9</small></span></div>
+          <span class="pv-pill"><i></i> Canvas data</span>
         </div>
-        <div class="academic-summary">
-          <article><span>GPA trend</span><strong>By term</strong><small>See progress over time</small></article>
-          <article><span>Current score</span><strong>From Canvas</strong><small>Same score as the gradebook</small></article>
-          <article><span>Canvas activity</span><strong>Page views</strong><small>And participations by course</small></article>
-          <article><span>Units remaining</span><strong>Program audit</strong><small>Based on degree requirements</small></article>
+        <div class="pv-kpis">
+          <article class="pv-score">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" class="pv-ring-bg"/><circle cx="32" cy="32" r="26" class="pv-ring" stroke-dasharray="130.7 163.4"/><text x="32" y="37">80%</text></svg>
+            <span><small>Current score</small><b class="pv-up">▲ 9 pts</b><small>Since week 1 · 5 courses</small></span>
+          </article>
+          <article><small>On-time work</small><strong>92%</strong><span class="pv-meter"><i style="width:92%"></i></span><small>23 of 25 submitted</small></article>
+          <article class="pv-warn"><small>Missing work</small><strong>2</strong><small>Both in Statistics</small></article>
+          <article><small>Canvas activity</small><strong>4.2 h</strong><small>This week · 38 page views</small></article>
         </div>
-        <div class="preview-detail-grid">
-          <section class="preview-course-list">
-            <div class="chart-heading"><div><strong>Course tracking</strong><small>Progress at a glance</small></div><span>Courses&nbsp; ↗</span></div>
-            <article><div><b>Introduction to Data</b><span>8 of 10 activities</span></div><i><span style="width:80%"></span></i></article>
-            <article><div><b>Learning Analytics</b><span>6 of 9 activities</span></div><i><span style="width:67%"></span></i></article>
-            <article><div><b>Research Methods</b><span>4 of 8 activities</span></div><i><span style="width:50%"></span></i></article>
+        <div class="pv-main">
+          <section class="pv-trend">
+            <div class="pv-head"><b>Score trend</b><span><i class="pv-key you"></i>You <i class="pv-key avg"></i>Class average</span></div>
+            <svg viewBox="0 0 270 140" aria-hidden="true">
+              <g class="pv-grid"><line x1="22" x2="266" y1="10" y2="10"/><line x1="22" x2="266" y1="70" y2="70"/><line x1="22" x2="266" y1="130" y2="130"/></g>
+              <g class="pv-axis"><text x="0" y="13">90</text><text x="0" y="73">75</text><text x="0" y="133">60</text></g>
+              <path class="pv-area" d="M26 86 L55 82 L84 74 L113 78 L142 66 L171 62 L200 58 L229 54 L258 50 L258 130 L26 130 Z"/>
+              <line class="pv-avg" x1="26" x2="258" y1="66" y2="66"/>
+              <polyline class="pv-line" points="26,86 55,82 84,74 113,78 142,66 171,62 200,58 229,54 258,50"/>
+              <circle class="pv-dot" cx="258" cy="50" r="4"/>
+            </svg>
+            <div class="pv-weeks"><span>Wk 1</span><span>Wk 5</span><span>Wk 9</span></div>
+            <p class="pv-note"><b>4 pts</b> above the class average</p>
           </section>
-          <section class="preview-schedule">
-            <div class="chart-heading"><div><strong>Schedule</strong><small>Deadlines & milestones</small></div><span>Calendar&nbsp; ▦</span></div>
-            <div class="schedule-item"><time>MON<br><b>18</b></time><span><b>Quiz: Data concepts</b><small>Introduction to Data</small></span></div>
-            <div class="schedule-item"><time>WED<br><b>20</b></time><span><b>Project checkpoint</b><small>Learning Analytics</small></span></div>
+          <section class="pv-focus">
+            <div class="pv-head"><b>Focus on these subjects</b><span>From your progress check-in</span></div>
+            <article class="high"><div><b>Statistics</b><strong>58%</strong></div><span class="pv-meter"><i style="width:58%"></i></span><small><em>Focus</em>Below 60% · 2 missing</small></article>
+            <article class="mid"><div><b>Data Structures</b><strong>71%</strong></div><span class="pv-meter"><i style="width:71%"></i></span><small><em>Watch</em>No Canvas activity for 8 days</small></article>
+            <article class="ok"><div><b>Web Development</b><strong>93%</strong></div><span class="pv-meter"><i style="width:93%"></i></span><small><em>On track</em>All work on time</small></article>
           </section>
         </div>
-        <div class="preview-footer"><span><i></i> Role-aware student view</span><span>Illustrative preview</span></div>
+        <div class="pv-next"><time>FRI<b>9</b></time><span><b>Next: Statistics quiz 3</b><small>Due Friday · Statistics is your lowest score</small></span><em>Do this first</em></div>
+        <div class="preview-footer"><span><i></i> Role-aware student view</span><span>Illustrative preview · sample data</span></div>
       </div>
     </section>
 

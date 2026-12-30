@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="./public/pluglytics-website-screenshot.png" alt="PlugLytics website hero with branded navigation and student dashboard preview" width="100%">
+  <img src="./public/pluglytics-website-screenshot.png" alt="PlugLytics website hero with a student dashboard preview: Canvas current score 80%, on-time work 92%, missing work, Canvas activity, a score trend against the class average, and the subjects to focus on first" width="100%">
 </p>
 
 ## Overview
@@ -155,6 +155,7 @@ PlugLytics answers these from one role-aware analytics surface backed by a versi
 - Widgets that follow Canvas measures carry a **Canvas metric** badge
 - Role-aware widget catalog, custom layouts, named presets, and dark/light mode
 - Universal filters, pagination, and CSV export
+- A student dashboard preview on the website's homepage, with sample data: Canvas current score, on-time work, missing work and Canvas activity, a score trend against the class average, and **Focus on these subjects**, which marks each course *Focus*, *Watch* or *On track* using the at-risk rules of the progress check-in, such as a score below 60%, 2 or more missing items, or 7 or more days without Canvas activity
 - Interactive Student, Instructor, and Admin previews on the public website
 - Swagger/OpenAPI documentation and a VS Code extension
 
