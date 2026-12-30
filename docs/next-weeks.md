@@ -4,7 +4,7 @@ Updated on December 31, 2026. Everything stays on Stellar **Testnet**.
 
 ## Week 2
 
-Week 2 is merged and live on the website. The proof is in [week2-evidence.md](./week2-evidence.md). Still open: screenshots with a real wallet, a real phone, and the admin page.
+Week 2 is merged and live on the website. The proof is in [week2-evidence.md](./week2-evidence.md). It now has screenshots of a real wallet, a real phone and the admin page. Still open: a SEP-7 payment from a real phone wallet ([blocker](./week2-evidence.md#blocker-sep-7-on-a-real-phone)).
 
 These settings are in Vercel, under Settings > Environment Variables. They work only after a new deployment:
 
