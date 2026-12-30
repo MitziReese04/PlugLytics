@@ -1293,3 +1293,54 @@ main { min-width: 0; }
 .marketing-footer .footer-links a { color: #66717a; font-size: 12px; text-decoration: none; }
 .marketing-footer .footer-links a:hover { color: #1f2833; text-decoration: underline; }
 .marketing-footer .footer-x strong { color: #1f2833; font-weight: 700; }
+
+/* Homepage: "What is PlugLytics?" video */
+.product-hero .watch-button { display: inline-flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 20px 0 8px; border: 1px solid #66fcf180; border-radius: 999px; background: #66fcf112; color: #fff; font-size: 14px; font-weight: 800; text-decoration: none; transition: background .2s, border-color .2s; }
+.product-hero .watch-button:hover, .product-hero .watch-button:focus-visible { border-color: #66fcf1; background: #66fcf126; }
+.product-hero .watch-button small { margin-left: 4px; color: #9da8ad; font-size: 12px; font-weight: 700; }
+.watch-icon { position: relative; display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #66fcf1; }
+.watch-icon::before { width: 0; height: 0; margin-left: 3px; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-left: 10px solid #0b0c10; content: ""; }
+.watch-icon::after, .intro-video-play-icon::after { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 #66fcf199; animation: intro-pulse 2.2s ease-out infinite; content: ""; }
+@keyframes intro-pulse { 0% { box-shadow: 0 0 0 0 #66fcf199; } 70% { box-shadow: 0 0 0 16px #66fcf100; } 100% { box-shadow: 0 0 0 0 #66fcf100; } }
+
+.intro-video-section { position: relative; padding: 96px 24px 80px; overflow: hidden; background: radial-gradient(ellipse at 50% 0%, #66fcf11f 0, transparent 60%), linear-gradient(180deg, #11171d 0%, #0b0c10 100%); color: #fff; text-align: center; scroll-margin-top: 20px; }
+.intro-video-section::before { position: absolute; inset: 0; background: repeating-linear-gradient(145deg, transparent 0 64px, #ffffff05 65px 66px); content: ""; pointer-events: none; }
+.intro-video-section > * { position: relative; }
+.intro-video-heading { max-width: 760px; margin: 0 auto 40px; }
+.intro-video-heading .kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 14px; color: #66fcf1; letter-spacing: .1em; }
+.intro-video-heading h2 { margin: 0 0 16px; color: #fff; font-size: clamp(38px, 5.4vw, 64px); line-height: 1.04; letter-spacing: -.05em; }
+.intro-video-heading h2 em { color: #66fcf1; font-style: normal; }
+.intro-video-heading > p:last-child { margin: 0 auto; max-width: 640px; color: #c5c6c7; font-size: 17px; line-height: 1.7; }
+.intro-video-frame { position: relative; max-width: 1000px; margin: 0 auto; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid #66fcf155; border-radius: 18px; background: #0b0c10; box-shadow: 0 0 0 6px #66fcf10f, 0 30px 80px #000000b0, 0 0 90px #66fcf126; container-type: inline-size; }
+.intro-video-frame video { display: block; width: 100%; height: 100%; object-fit: cover; background: #0b0c10; }
+.intro-video-play { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: 100%; padding: 0; border: 0; background: linear-gradient(180deg, #0b0c1000 30%, #0b0c10a6 100%), #0b0c1040; color: #fff; font: inherit; cursor: pointer; transition: background .25s; }
+.intro-video-play[hidden] { display: none; }
+/* Sits below the poster's title, between its subtitle and the logo. */
+.intro-video-play-inner { position: absolute; top: 50%; left: 50%; display: flex; flex-direction: column; align-items: center; gap: 14px; transform: translateX(-50%); }
+.intro-video-play:hover, .intro-video-play:focus-visible { background: linear-gradient(180deg, #0b0c1000 30%, #0b0c10a6 100%), #0b0c1014; }
+.intro-video-play:focus-visible { outline: 3px solid #66fcf1; outline-offset: -3px; }
+.intro-video-play-icon { position: relative; display: grid; place-items: center; width: clamp(56px, 9.6cqw, 96px); height: clamp(56px, 9.6cqw, 96px); border-radius: 50%; background: #66fcf1; box-shadow: 0 12px 40px #66fcf166; transition: transform .2s; }
+.intro-video-play-icon::before { width: 0; height: 0; margin-left: 8px; border-top: 17px solid transparent; border-bottom: 17px solid transparent; border-left: 28px solid #0b0c10; content: ""; }
+.intro-video-play:hover .intro-video-play-icon { transform: scale(1.07); }
+.intro-video-play-label { padding: 9px 16px; border-radius: 999px; background: #0b0c10cc; font-size: 15px; font-weight: 800; }
+.intro-video-play-label small { margin-left: 6px; color: #66fcf1; font-size: 13px; }
+.intro-video-frame.is-playing .intro-video-play { display: none; }
+/* On a narrow video the label would cover the poster, so only the play button shows. */
+@container (max-width: 900px) { .intro-video-play-label { display: none; } }
+.intro-video-chapters { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 1000px; margin: 28px auto 0; padding: 0; list-style: none; }
+.intro-video-chapters button { min-height: 40px; padding: 0 14px; border: 1px solid #ffffff24; border-radius: 999px; background: #ffffff0a; color: #e8f0f1; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s, border-color .2s; }
+.intro-video-chapters button b { margin-right: 6px; color: #66fcf1; font-variant-numeric: tabular-nums; }
+.intro-video-chapters button:hover, .intro-video-chapters button:focus-visible { border-color: #66fcf1aa; background: #66fcf11a; }
+.intro-video-chapters button[aria-current="true"] { border-color: #66fcf1; background: #66fcf1; color: #0b0c10; }
+.intro-video-chapters button[aria-current="true"] b { color: #0b0c10; }
+.intro-video-note { margin: 20px 0 0; color: #9da8ad; font-size: 12px; }
+@media (max-width: 600px) {
+  .intro-video-section { padding: 64px 16px 56px; }
+  .intro-video-heading > p:last-child { font-size: 15px; }
+  .intro-video-frame { border-radius: 12px; }
+  .intro-video-play-icon::before { margin-left: 6px; border-top-width: 12px; border-bottom-width: 12px; border-left-width: 20px; }
+  .intro-video-chapters button { min-height: 36px; padding: 0 11px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-icon::after, .intro-video-play-icon::after { animation: none; }
+}

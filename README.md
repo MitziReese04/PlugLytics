@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://pluglytics.xyz">Live demo</a></strong><br />
+  <strong><a href="https://pluglytics.xyz">Live demo</a></strong> · <strong><a href="https://www.pluglytics.xyz/#what-is-pluglytics">Watch: What is PlugLytics? (3:38)</a></strong><br />
   Click <strong>Student</strong> on the sign-in page, or use <code>instructor@pluglytics.local</code>, or <code>admin@pluglytics.local</code> with password <code>Demo123!</code><br />
   Follow us on X: <a href="https://x.com/Pluglytics"><strong>@Pluglytics</strong></a>
 </p>
@@ -156,6 +156,7 @@ PlugLytics answers these from one role-aware analytics surface backed by a versi
 - Widgets that follow Canvas measures carry a **Canvas metric** badge
 - Role-aware widget catalog, custom layouts, named presets, and dark/light mode
 - Universal filters, pagination, and CSV export
+- A **What is PlugLytics?** video on the website's homepage (3:38, voiceover with captions): it follows a student, an instructor and an administrator through a week in Canvas, with chapters to jump to each view. A **Watch** button in the hero scrolls to it and starts it
 - A student dashboard preview on the website's homepage, with sample data: Canvas current score, on-time work, missing work and Canvas activity, a score trend against the class average, and **Focus on these subjects**, which marks each course *Focus*, *Watch* or *On track* using the at-risk rules of the progress check-in, such as a score below 60%, 2 or more missing items, or 7 or more days without Canvas activity
 - Interactive Student, Instructor, and Admin previews on the public website
 - Swagger/OpenAPI documentation and a VS Code extension
