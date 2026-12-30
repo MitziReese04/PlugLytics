@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PlugLytics Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=21">
+  <link rel="stylesheet" href="./styles.css?v=22">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
 </head>
 <body class="dashboard-page">
@@ -14,14 +14,14 @@
       <h1>PlugLytics</h1>
       <p>Learning intelligence for every role.</p>
       <form id="loginForm">
-        <label>Email<input id="email" type="email" value="student@pluglytics.local" required></label>
+        <label>Email<input id="email" type="email" required></label>
         <label>Password<input id="password" type="password" value="Demo123!" required></label>
         <button type="submit">Sign in</button>
         <p id="loginError" class="error" role="alert"></p>
       </form>
       <div class="demo-role-switch" aria-label="Select demo dashboard role">
         <span>Try a demo role</span>
-        <button type="button" data-demo-email="student@pluglytics.local">Student</button>
+        <button id="demoStudentButton" type="button">Student</button>
         <button type="button" data-demo-email="instructor@pluglytics.local">Instructor</button>
         <button type="button" data-demo-email="admin@pluglytics.local">Admin</button>
       </div>
@@ -59,6 +59,7 @@
       </div>
     </header>
     <main class="dashboard-main">
+      <p id="demoNotice" class="demo-notice" role="status" hidden></p>
       <header class="topbar">
         <div>
           <p class="eyebrow" id="roleLabel"></p>
@@ -515,11 +516,11 @@
   <script src="./pricingPreview.js?v=1"></script>
   <script src="./contract-wallet.js?v=3"></script>
   <script src="./contract-albedo.js?v=1"></script>
-  <script src="./tester-phone.js?v=2"></script>
+  <script src="./tester-phone.js?v=3"></script>
   <script src="./contract-panel.js?v=2"></script>
   <script src="./contract-phone.js?v=3"></script>
-  <script src="./contract-pay.js?v=5"></script>
+  <script src="./contract-pay.js?v=6"></script>
   <script src="./contract-admin.js?v=5"></script>
-  <script src="./app.js?v=29"></script>
+  <script src="./app.js?v=30"></script>
 </body>
 </html>

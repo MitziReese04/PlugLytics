@@ -19,6 +19,9 @@
     return null;
   }
 
+  // The step-by-step guide (student-pay.html) is written for test XLM. The panel below is for USDC.
+  const opensGuide = (invoice) => Boolean(invoice.contract) && invoice.contract.asset === "XLM";
+
   // Shown above the list when the contract could not be checked. "" = no message.
   function noticeText(state) {
     return state && state.enabled && !state.available
@@ -361,7 +364,7 @@
     return { open, close };
   }
 
-  const api = { actionHtml, noticeText, paidHtml, remaining, createPanel };
+  const api = { actionHtml, opensGuide, noticeText, paidHtml, remaining, createPanel };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ContractPay = api;
 })(typeof window !== "undefined" ? window : globalThis);
