@@ -104,6 +104,9 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 | [albedo-free-xlm.png](./week2-screenshots/albedo-free-xlm.png) | A new, empty Albedo wallet can get free test XLM |
 | [albedo-ready.png](./week2-screenshots/albedo-ready.png) | The price and the fee, before paying |
 | [albedo-approve.png](./week2-screenshots/albedo-approve.png) | Albedo asks to approve the payment, on Testnet |
+| [live-results-laptop.png](./week2-screenshots/live-results-laptop.png) | The live results on the `/pay` page, December 30, 2026 |
+| [live-results-phone.png](./week2-screenshots/live-results-phone.png) | The same on a phone-sized screen |
+| [live-results-error.png](./week2-screenshots/live-results-error.png) | The message when the numbers cannot load |
 
 The Albedo screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent.
 
