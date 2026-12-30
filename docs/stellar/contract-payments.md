@@ -107,6 +107,22 @@ The log lines start with `[watcher]`. They contain invoice IDs and transactions,
 
 Not built yet: refunds of contract payments. The refund page refuses them with a clear message.
 
+## Live results on the /pay page
+
+The **Live Testnet results** box counts all payments made with our contract, from the `/pay` page and from the student dashboard. The visitor's browser reads the numbers from Testnet. Our database is not used.
+
+1. `public/tester-history.js` reads the history of the school's test wallet, which receives every payment, and keeps only successful `pay` calls to our contract. This history also has past payments, while the contract's events are only kept for about 7 days.
+2. `public/tester-results.js` checks these with the data that the contract saved. If the contract knows a payment that is not in the history yet, the totals include it, and the page says that the list is not complete.
+3. If something cannot load, or the history is more than about 2 minutes old, the page shows "-" and a message. It never shows a part of the numbers.
+
+**Tester page or student dashboard?** Invoices on the lists in `public/tester-config.js` belong to the `/pay` page. Every other invoice in the contract counts as **Student dashboard**. New dashboard invoices are counted automatically, and no list of them is saved in our public repository.
+
+**Automated tests are not counted.** Their wallets are in `notPeople` in `public/tester-config.js`. **If a new automated test really pays on Testnet, add its wallet there**, or it will be counted.
+
+**Privacy.** The list shows only the date, a short wallet address, the amount, the page and a link to Stellar Expert. As on every blockchain, that link shows the full wallet address and the contract's `PL-` ID, but never a name, an email or our own invoice number.
+
+"Wallets paid" is not proof of different people, because one person can use many wallets.
+
 ## Who uses which demo account
 
 The contract is shared by every computer and the live website. An invoice that was paid on one computer is therefore paid everywhere. So every use has its own accounts, all with the password `Demo123!` and with 5 USD invoices:
