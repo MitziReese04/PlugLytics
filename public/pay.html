@@ -6,7 +6,7 @@
   <meta name="description" content="Try a sample PlugLytics tuition payment on Stellar Testnet with free test money.">
   <title>Try a test payment | PlugLytics</title>
   <link rel="stylesheet" href="./styles.css?v=14">
-  <link rel="stylesheet" href="./tester.css?v=2">
+  <link rel="stylesheet" href="./tester.css?v=3">
   <script src="./analytics.js?v=1" defer></script>
 </head>
 <body class="marketing-page tester-page">
@@ -142,10 +142,14 @@
         <p class="kicker">From the contract</p>
         <h2>Live Testnet results</h2>
         <div class="tester-numbers">
-          <p><strong id="resultWallets">...</strong><span>different wallets paid</span></p>
-          <p><strong id="resultPayments">...</strong><span>successful payments</span></p>
+          <p><strong id="resultWallets">...</strong><span>Wallets paid</span></p>
+          <p><strong id="resultPayments">...</strong><span>Successful payments</span></p>
         </div>
-        <p class="tester-note">Includes testers and the PlugLytics team.</p>
+        <p class="tester-note">All test payments made with our contract pages.</p>
+        <div id="resultNewest" hidden>
+          <h3>Newest payments</h3>
+          <ol class="tester-paid" id="resultList"></ol>
+        </div>
         <div class="tester-actions">
           <button class="tester-button light" id="resultButton" type="button">Update numbers</button>
           <a class="tester-link" id="contractLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">See the contract on Stellar Expert</a>
@@ -163,7 +167,7 @@
   <script src="./tester-phone.js?v=2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
-  <script src="./tester-config.js?v=2"></script>
+  <script src="./tester-config.js?v=3"></script>
   <script src="./tester-messages.js?v=1"></script>
   <script src="./tester-app.js?v=1"></script>
   <script src="./tester-wallet.js?v=1"></script>
@@ -173,6 +177,7 @@
   <script src="./tester-pick.js?v=1"></script>
   <script src="./tester-pay.js?v=2"></script>
   <script src="./tester-success.js?v=1"></script>
-  <script src="./tester-results.js?v=2"></script>
+  <script src="./tester-history.js?v=1"></script>
+  <script src="./tester-results.js?v=3"></script>
 </body>
 </html>

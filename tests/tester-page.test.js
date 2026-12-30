@@ -41,6 +41,12 @@ describe("tester page", () => {
     expect(html).toContain('Use only the "Get free test XLM" button on this page.');
   });
 
+  test("the results box does not call everyone a tester, and has a list of the newest payments", () => {
+    const box = html.slice(html.indexOf('id="results"'), html.indexOf("</section>", html.indexOf('id="results"')));
+    for (const text of ["Wallets paid", "Successful payments", "All test payments made with our contract pages.", 'id="resultList"']) expect(box).toContain(text);
+    expect(box).not.toMatch(/testers|team/i);
+  });
+
   test("tells people on phones to use a laptop", () => {
     expect(html).toContain("Please open this link on a laptop.");
     expect(html).toContain("tester-phone.js");

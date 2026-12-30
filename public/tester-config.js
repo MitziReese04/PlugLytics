@@ -3,13 +3,26 @@
 (function (root) {
   const config = {
     // Not real people, so never counted: our admin, treasury and student test wallets,
-    // and the throwaway wallets of our automatic browser tests.
+    // and the throwaway wallets of our automatic tests (docs/week1-notes.md, docs/week2-evidence.md).
+    // An automatic test that really pays must use one of these wallets, or add its own here.
     notPeople: [
       "GDFLVPMHEQ6EMBCINJ4LAXKJVZDE3BBVB5E4JBN3CJS2I6VPH24AXQNU",
       "GBGZAJT6GAUVQF7ETEDETDVYZYLUTQI33YNXWFBHINU67ARJHJO6DWYV",
       "GAYXRELVPK2NJEMXVU7H2HEWESZFHZJNS2TWPUJ7GN2RDDEBDADXIEQH",
       "GCSYK43O2QF3QYL35QVKAA5NENTYCIMIEKJMFENGXXQUW52BGL7RKHPU",
       "GBRXB32ZKXRHIZJ42VEE6NHXBDBENCCIXTNM5SRGFYTZQEFYVLUHK2XI",
+      // December 23, 2026: test of the public link.
+      "GC2VCYFWASXGIOFZT3UUH2M4KI2BZSW5FFUY3EAZVT5EPAKIZ3VADSKC",
+      "GC3TWGJPXQOKOBMSEPG6ZQRDA6S67S2RORSQEFEREMH7WXIC6JSXIZZW",
+      "GD6FWT3KAIPRPUGXRE3Q3XKZUBNSXFCPQLCDGWSYXUAQADTUPVZJODL7",
+      "GDOOFWUSMDVQXRCNL3VKYBA57YJOQE4LU3X5T2LQLA5MRYY4UWUAN4XL",
+      // December 28, 2026: tests of the student dashboard, the watcher and the QR code.
+      "GDFZ7KB55QMMOPEH4DYVTCIPVP6G2DYTZN3JJ6PJPXAWCXL5AGLCVY4X",
+      "GD7E2CPG6XMEGMEOIGQ6TIPXQQ4Z46WS2LICHYPUTYUDPBHJGO6ECXGX",
+      "GCJYDVGX3X5HDV4DE5LGS7DX4IKHC53BASTS6QUXXMMVN6ZZFEJRZNCE",
+      "GB22IHBY7IBT6LY76YTP7KEV3Y3FPNREVEZB5VFBX6VRNZQEJNJ7AEDY",
+      "GDDQ6SBZNJ263TCV2XDWQCH57KECIOYRBUBUPQ4UKAICMEPNASHSJQC7",
+      "GAHZBIICQIUTGJRVVT7HXVYBAT65TVG3HOYINFPXKLRTDTYD427K22OP",
     ],
 
     // Private links: one invoice for each tester. Never given out by the public link.
@@ -33,8 +46,11 @@
 
     contractId: "CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK",
     xlmAssetId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    usdcAssetId: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    treasury: "GBGZAJT6GAUVQF7ETEDETDVYZYLUTQI33YNXWFBHINU67ARJHJO6DWYV", // Receives every payment.
     networkPassphrase: "Test SDF Network ; September 2015",
     rpcUrl: "https://soroban-testnet.stellar.org",
+    horizonUrl: "https://horizon-testnet.stellar.org", // The history of Testnet.
     friendbotUrl: "https://friendbot.stellar.org",
     explorerUrl: "https://stellar.expert/explorer/testnet",
   };
