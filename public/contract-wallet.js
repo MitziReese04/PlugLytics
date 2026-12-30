@@ -34,18 +34,21 @@
   }
 
   // Loaded only when somebody connects a wallet, because most visitors never need it.
+  let loading = null;
   function loadKitScript() {
     if (root.StellarWallets) return Promise.resolve(root.StellarWallets);
-    return new Promise((resolve, reject) => {
+    loading = loading || new Promise((resolve, reject) => {
       const script = root.document.createElement("script");
-      script.src = "./vendor/stellar-wallets-kit.js?v=2";
+      script.src = "./vendor/stellar-wallets-kit.js?v=3";
       script.onload = () => resolve(root.StellarWallets);
       script.onerror = () => {
         script.remove(); // So a second click can try again.
+        loading = null;
         reject(new WalletError("KIT_MISSING"));
       };
       root.document.head.appendChild(script);
     });
+    return loading;
   }
 
   // Stellar's own service gives every new Testnet wallet free test money, once.
