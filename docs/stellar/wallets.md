@@ -15,12 +15,12 @@ In the student guide, both go through Stellar Wallets Kit. The **More wallets** 
 
 ## Our tests with real wallets
 
-A team member did these tests on December 31, 2026, in the student guide on our own computer. No payment was made.
+A team member did these tests on December 31, 2026, in the student guide on our own computer.
 
 | Wallet | Browser | Result |
 | --- | --- | --- |
-| **Varial**, through Stellar Wallets Kit | Firefox | Connected. The page said "Connected, and on Testnet." We only connected it. We did not pay |
-| **Hana** | Edge | Not safe for our test. It has only two network choices, "Mainnet" and "BTP testnet". After a click on **Connect with Hana**, it said that continuing would connect to Mainnet. We stopped there |
+| **Varial**, through Stellar Wallets Kit | Firefox | Connected and paid. The page said "Connected, and on Testnet." Then we paid 12.5 test XLM ([transaction](https://stellar.expert/explorer/testnet/tx/bf85d7f3d6f227ecc63bb4c201344a7330a13457418499b47cd5de0a6dd206fc), [screenshot](../week2-screenshots/wallet-paid.png)) |
+| **Hana** | Edge | Not safe for our test. It has only two network choices, "Mainnet" and "BTP testnet". After a click on **Connect with Hana**, it said that continuing would connect to Mainnet. We stopped there, and did not pay |
 
 ## Why we do not show Hana to students
 
