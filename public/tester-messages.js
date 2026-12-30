@@ -35,6 +35,9 @@
     ALBEDO_REFUSED: "You refused the request in Albedo. That is okay. Click the button again when you are ready.",
     ALBEDO_ERROR: "Albedo did not answer correctly. Click the button again.",
     ALBEDO_FAUCET_USED: "This wallet already got its free test XLM. If it is not enough, create a new account in Albedo and connect that one.",
+    OTHER_WALLET_ERROR: "Your wallet did not answer correctly. Open it, unlock it with your password, then try again.",
+    OTHER_FAUCET_USED: "This wallet already got its free test XLM. If it is not enough, create a new account in your wallet and connect that one.",
+    NOT_FOR_TESTNET: `Your wallet did not sign this payment for Testnet, so we did not send it. ${SAFE} Open your wallet, choose Testnet, then try again.`,
     UNEXPECTED: "Something went wrong. Reload the page and try again. If it happens again, tell the PlugLytics team.",
   };
 

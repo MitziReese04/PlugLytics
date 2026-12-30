@@ -79,6 +79,7 @@
   const inAlbedo = (answer) => answer.catch((error) => { throw new TesterError(CODES[error.code] || "ALBEDO_ERROR", error); });
   const albedoWallet = {
     isAlbedo: true, // Its window may only open directly after a tap (see tester-pay.js).
+    faucetUsed: "ALBEDO_FAUCET_USED",
     checkBeforePaying: async () => {}, // It has no network to check. We always ask it to sign for Testnet.
     sign: (transactionXdr) => inAlbedo(albedo.sign(transactionXdr, app.state.address)),
   };

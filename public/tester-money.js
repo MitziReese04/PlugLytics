@@ -45,7 +45,7 @@
     try {
       await app.stellar.getFreeXlm(app.state.address);
     } catch (error) {
-      if (error.code === "FAUCET_USED" && app.wallet.isAlbedo) throw new TesterError("ALBEDO_FAUCET_USED", error.detail);
+      if (error.code === "FAUCET_USED" && app.wallet.faucetUsed) throw new TesterError(app.wallet.faucetUsed, error.detail);
       throw error;
     }
     await refreshBalance();
