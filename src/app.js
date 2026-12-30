@@ -45,7 +45,7 @@ app.use(helmet({
 app.use("/public/pay.html", helmet.contentSecurityPolicy({
   directives: {
     ...contentSecurityPolicy,
-    "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.friendbotUrl],
+    "connect-src": ["'self'", testerConfig.rpcUrl, testerConfig.horizonUrl, testerConfig.friendbotUrl],
   },
 }));
 // The dashboard may contact only the service that gives free test XLM, and WalletConnect's relay
