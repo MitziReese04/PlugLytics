@@ -1,27 +1,54 @@
 # Week 2 evidence: contract payments and watcher
 
-> **Draft (December 29, 2026).** Still missing: a payment from a real phone, a payment with a real person's wallet, and the merged pull request.
+Updated on December 31, 2026.
 
 Everything here happened on Stellar **Testnet**, with no real money. Testnet is erased a few times a year, so the links will stop working.
 
-## What the SOW asks for
+## What the SOW asks for, and where the proof is
 
-| Item | Status |
+| Item | Status | Proof |
+| --- | --- | --- |
+| Wallet payments: one in XLM and one in USDC, through the contract | Done, with real wallets and with test wallets | [Our team's payments](#our-teams-own-payments-with-real-wallets) and [test payments](#test-payments-signed-by-a-program) |
+| One payment from a phone | Done with Albedo, on a real phone. This was not a SEP-7 payment | [Transaction f7439338](#our-teams-own-payments-with-real-wallets). No screenshot yet |
+| Payment link and QR code (SEP-7) | Built, and tested with a simulated phone. **No payment with a real phone wallet** | [4 test payments](#test-payments-signed-by-a-program), [qr-code.png](./week2-screenshots/qr-code.png), and the [blocker](#blocker-sep-7-on-a-real-phone) |
+| An admin registers invoices | Done | [Registrations](#invoices-registered-by-the-admin). No screenshot of the admin page yet |
+| Watcher log | Done | [Watcher log](#watcher-log) |
+| Restart | Done | [Watcher log](#watcher-log): the payment made while the server was off |
+| Duplicate replay: the same events read again | Done | [Watcher log](#watcher-log): nothing was counted twice |
+| Webhook | Tested on a computer: 2 payments, 2 webhooks. Not sent by the Vercel website ([why](./stellar/contract-payments.md#paid-automatically-the-watcher)) | The [two payments](#test-payments-signed-by-a-program) and automated tests. **We did not save the receiver's log** |
+| Memo payment as a backup | Works. The payment on Testnet is from before Week 2 | [Memo payment](#memo-payment-the-backup) and automated tests. **No new memo payment was made in Week 2** |
+| Merged pull request with tests | Done | [Pull requests](#pull-requests) and [test results](#test-results) |
+
+## Blocker: SEP-7 on a real phone
+
+| | |
 | --- | --- |
-| At least one XLM payment through the contract, confirmed automatically | Done with test wallets |
-| At least one USDC payment through the contract, confirmed automatically | Done with test wallets |
-| One payment from a mobile wallet | **Not done yet** |
-| Confirmed once each, also after a restart | Done, see the log below |
-| Payment link and QR code (SEP-7) | Built. No phone wallet that we found can sign it yet ([details](./stellar/contract-payments.md#with-another-phone-wallet)) |
-| Albedo, a wallet for phone browsers without an app | Built and tested on a computer at phone size. **Not tested on a real phone yet** ([details](./stellar/contract-payments.md#with-albedo-for-phones)) |
-| Memo payments still work as a fallback | Covered by automated tests |
-| Merged pull request with tests | **Not done yet** |
+| What works | The payment link and the QR code are built. We tested them with a simulated phone: a computer program that read the code, signed the payment and sent it |
+| Blocker | We have not found a phone wallet that can pay a contract invoice with this link or QR code yet. The Varial app cannot open these links yet ([request #709](https://github.com/stellar/freighter-mobile/issues/709), checked on December 29, 2026) |
+| Impact | Students on a phone use Albedo instead. Albedo is a wallet website, and it is not a SEP-7 payment. On a laptop, the QR code stays as a small link under **Pay with Stellar**, with a note that most phone wallets cannot scan it yet |
+| Next step | Check again later if a phone wallet can do it |
 
 ## Payments
 
-Contract: [CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK](https://stellar.expert/explorer/testnet/contract/CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK). We read every payment back from Testnet: all 12 succeeded, without a memo. The network fee was about 0.012 test XLM each. The times are from December 28, 2026 (UTC).
+Contract: [CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK](https://stellar.expert/explorer/testnet/contract/CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK). We read every payment below back from Testnet. All succeeded, without a memo.
 
-These are our own tests. A program signed them with test wallets. They are not testers, and "simulated phone" is not a real phone.
+### Our team's own payments, with real wallets
+
+**These 3 payments are from our own team. They are not testers.** We checked them again on December 31, 2026.
+
+| Transaction | Amount | Network fee | Ledger | Date and time (UTC) | How |
+| --- | --- | --- | --- | --- | --- |
+| [5c1dc437...](https://stellar.expert/explorer/testnet/tx/5c1dc437fa5001a2f98dbf921c69a3a4257f404b8175b9b5999aa38042ed2e5a) | 5 USDC | 0.0114898 XLM | 6496887 | 2026-12-29 01:34:56 | Real wallet |
+| [f7439338...](https://stellar.expert/explorer/testnet/tx/f743933889c34d7d0bed114662abffa4c99c8d780defd8e78a4256af6ef3688e) | 12.5 XLM | 0.0118349 XLM | 6524032 | 2026-12-30 15:17:02 | Real phone, with Albedo |
+| [6f7a8047...](https://stellar.expert/explorer/testnet/tx/6f7a8047669b9adda4e72f70dda06531f61e01ad6a21b3b7d9bd91b9041d05ed) | 12.5 XLM | 0.0118337 XLM | 6524349 | 2026-12-30 15:43:27 | Laptop, with a real wallet |
+
+Testnet proves the amount, the fee, the date and the wallet address. It does not show the device or the wallet app: that part is what our team reports.
+
+**The phone payment was not made on the live website.** The website ran on a team member's computer (`npm start`), and the phone opened it through VS Code port forwarding. It was the version of the `albedo-phone-payment` branch, before pull request #12 was merged.
+
+### Test payments, signed by a program
+
+These 12 are our own tests from December 28, 2026 (times in UTC). A program signed them with test wallets. They are not testers, and "simulated phone" is not a real phone. The network fee was about 0.012 test XLM each.
 
 | Transaction | Amount | Ledger | Time | Test |
 | --- | --- | --- | --- | --- |
@@ -38,9 +65,28 @@ These are our own tests. A program signed them with test wallets. They are not t
 | [b44d67cc...](https://stellar.expert/explorer/testnet/tx/b44d67cc24f7356808b8379f9a66c5c376f34505a9bc54508afb9a343abb78d4) | 12.5 XLM | 6492130 | 18:58:31 | QR code (SEP-7), simulated phone |
 | [befbe6bb...](https://stellar.expert/explorer/testnet/tx/befbe6bb1c09d7aac1b97cd8b39730baef78455bcf319cbff56a5adc201a88ec) | 12.5 XLM | 6492146 | 18:59:51 | QR code (SEP-7), simulated phone |
 
-## Tester invoices registered
+### Memo payment, the backup
 
-**These are not payments.** On December 29, 2026 (about 01:15 UTC), we registered 30 invoices for testers in the contract, 12.5 XLM each, so they are ready to be paid.
+This is the older way to pay, without our contract. It is from November 22, 2026, before Week 2.
+
+| Transaction | Amount | Ledger | Time (UTC) |
+| --- | --- | --- | --- |
+| [4dbc3ad9...](https://stellar.expert/explorer/testnet/tx/4dbc3ad9bbc828a68ae34ece5b3c573738e26a37e855662230af13ffc936f74d) | 125 XLM, with a memo | 5866914 | 14:36:51 |
+
+In Week 2, automated tests check that memo payments still work for invoices that are not in the contract, and are refused for invoices that are (`tests/contract-routes.test.js`).
+
+## Invoices registered by the admin
+
+**These are not payments.** All were signed by the admin wallet, on December 29, 2026.
+
+**One by one.** These two were registered before we had a script. Testnet shows the admin wallet, but not that the admin page was used, and we have no screenshot of it.
+
+| Transaction | Invoice amount | Network fee | Time (UTC) |
+| --- | --- | --- | --- |
+| [84a25519...](https://stellar.expert/explorer/testnet/tx/84a255191c883269c670b99151e202fe77fbe281b798163583ea0049a57876e0) | 12.5 XLM | 0.0242148 XLM | 00:45:26 |
+| [72b0f93c...](https://stellar.expert/explorer/testnet/tx/72b0f93c6a3421de074d5bb811985b14ed2f7295d3a5a53cdc77c305336c9860) | 5 USDC | 0.0242149 XLM | 00:47:06 |
+
+**30 at once, with our script.** At about 01:15 UTC we registered 30 invoices for testers, 12.5 XLM each, so they are ready to be paid.
 
 | Item | Result |
 | --- | --- |
@@ -81,13 +127,29 @@ PlugLytics API listening on http://localhost:3100
 
 **Webhooks.** In that first run, our test webhook address was not set up correctly, so it received nothing. We fixed the test and ran it again with two payments: the receiver got 2 webhooks, one for each.
 
+## Pull requests
+
+All are merged into `main`. The dates are in Philippine time.
+
+| Pull request | Branch | Merged |
+| --- | --- | --- |
+| [#9](https://github.com/MitziReese04/PlugLytics/pull/9) | `week2-contract-payments` | December 29, 2026 |
+| [#10](https://github.com/MitziReese04/PlugLytics/pull/10) | `fix-live-invoices` | December 29, 2026 |
+| [#11](https://github.com/MitziReese04/PlugLytics/pull/11) | `register-tester-invoices` | December 29, 2026 |
+| [#12](https://github.com/MitziReese04/PlugLytics/pull/12) | `albedo-phone-payment` | December 30, 2026 |
+| [#13](https://github.com/MitziReese04/PlugLytics/pull/13) | `live-results-dashboard` | December 30, 2026 |
+| [#14](https://github.com/MitziReese04/PlugLytics/pull/14) | `one-smooth-path` | December 31, 2026 |
+
+On December 31, 2026 we checked the live website: contract payments are turned on, the step-by-step guide opens, and the **Student** button finds an unpaid invoice in the contract. We did not make a payment in this check.
+
 ## Test results
 
-| Tests | Result (December 29, 2026) |
+| Tests | Result (December 31, 2026) |
 | --- | --- |
-| Website (`npm test`) | 733 passed, 0 failed |
+| Website (`npm test`) | 844 passed, 0 failed |
 | Contract (`cargo test`) | 61 passed, 0 failed. The contract did not change in Week 2 |
 | VS Code extension | Passed |
+| GitHub Actions on `main`, after pull request #14 | Passed (website and extension tests) |
 
 We also tested in Microsoft Edge: paying, the QR code in light and dark mode, the admin's finance totals, and the invoice list at 320, 390, 640 and 768 pixels wide.
 
@@ -108,8 +170,8 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 | [live-results-phone.png](./week2-screenshots/live-results-phone.png) | The same on a phone-sized screen |
 | [live-results-error.png](./week2-screenshots/live-results-error.png) | The message when the numbers cannot load |
 
-The Albedo screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent.
+The Albedo screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent. They are not from the real phone payment above.
 
 On December 31, 2026 we covered the invoice number and the `PL-` ID in four of these pictures, for privacy.
 
-Still to add: screenshots with a real wallet and a real phone.
+Still to add: screenshots with a real wallet, a real phone, and the admin page.
