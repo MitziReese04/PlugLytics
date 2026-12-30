@@ -47,6 +47,12 @@ describe("tester page", () => {
     expect(box).not.toMatch(/testers|team/i);
   });
 
+  test("the list of payments starts short, with a Show more button in our own style", () => {
+    const button = /<button[^>]* id="resultMore"[^>]*>Show more<\/button>/.exec(html);
+    expect(button[0]).toMatch(/class="tester-button light small"/);
+    expect(button[0]).toMatch(/aria-controls="resultList" aria-expanded="false"/);
+  });
+
   test("tells people on phones to use a laptop", () => {
     expect(html).toContain("Please open this link on a laptop.");
     expect(html).toContain("tester-phone.js");

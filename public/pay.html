@@ -6,7 +6,7 @@
   <meta name="description" content="Try a sample PlugLytics tuition payment on Stellar Testnet with free test money.">
   <title>Try a test payment | PlugLytics</title>
   <link rel="stylesheet" href="./styles.css?v=14">
-  <link rel="stylesheet" href="./tester.css?v=3">
+  <link rel="stylesheet" href="./tester.css?v=4">
   <script src="./analytics.js?v=1" defer></script>
 </head>
 <body class="marketing-page tester-page">
@@ -49,7 +49,21 @@
 
       <ol class="tester-steps" id="steps">
         <li class="tester-step" id="stepInstall">
-          <h2>Install the Varial (Freighter) wallet</h2>
+          <h2 id="installHeading">Install the Varial (Freighter) wallet</h2>
+          <div id="haveWallet" class="tester-skip" hidden>
+            <p>Do you already have a wallet? You can skip this step.</p>
+            <div class="tester-actions"><button class="tester-button light" id="haveWalletButton" type="button">I already have a wallet</button></div>
+          </div>
+          <div id="albedoPhoneInstall" hidden>
+            <p><strong>Albedo</strong> is a wallet that opens as a website. You do not need to install an app.</p>
+            <ol class="tester-substeps">
+              <li>Tap <strong>Connect with Albedo</strong> in step 2. Albedo opens in a new window.</li>
+              <li>Create a <strong>new</strong> account just for this test, and choose a password.</li>
+              <li>Write your recovery phrase on paper. Do not show it to anyone.</li>
+              <li>Allow Albedo to share your public address. If it asks, type your password again. Then you come back to this page.</li>
+            </ol>
+          </div>
+          <div id="varialInstall">
           <p><strong>Varial</strong> is the new name of <strong>Freighter</strong>. In Firefox, it is still called Freighter. Both names mean the same wallet. Please use a laptop with Chrome, Edge, Brave or Firefox.</p>
           <ol class="tester-substeps">
             <li>Click a button below and add the extension to your browser.</li>
@@ -69,12 +83,18 @@
             <li>Choose <strong>Test Net</strong>.</li>
             <li>Come back here and reload this page.</li>
           </ol>
+          </div>
+          <div id="albedoLaptopInstall" hidden>
+            <h3>Or use Albedo</h3>
+            <p><strong>Albedo</strong> is a wallet that opens as a website, so you do not need to install anything. Skip the steps above, and click <strong>Connect with Albedo</strong> in step 2.</p>
+          </div>
         </li>
 
         <li class="tester-step" id="stepConnect">
           <h2>Connect your wallet</h2>
           <p>This lets the page see your public address. It cannot take money without your approval.</p>
           <div class="tester-actions"><button class="tester-button" id="connectButton" type="button">Connect my wallet</button></div>
+          <div class="tester-actions" id="albedoConnect" hidden><button class="tester-button" id="albedoButton" type="button">Connect with Albedo</button></div>
           <p class="tester-fact" id="walletInfo" hidden><span>Your public address</span><code id="walletAddress"></code></p>
           <p class="tester-message" id="walletMessage" role="status" hidden></p>
         </li>
@@ -129,6 +149,15 @@
             <a class="tester-button light" id="successLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">View on Stellar Expert</a>
           </div>
           <p class="tester-message" id="copyMessage" role="status" hidden></p>
+          <div id="studentSuccess" hidden>
+            <p class="tester-fact"><span>Your public wallet address</span><code id="paidWallet"></code></p>
+            <div class="tester-actions">
+              <button class="tester-button light" id="copyWalletButton" type="button">Copy the address</button>
+              <a class="tester-button" href="https://forms.gle/kfyND5cQxQc4zpJ29" target="_blank" rel="noopener noreferrer">Give feedback</a>
+              <a class="tester-button light" href="./dashboard.html#paymentsSection">Back to my payments</a>
+            </div>
+            <p class="tester-message" id="copyWalletMessage" role="status" hidden></p>
+          </div>
         </li>
 
         <li class="tester-step" id="stepFeedback">
@@ -149,6 +178,7 @@
         <div id="resultNewest" hidden>
           <h3>Newest payments</h3>
           <ol class="tester-paid" id="resultList"></ol>
+          <button class="tester-button light small" id="resultMore" type="button" aria-controls="resultList" aria-expanded="false" hidden>Show more</button>
         </div>
         <div class="tester-actions">
           <button class="tester-button light" id="resultButton" type="button">Update numbers</button>
@@ -164,20 +194,23 @@
     <span>Test payments run on Stellar Testnet only.</span>
     <a href="#top">Back to top</a>
   </footer>
-  <script src="./tester-phone.js?v=2"></script>
+  <script src="./tester-phone.js?v=3"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
-  <script src="./tester-config.js?v=3"></script>
-  <script src="./tester-messages.js?v=1"></script>
+  <script src="./tester-config.js?v=4"></script>
+  <script src="./tester-messages.js?v=2"></script>
   <script src="./tester-app.js?v=1"></script>
-  <script src="./tester-wallet.js?v=1"></script>
+  <script src="./tester-wallet.js?v=2"></script>
+  <script src="./contract-wallet.js?v=3"></script>
+  <script src="./contract-albedo.js?v=1"></script>
+  <script src="./tester-student.js?v=1"></script>
   <script src="./tester-stellar.js?v=1"></script>
-  <script src="./tester-money.js?v=1"></script>
+  <script src="./tester-money.js?v=2"></script>
   <script src="./tester-contract.js?v=1"></script>
   <script src="./tester-pick.js?v=1"></script>
-  <script src="./tester-pay.js?v=2"></script>
+  <script src="./tester-pay.js?v=3"></script>
   <script src="./tester-success.js?v=1"></script>
   <script src="./tester-history.js?v=1"></script>
-  <script src="./tester-results.js?v=3"></script>
+  <script src="./tester-results.js?v=4"></script>
 </body>
 </html>

@@ -26,6 +26,15 @@
     PAYMENT_FAILED: "The payment failed on Stellar Testnet. The invoice was not paid, but a small network fee in test XLM may have been used. Please try again.",
     RESULT_UNKNOWN: "We sent your payment, but we do not know the result yet. Do not pay again. Click \"Check again\" in a moment.",
     LIBRARY_MISSING: "A part of this page did not load. Turn off your ad blocker for this page, then reload it.",
+    // Only in the student guide.
+    SIGN_IN_FIRST: "Please sign in first. Open the dashboard, click Student, then click \"Pay with Stellar\" in Payments.",
+    NO_STUDENT_INVOICE: "This student has no invoice to pay here. Open the dashboard, and look in Payments.",
+    SERVER_BUSY: `We could not check your invoice right now. ${SAFE} Wait a moment, then try again.`,
+    ALBEDO_BLOCKED: "Your browser blocked the Albedo window. Allow pop-ups for this website, then try again. If you opened this page inside another app, open it in Chrome or Safari.",
+    ALBEDO_CLOSED: "You closed the Albedo window. That is okay. Click the button again when you are ready.",
+    ALBEDO_REFUSED: "You refused the request in Albedo. That is okay. Click the button again when you are ready.",
+    ALBEDO_ERROR: "Albedo did not answer correctly. Click the button again.",
+    ALBEDO_FAUCET_USED: "This wallet already got its free test XLM. If it is not enough, create a new account in Albedo and connect that one.",
     UNEXPECTED: "Something went wrong. Reload the page and try again. If it happens again, tell the PlugLytics team.",
   };
 

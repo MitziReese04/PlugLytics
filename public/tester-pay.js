@@ -1,5 +1,6 @@
 // Step 4: find or choose the invoice, show the amount and fee, and pay it.
 // A private link has an invoice ID. The public link has none, so we choose a free invoice.
+// The student guide pays the student's own invoice (tester-student.js).
 (function () {
   const app = window.TesterApp;
   const { TesterError } = window.TesterMessages;
@@ -8,7 +9,8 @@
   const { allInvoiceIds, isFree, hasTested, pickInvoice } = window.TesterPick;
   const config = window.TesterConfig;
   const fromLink = new URLSearchParams(window.location.search).get("invoice");
-  const isPublic = !fromLink;
+  const { student } = app;
+  const isPublic = !fromLink && !student;
   const contract = app.stellar && createContract(window.StellarSdk, config, window.TesterMessages, app.stellar.server);
   app.contract = contract;
   let shown = null; // The payment whose amount and fee are on the screen.
@@ -16,6 +18,10 @@
   let priceRequest = 0;
   const TAKEN = "Someone else just paid that invoice, so we chose another one for you. No money was taken. Check the amount and fee, then click the pay button.";
   const LOST = "Someone else paid that invoice first. You did not pay for it, but a small network fee in test XLM may have been used. We chose another one for you. Check the amount and fee, then click the pay button.";
+  const NONE_LEFT = "All test invoices are used. Thank you! Please message the PlugLytics team.";
+  const OTHER_STUDENT = "Someone else just paid that invoice, so we gave you another demo student. No money was taken. Check the amount and fee, then click the pay button.";
+  const LOST_STUDENT = "Someone else paid that invoice first. You did not pay for it, but a small network fee in test XLM may have been used. We gave you another demo student. Check the amount and fee, then click the pay button.";
+  const PREPARED_FOR_MS = 240000; // Albedo signs what is on the screen, so it must have at least 4 of its 5 minutes left.
   const skipped = new Set(); // Public link: invoices we lost to someone else.
 
   function showInvoice(invoice) {
@@ -55,7 +61,7 @@
     }
     hideInvoice();
     if (tested) app.say("payMessage", "You already tested this. Thank you!", "good");
-    else app.say("payMessage", "All test invoices are used. Thank you! Please message the PlugLytics team.");
+    else app.say("payMessage", NONE_LEFT);
     return false;
   }
 
@@ -68,6 +74,37 @@
     if (!free) skipped.add(id);
     await showPrice(note);
     return false;
+  }
+
+  // Student guide only: shows the student's own invoice, or another student's when it was lost.
+  async function loadStudentInvoice(getId, note = "") {
+    priceRequest += 1; // Anything older may not write on the screen anymore.
+    hideInvoice();
+    shown = null;
+    app.show("payArea", false);
+    app.show("priceButton", false);
+    app.say("payMessage", "Looking for your invoice...");
+    try {
+      if (!contract) throw new TesterError("LIBRARY_MISSING");
+      const id = await getId();
+      if (id === null) return app.say("payMessage", NONE_LEFT);
+      const invoice = await contract.getInvoice(id);
+      if (!invoice) throw new TesterError("NO_STUDENT_INVOICE");
+      showInvoice(invoice);
+    } catch (error) {
+      app.fail("payMessage", error);
+      app.show("priceButton", true);
+      return undefined;
+    }
+    return showPrice(note);
+  }
+
+  // Student guide only: did someone else pay our invoice while we were busy? Then we get another.
+  async function studentLost(id, note = OTHER_STUDENT) {
+    const invoice = await contract.getInvoice(id);
+    if (!invoice || invoice.remaining > 0n || whoPaid(invoice, app.state.address) === "me") return false;
+    await loadStudentInvoice(student.getAnother, note);
+    return true;
   }
 
   // Public link only: the contract or the network says someone else was first.
@@ -84,6 +121,7 @@
     if (isPublic && !(await chooseInvoice(request))) return;
     const { invoice, address } = app.state;
     if (!invoice) return;
+    if (student && invoice.remaining <= 0n && whoPaid(invoice, address) === "someone else") return loadStudentInvoice(student.getAnother, OTHER_STUDENT);
     const problem = paymentProblem(invoice, address);
     if (problem) {
       const payer = problem === "ALREADY_PAID" ? whoPaid(invoice, address) : null;
@@ -110,6 +148,7 @@
         skipped.add(invoice.id);
         return showPrice(TAKEN);
       }
+      if (student && error.code === "ALREADY_PAID" && await studentLost(invoice.id)) return;
       app.fail("payMessage", error);
       app.show("priceButton", true);
     }
@@ -136,6 +175,7 @@
   async function pay() {
     if (!shown || sent) return;
     const before = shown;
+    if (app.wallet.isAlbedo) return payWithAlbedo(before);
     await app.wallet.checkBeforePaying();
     // Check everything again, because the page may have been open for a long time.
     if (isPublic && !(await stillOurs(before.invoiceId))) return;
@@ -153,8 +193,26 @@
     const signedXdr = await app.wallet.sign(payment.transaction.toXDR());
     // Approving can take minutes. If someone else paid meanwhile, we do not send this payment.
     if (isPublic && !(await stillOurs(invoice.id))) return;
+    if (student && await studentLost(invoice.id)) return;
+    await sendSigned(payment, signedXdr, invoice.id);
+  }
+
+  // A browser opens Albedo's window only directly after a tap. So nothing may wait before we ask
+  // Albedo to sign, and everything is checked again after it, before we send.
+  async function payWithAlbedo(before) {
+    if (Number(before.transaction.timeBounds.maxTime) * 1000 - Date.now() < PREPARED_FOR_MS) {
+      return showPrice("We checked the amount and fee again. Please click the pay button now.");
+    }
+    const signing = app.wallet.sign(before.transaction.toXDR());
+    app.say("payMessage", "Now look at the Albedo window, and approve the payment.");
+    const signedXdr = await signing;
+    if (await studentLost(before.invoiceId)) return undefined;
+    return sendSigned(before, signedXdr, before.invoiceId);
+  }
+
+  async function sendSigned(payment, signedXdr, invoiceId) {
     app.say("payMessage", "Sending your payment. This can take a minute. Please keep this page open.");
-    sent = { ...(await contract.send(payment, signedXdr)), invoiceId: invoice.id };
+    sent = { ...(await contract.send(payment, signedXdr)), invoiceId };
     await finish();
   }
 
@@ -173,6 +231,7 @@
         sent = null;
         // Two people can pay at the very same moment. The contract accepts only the first.
         if (isPublic && error.code === "PAYMENT_FAILED" && !(await stillOurs(invoiceId, LOST))) return;
+        if (student && error.code === "PAYMENT_FAILED" && await studentLost(invoiceId, LOST_STUDENT)) return;
       }
       throw error;
     }
@@ -189,7 +248,7 @@
     app.$("invoiceButton").click();
   });
   app.onClick("invoiceButton", "payMessage", "Looking...", findInvoice);
-  app.onClick("priceButton", "payMessage", "Checking...", () => showPrice());
+  app.onClick("priceButton", "payMessage", "Checking...", () => (student && !app.state.invoice ? loadStudentInvoice(student.getInvoiceId) : showPrice()));
   app.onClick("payButton", "payMessage", "Please wait...", async () => {
     try {
       await pay();
@@ -204,7 +263,11 @@
   app.on("balance", () => showPrice());
   app.on("paid", app.refreshBalance);
 
-  if (isPublic) {
+  if (student) {
+    app.show("invoiceForm", false);
+    app.text("payIntro", "This is your own student invoice. You do not need to type anything.");
+    loadStudentInvoice(student.getInvoiceId);
+  } else if (isPublic) {
     app.show("invoiceForm", false);
     app.text("payIntro", "We chose a free test invoice for you. You do not need to type anything.");
     showPrice();
