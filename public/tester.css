@@ -35,6 +35,7 @@
 .tester-page .tester-button.light:hover { background: #eef3f4; }
 .tester-page .tester-button:disabled { opacity: .65; cursor: wait; }
 .tester-page .tester-button:focus-visible, .tester-form input:focus-visible, .tester-link:focus-visible { outline: 3px solid #287c77; outline-offset: 3px; }
+.tester-page .tester-button.small { min-height: 44px; margin-bottom: 22px; padding: 0 20px; font-size: 16px; }
 .tester-link { color: #1b716c; font-weight: 700; }
 
 .tester-fact { display: grid; gap: 4px; margin: 16px 0 !important; }
@@ -44,6 +45,11 @@
 .tester-message { margin: 16px 0 0 !important; padding: 13px 16px; border-left: 5px solid #56616b; border-radius: 8px; background: #eef3f4; font-weight: 650; }
 .tester-message.good { border-color: #287c77; background: #dff8f5; }
 .tester-message.error { border-color: #c93636; background: #fff0f0; }
+
+/* Only in the student guide. */
+.tester-skip { margin: 0 0 18px; }
+.tester-actions + .tester-actions { margin-top: 14px; }
+#studentSuccess { margin-top: 22px; padding-top: 4px; border-top: 1px solid #dce3e6; }
 
 .tester-caution { padding: 13px 16px; border-left: 5px solid #c98a1b; border-radius: 8px; background: #fff6e0; }
 
@@ -67,7 +73,8 @@
 .tester-results .tester-link { color: #66fcf1; }
 .tester-results .tester-message { color: #0b0c10; }
 .tester-results h3 { margin: 22px 0 10px; color: #fff; font-size: 19px; }
-.tester-paid { display: grid; gap: 10px; margin: 0 0 22px; padding: 0; list-style: none; }
+.tester-paid { display: grid; gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.tester-paid li[hidden] { display: none; }
 .tester-paid li { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 18px; border-radius: 12px; background: #0b0c10; font-size: 15px; line-height: 1.5; }
 .tester-paid li > :nth-child(even) { text-align: right; }
 .tester-paid .tester-link { grid-column: 1 / -1; justify-self: start; padding: 4px 0; }
@@ -80,6 +87,7 @@
   .tester-step { padding: 80px 20px 22px; }
   .tester-step::before { left: 20px; }
   .tester-page .tester-button { width: 100%; }
+  .tester-page .tester-button.small { width: auto; }
   .tester-results { padding: 24px 18px; }
   .tester-paid li { grid-template-columns: 1fr; }
   .tester-paid li > :nth-child(even) { text-align: left; }

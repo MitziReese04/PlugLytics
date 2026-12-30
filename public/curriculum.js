@@ -142,7 +142,7 @@ async function loadCurriculum() {
     }
 
     const user = await getApiData("/auth/me");
-    const curriculum = user.email === "student@pluglytics.local"
+    const curriculum = user.sampleData
       ? await window.PLUGLYTICS_DEMO_DATA.loadCurriculum()
       : await getApiData("/student/curriculum");
     renderCurriculum(curriculum);

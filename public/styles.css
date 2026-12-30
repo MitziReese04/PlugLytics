@@ -476,6 +476,7 @@ main { min-width: 0; }
 .dashboard-page.dark .testnet-badge { border-color: #b7791f; background: #3d2e10; color: #ffd98a; }
 .payments-message { min-height: 0; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
 .payments-message:empty { display: none; }
+.demo-notice { margin: 0 0 18px; padding: 14px 18px; border: 1px solid var(--line, #cbd6da); border-radius: 10px; font-size: 15px; font-weight: 650; }
 .payments-table-wrap { overflow-x: auto; }
 .dashboard-page .invoice-table { margin-top: 8px; }
 .dashboard-page .invoice-table th { color: var(--muted); font-size: 11px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .04em; }

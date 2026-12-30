@@ -12,7 +12,26 @@ Stellar **Testnet** only, no real money. The contract is described in [contracts
 
 The website and the server never see a wallet's secret key.
 
+## One link for testers
+
+Testers need only the website. Everything is on Stellar Testnet.
+
+1. On the sign-in page, **Student** signs the visitor in to a random demo student with an unpaid invoice (`POST /api/v1/auth/demo-student`). The server asks the contract what is unpaid.
+2. In **Payments**, **Pay with Stellar** opens the step-by-step guide.
+3. After paying, the guide shows the public wallet address with a copy button, and the feedback form.
+
+**Which accounts.** Only `student13@` to `student29@` (`src/demoStudents.js`). The visitor cannot choose, so this button can never open another account. When all are paid, a message says so, and the visitor can still look around.
+
+**The guide is the /pay page.** `/public/student-pay.html` is the same file, `pay.html`. `public/tester-student.js` turns on what the student needs: the own invoice, and Albedo. On a phone, step 1 explains only Albedo. On a laptop, all the Varial steps stay.
+
+**Two visitors with the same invoice.** The guide asks the contract again after the wallet signed, and just before it sends. If someone else was faster, nothing is sent, and the visitor gets another demo student. If both pay in the same second, the contract accepts only one. The other loses only a small network fee in test XLM. People with an own account are never moved to another one.
+
+**Sample curriculum and calendar.** The page draws them for these students. Nothing is saved in the database, so the invoices and their `PL-` IDs stay the same (`tests/demo-student.test.js`).
+
 ## How a student pays
+
+An invoice in XLM opens the guide. An invoice in USDC opens the panel in the dashboard, described here.
+
 
 1. In **Payments**, the student clicks **Pay with Stellar** on an own invoice. Students see and pay only their own invoices.
 2. The student connects a wallet: Varial in a laptop's browser, or Albedo on a phone. The page shows the amount, the asset and the estimated network fee.
@@ -37,12 +56,12 @@ A wallet needs a one-time permission (a trustline) before it can hold USDC. When
 
 **Exactly our payment.** With every prepared payment, the server gives the page a proof (`preparedProof`), and the page sends it back with the signed payment. Only our server can make this proof. If a wallet changes anything, also the fee, the proof does not fit and nothing is sent. This is the same for every wallet.
 
-**Security settings, only for the dashboard page** (`src/app.js`):
+**Security settings, only for the dashboard page and the student guide** (`src/app.js`). `/pay` keeps the normal ones:
 
 | Setting | Value | Why |
 | --- | --- | --- |
 | `Cross-Origin-Opener-Policy` | `same-origin-allow-popups` | With the normal value, `same-origin`, Albedo's window stays blank. All other pages keep `same-origin` |
-| `connect-src` | our site and `friendbot.stellar.org` | For the free test XLM. Albedo needs no address here |
+| `connect-src` | our site and `friendbot.stellar.org`. The guide has the same addresses as `/pay` | For the free test XLM. Albedo needs no address here |
 
 **Good to know for developers.** A phone opens a new window only directly after a tap. So `public/contract-albedo.js` loads the wallet file before the tap, and nothing may wait between the tap and the window. A blocked or closed window gives a clear message.
 
@@ -130,7 +149,7 @@ The contract is shared by every computer and the live website. An invoice that w
 | Account | Invoices | For |
 | --- | --- | --- |
 | `student@` | 6 (#2002 to #2007) | Tests on a developer's computer |
-| `student2@` to `student31@` | 2 each | 30 testers: one invoice for XLM, one for USDC |
+| `student2@` to `student31@` | 2 each | 30 testers: one invoice for XLM, one for USDC. The **Student** button gives out only `student13@` to `student29@` |
 | `student32@` | 6 (#2068 to #2073) | The phone test |
 | `student33@` | 6 (#2074 to #2079) | Our own checks on the live website |
 

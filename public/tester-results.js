@@ -5,6 +5,7 @@
 // data then confirms how many times each wallet paid each invoice.
 (function (root) {
   const NEWEST = 10;
+  const SHORT_LIST = 3; // Show more opens the rest.
   const MAX_LEDGERS_BEHIND = 24; // About 2 minutes. An older history is not "live" anymore.
   const IDS_PER_REQUEST = 200;
   const TRIES = 4;
@@ -68,6 +69,7 @@
   const config = root.TesterConfig;
   const { formatXlm } = root.TesterStellar; // USDC has 7 decimals too.
   let newestRun = 0;
+  let open = false; // Stays as the visitor left it when the numbers are updated.
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -95,11 +97,20 @@
     return row;
   }
 
+  function showList() {
+    const rows = [...app.$("resultList").children];
+    rows.forEach((row, index) => { row.hidden = !open && index >= SHORT_LIST; });
+    app.show("resultMore", rows.length > SHORT_LIST);
+    app.text("resultMore", open ? "Show less" : "Show more");
+    app.$("resultMore").setAttribute("aria-expanded", String(open));
+  }
+
   function show(wallets, payments, newest) {
     app.text("resultWallets", wallets);
     app.text("resultPayments", payments);
     app.$("resultList").replaceChildren(...newest.map(showPayment));
     app.show("resultNewest", newest.length > 0);
+    showList();
   }
 
   async function refresh() {
@@ -128,6 +139,10 @@
   }
 
   app.$("contractLink").href = `${config.explorerUrl}/contract/${config.contractId}`;
+  app.$("resultMore").addEventListener("click", () => {
+    open = !open;
+    showList();
+  });
   app.onClick("resultButton", "resultMessage", "Updating...", refresh);
   app.on("paid", refresh);
   refresh();

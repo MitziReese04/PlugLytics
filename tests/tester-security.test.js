@@ -39,15 +39,19 @@ describe("tester page settings", () => {
     for (const name of ["rpcUrl", "horizonUrl", "friendbotUrl", "explorerUrl"]) expect(config[name]).toMatch(/testnet|friendbot\.stellar\.org/);
   });
 
-  test("18 invoices for testers and 2 for the team, all registered on Testnet", () => {
-    expect(config.testerInvoices).toHaveLength(18);
+  const own = deployed.publicInvoices.map(({ id }) => id);
+  const moved = config.publicInvoices.filter((id) => !own.includes(id));
+
+  test("17 unpaid private invoices were moved to the public link. The paid one and the team's stayed", () => {
+    expect(moved).toHaveLength(17);
+    expect(config.testerInvoices).toHaveLength(1);
     expect(config.teamInvoices).toHaveLength(2);
-    expect([...config.testerInvoices, ...config.teamInvoices].sort()).toEqual(deployed.sampleInvoices.map(({ id }) => id).sort());
+    expect([...moved, ...config.testerInvoices, ...config.teamInvoices].sort()).toEqual(deployed.sampleInvoices.map(({ id }) => id).sort());
   });
 
   test("30 other invoices for the public link, all registered on Testnet", () => {
-    expect(config.publicInvoices).toHaveLength(30);
-    expect(config.publicInvoices).toEqual(deployed.publicInvoices.map(({ id }) => id));
+    expect(own).toHaveLength(30);
+    expect(config.publicInvoices).toEqual([...own, ...moved]);
     expect(deployed.publicInvoices.every(({ hash }) => /^[0-9a-f]{64}$/.test(hash))).toBe(true);
     expect(new Set([...config.publicInvoices, ...config.testerInvoices, ...config.teamInvoices]).size).toBe(50);
   });

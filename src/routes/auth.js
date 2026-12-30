@@ -7,6 +7,7 @@ const db = require("../db");
 const config = require("../config");
 const { authenticate } = require("../middleware/auth");
 const { sendSuccess, sendError } = require("../utils/envelope");
+const { giveDemoStudent, isDemoStudent, hasSampleData } = require("../demoStudents");
 
 const router = express.Router();
 const loginSchema = z.object({
@@ -27,6 +28,12 @@ const loginLimiter = rateLimit({
     sendError(res, 429, "TOO_MANY_LOGIN_ATTEMPTS", "Too many failed sign-in attempts. Try again in 15 minutes."),
 });
 
+const createToken = (user) => jwt.sign(
+  { sub: user.id, role: user.role },
+  config.jwtSecret,
+  { algorithm: "HS256", expiresIn: config.jwtExpiresIn }
+);
+
 router.post("/login", loginLimiter, (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -41,16 +48,19 @@ router.post("/login", loginLimiter, (req, res) => {
     return sendError(res, 401, "INVALID_CREDENTIALS", "Email or password is incorrect");
   }
 
-  const token = jwt.sign(
-    { sub: user.id, role: user.role },
-    config.jwtSecret,
-    { algorithm: "HS256", expiresIn: config.jwtExpiresIn }
-  );
-
   return sendSuccess(res, {
-    token,
+    token: createToken(user),
     user: { id: user.id, email: user.email, role: user.role, name: user.name },
   });
+});
+
+// The "Student" button on the sign-in page. It takes no choice from the visitor, so it can only
+// ever open one of the demo students in src/demoStudents.js.
+router.post("/demo-student", async (req, res) => {
+  const given = await giveDemoStudent();
+  if (!given) return sendError(res, 503, "NO_DEMO_STUDENT", "The demo students are not available on this server");
+  const { user, testInvoice } = given;
+  return sendSuccess(res, { token: createToken(user), user: { id: user.id, email: user.email, role: user.role, name: user.name }, testInvoice });
 });
 
 router.get("/me", authenticate, (req, res) => {
@@ -59,6 +69,8 @@ router.get("/me", authenticate, (req, res) => {
     email: req.user.email,
     role: req.user.role,
     name: req.user.name,
+    demoStudent: isDemoStudent(req.user.email), // From the "Student" button.
+    sampleData: hasSampleData(req.user.email), // The page adds the sample curriculum and calendar.
   });
 });
 

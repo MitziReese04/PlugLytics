@@ -333,3 +333,9 @@ test("a paid invoice links to its payment only when the transaction is known", (
   expect(paidHtml({ id: 1, contract: { payment: { transactionHash: "a".repeat(64) } } })).toContain(`https://stellar.expert/explorer/testnet/tx/${"a".repeat(64)}`);
   for (const contract of [undefined, {}, { payment: null }, { payment: { transactionHash: null } }]) expect(paidHtml({ id: 1, contract })).toBeNull();
 });
+
+test("an XLM invoice opens the step-by-step guide, and a USDC invoice the panel", () => {
+  const { opensGuide } = require("../public/contract-pay");
+  expect(opensGuide({ contract: { asset: "XLM" } })).toBe(true);
+  expect([{ contract: { asset: "USDC" } }, { contract: { status: "not_registered" } }, {}].map(opensGuide)).toEqual([false, false, false]);
+});

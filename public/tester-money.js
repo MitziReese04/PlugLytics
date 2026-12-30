@@ -42,7 +42,12 @@
   app.on("lowBalance", () => app.show("faucetButton", true));
   app.onClick("balanceButton", "moneyMessage", "Checking...", refreshBalance);
   app.onClick("faucetButton", "moneyMessage", "Getting your free test XLM...", async () => {
-    await app.stellar.getFreeXlm(app.state.address);
+    try {
+      await app.stellar.getFreeXlm(app.state.address);
+    } catch (error) {
+      if (error.code === "FAUCET_USED" && app.wallet.isAlbedo) throw new TesterError("ALBEDO_FAUCET_USED", error.detail);
+      throw error;
+    }
     await refreshBalance();
   });
 })();

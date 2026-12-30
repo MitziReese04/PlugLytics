@@ -25,12 +25,9 @@
       "GAHZBIICQIUTGJRVVT7HXVYBAT65TVG3HOYINFPXKLRTDTYD427K22OP",
     ],
 
-    // Private links: one invoice for each tester. Never given out by the public link.
-    testerInvoices: [
-      "PL-8M78DPBF", "PL-GK9ZHXBD", "PL-5FYBP7NQ", "PL-3Q8XAYQA", "PL-FNZ9PXLB", "PL-XBX3F4F4",
-      "PL-3RRMGDSE", "PL-9NVLRULZ", "PL-SDB8H4CY", "PL-WWYXAL3J", "PL-E82764QU", "PL-DU4AGQ3K",
-      "PL-Z7F6MRQG", "PL-3BHNR2P7", "PL-49M3Z464", "PL-CFQF7QMJ", "PL-MM6WZKV7", "PL-T3D89W9X",
-    ],
+    // Private links that were already paid. The other 17 were moved to the public link on
+    // December 30, 2026. The old private links still work.
+    testerInvoices: ["PL-T3D89W9X"],
 
     // For the PlugLytics team to try.
     teamInvoices: ["PL-ES5VTEDW", "PL-UM7XYGJ7"],
@@ -42,6 +39,10 @@
       "PL-3SJLLL4A", "PL-5P83GFSZ", "PL-FQGEZRFD", "PL-XXYE2ZH9", "PL-P8C9DGKC", "PL-XQGHBS7G",
       "PL-9AY7FHLY", "PL-HVKDACP9", "PL-HPRRX8RY", "PL-GJFX8C5X", "PL-CZNLUHZN", "PL-BZ92B42D",
       "PL-LJUV54Q9", "PL-Q9LMRAMY", "PL-TT3RWPZK", "PL-KR2GWU23", "PL-SMMMGD22", "PL-HTJW4ZCA",
+      // Moved from the private links.
+      "PL-8M78DPBF", "PL-GK9ZHXBD", "PL-5FYBP7NQ", "PL-3Q8XAYQA", "PL-FNZ9PXLB", "PL-XBX3F4F4",
+      "PL-3RRMGDSE", "PL-9NVLRULZ", "PL-SDB8H4CY", "PL-WWYXAL3J", "PL-E82764QU", "PL-DU4AGQ3K",
+      "PL-Z7F6MRQG", "PL-3BHNR2P7", "PL-49M3Z464", "PL-CFQF7QMJ", "PL-MM6WZKV7",
     ],
 
     contractId: "CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK",

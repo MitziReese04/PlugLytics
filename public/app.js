@@ -164,12 +164,13 @@ async function startSession() {
   const me = await api("/auth/me");
   state.role = me.data.role;
   state.email = me.data.email;
+  state.sampleData = me.data.sampleData; // The sample curriculum and calendar, only drawn by this page.
   byId("loginScreen").hidden = true;
   byId("app").hidden = false;
   configureWorkspace(state.role);
 
   const catalog = await api("/widgets");
-  const isSampleCurriculumStudent = state.email === "student@pluglytics.local";
+  const isSampleCurriculumStudent = state.sampleData;
   state.catalog = catalog.data.filter((widget) =>
     !(isSampleCurriculumStudent && widget.id === "student-progress")
   );
@@ -204,6 +205,7 @@ async function startSession() {
   if (state.role === "student") {
     await Promise.all([loadCalendar(), loadCurriculumOverview()]);
     await loadInvoices();
+    if (location.hash === "#paymentsSection") byId("paymentsSection").scrollIntoView(); // Back from the guide.
   }
   if (state.role === "admin") {
     await loadAdminInvoices();
@@ -496,7 +498,7 @@ function renderCalendarGrid(year, month, gridStart, dayCount, events) {
 }
 
 function demoCalendarEvents(from, to) {
-  if (state.email !== "student@pluglytics.local") return [];
+  if (!state.sampleData) return [];
   const term = byId("termFilter").value;
   const course = byId("courseFilter").value;
   const section = byId("sectionFilter").value;
@@ -517,11 +519,10 @@ function demoCalendarEvents(from, to) {
 
 function renderDemoEvents() {
   const roleEmails = {
-    student: "student@pluglytics.local",
     instructor: "instructor@pluglytics.local",
     admin: "admin@pluglytics.local",
   };
-  const isDemoRoleAccount = state.email === roleEmails[state.role];
+  const isDemoRoleAccount = state.role === "student" ? state.sampleData : state.email === roleEmails[state.role];
   if (!isDemoRoleAccount) return;
 
   if (state.role === "student") {
@@ -728,7 +729,7 @@ function renderCurriculumOverview(data) {
 
 async function loadCurriculumOverview() {
   try {
-    const data = state.email === "student@pluglytics.local"
+    const data = state.sampleData
       ? await window.PLUGLYTICS_DEMO_DATA.loadCurriculum()
       : (await api("/student/curriculum")).data;
     renderCurriculumOverview(data);
@@ -1037,6 +1038,33 @@ byId("loginForm").addEventListener("submit", async (event) => {
   }
 });
 
+const DEMO_NOTICES = {
+  none_left: "All test invoices are used. Thank you for helping us! This demo student has already paid, but you can still look around.",
+  unknown: "We could not check the test invoices right now, so paying may not work yet. You can still look around.",
+};
+
+// Signs in to a demo student with an unpaid test invoice. The server chooses which one.
+byId("demoStudentButton").addEventListener("click", async () => {
+  const button = byId("demoStudentButton");
+  button.disabled = true;
+  button.textContent = "Signing in…";
+  byId("loginError").textContent = "";
+  try {
+    const { data, error } = await requestApi("/auth/demo-student", { method: "POST" });
+    if (!data?.token) throw new Error(error?.message || "Sign-in failed");
+    state.token = data.token;
+    localStorage.setItem("pluglytics_token", state.token);
+    byId("demoNotice").textContent = DEMO_NOTICES[data.testInvoice] || "";
+    byId("demoNotice").hidden = !DEMO_NOTICES[data.testInvoice];
+    await startSession();
+  } catch (error) {
+    byId("loginError").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Student";
+  }
+});
+
 document.querySelectorAll("[data-demo-email]").forEach((button) => {
   button.addEventListener("click", () => {
     byId("email").value = button.dataset.demoEmail;
@@ -1308,7 +1336,13 @@ const contractPayPanel = ContractPay.createPanel({
 byId("invoiceRows").addEventListener("click", (event) => {
   const button = event.target.closest("[data-pay-contract]");
   const invoice = button && payment.invoices.find((item) => String(item.id) === button.dataset.payContract);
-  if (invoice) contractPayPanel.open(invoice, payment.contractState);
+  if (!invoice) return;
+  if (ContractPay.opensGuide(invoice)) {
+    sessionStorage.setItem("pluglytics_pay_invoice", String(invoice.id)); // Not in the address, so it is never shared.
+    location.href = "./student-pay.html";
+    return;
+  }
+  contractPayPanel.open(invoice, payment.contractState);
 });
 
 byId("paymentsSection").addEventListener("click", async (event) => {

@@ -5,6 +5,7 @@
   const { TesterError, walletError, explain } = window.TesterMessages;
   const { networkPassphrase } = window.TesterConfig;
   let watcher = null;
+  const varial = { checkBeforePaying, sign };
 
   function setAddress(address) {
     if (address === app.state.address) return;
@@ -29,6 +30,7 @@
     const access = await wallet.requestAccess();
     if (access.error || !access.address) throw walletError(access.error || "refused");
     await checkNetwork();
+    app.wallet = varial;
     setAddress(access.address);
     app.say("walletMessage", "Connected, and on Testnet.", "good");
     watch();
@@ -39,7 +41,7 @@
     if (watcher) return;
     watcher = new window.freighterApi.WatchWalletChanges(2000);
     watcher.watch((now) => {
-      if (now.error) return;
+      if (now.error || app.wallet !== varial) return; // The student may use Albedo now.
       if (now.networkPassphrase !== networkPassphrase || !now.address) {
         setAddress(null);
         app.say("walletMessage", explain(new TesterError(now.address ? "WRONG_NETWORK" : "WALLET_ERROR")), "error");
@@ -69,6 +71,7 @@
     return signed.signedTxXdr;
   }
 
-  app.wallet = { checkBeforePaying, sign };
+  app.wallet = varial;
+  app.setAddress = setAddress;
   app.onClick("connectButton", "walletMessage", "Look at your wallet...", connect);
 })();

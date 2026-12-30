@@ -110,4 +110,6 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 
 The Albedo screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent.
 
+On December 31, 2026 we covered the invoice number and the `PL-` ID in four of these pictures, for privacy.
+
 Still to add: screenshots with a real wallet and a real phone.
