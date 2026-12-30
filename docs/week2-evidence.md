@@ -8,10 +8,10 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 
 | Item | Status | Proof |
 | --- | --- | --- |
-| Wallet payments: one in XLM and one in USDC, through the contract | Done, with real wallets and with test wallets | [Our team's payments](#our-teams-own-payments-with-real-wallets) and [test payments](#test-payments-signed-by-a-program) |
-| One payment from a phone | Done with Albedo, on a real phone. This was not a SEP-7 payment | [Transaction f7439338](#our-teams-own-payments-with-real-wallets). No screenshot yet |
+| Wallet payments: one in XLM and one in USDC, through the contract | Done, with real wallets and with test wallets | [Our team's payments](#our-teams-own-payments-with-real-wallets), [wallet-paid.png](./week2-screenshots/wallet-paid.png) and [test payments](#test-payments-signed-by-a-program) |
+| One payment from a phone | Done with Albedo, on a real phone. This was not a SEP-7 payment | [Transaction f7439338](#our-teams-own-payments-with-real-wallets), [phone-albedo.png](./week2-screenshots/phone-albedo.png) and [phone-paid.png](./week2-screenshots/phone-paid.png) |
 | Payment link and QR code (SEP-7) | Built, and tested with a simulated phone. **No payment with a real phone wallet** | [4 test payments](#test-payments-signed-by-a-program), [qr-code.png](./week2-screenshots/qr-code.png), and the [blocker](#blocker-sep-7-on-a-real-phone) |
-| An admin registers invoices | Done | [Registrations](#invoices-registered-by-the-admin). No screenshot of the admin page yet |
+| An admin registers invoices | Done | [Registrations](#invoices-registered-by-the-admin), and [admin-page.png](./week2-screenshots/admin-page.png) shows the invoice list afterwards |
 | Watcher log | Done | [Watcher log](#watcher-log) |
 | Restart | Done | [Watcher log](#watcher-log): the payment made while the server was off |
 | Duplicate replay: the same events read again | Done | [Watcher log](#watcher-log): nothing was counted twice |
@@ -34,17 +34,20 @@ Contract: [CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK](https://ste
 
 ### Our team's own payments, with real wallets
 
-**These 3 payments are from our own team. They are not testers.** We checked them again on December 31, 2026.
+**These 4 payments are from our own team. They are not testers.** We checked them again on December 31, 2026.
 
 | Transaction | Amount | Network fee | Ledger | Date and time (UTC) | How |
 | --- | --- | --- | --- | --- | --- |
 | [5c1dc437...](https://stellar.expert/explorer/testnet/tx/5c1dc437fa5001a2f98dbf921c69a3a4257f404b8175b9b5999aa38042ed2e5a) | 5 USDC | 0.0114898 XLM | 6496887 | 2026-12-29 01:34:56 | Real wallet |
 | [f7439338...](https://stellar.expert/explorer/testnet/tx/f743933889c34d7d0bed114662abffa4c99c8d780defd8e78a4256af6ef3688e) | 12.5 XLM | 0.0118349 XLM | 6524032 | 2026-12-30 15:17:02 | Real phone, with Albedo |
 | [6f7a8047...](https://stellar.expert/explorer/testnet/tx/6f7a8047669b9adda4e72f70dda06531f61e01ad6a21b3b7d9bd91b9041d05ed) | 12.5 XLM | 0.0118337 XLM | 6524349 | 2026-12-30 15:43:27 | Laptop, with a real wallet |
+| [bf85d7f3...](https://stellar.expert/explorer/testnet/tx/bf85d7f3d6f227ecc63bb4c201344a7330a13457418499b47cd5de0a6dd206fc) | 12.5 XLM | 0.0119669 XLM | 6525680 | 2026-12-30 17:34:22 | Real Varial wallet in Firefox, in the student guide, through Stellar Wallets Kit |
 
 Testnet proves the amount, the fee, the date and the wallet address. It does not show the device or the wallet app: that part is what our team reports.
 
-**The phone payment was not made on the live website.** The website ran on a team member's computer (`npm start`), and the phone opened it through VS Code port forwarding. It was the version of the `albedo-phone-payment` branch, before pull request #12 was merged.
+**The phone payment was not made on the live website.** The website ran on a team member's computer (`npm start`), and the phone opened it through VS Code port forwarding. It was the version of the `albedo-phone-payment` branch, before pull request #12 was merged. Two screenshots from that phone: [Albedo asks to approve](./week2-screenshots/phone-albedo.png), and [the website after the payment](./week2-screenshots/phone-paid.png).
+
+**The Varial payment (bf85d7f3) was not made on the live website either.** The website ran on a team member's computer. It was made shortly before pull request #16 was merged. December 30, 17:34 UTC is December 31, 1:34 AM in the Philippines. [Screenshot](./week2-screenshots/wallet-paid.png).
 
 ### Test payments, signed by a program
 
@@ -89,7 +92,7 @@ Automated tests also check that memo payments still work for invoices that are n
 
 **These are not payments.** All were signed by the admin wallet, on December 29, 2026.
 
-**One by one.** These two were registered before we had a script. Testnet shows the admin wallet, but not that the admin page was used, and we have no screenshot of it.
+**One by one.** These two were registered before we had a script. Testnet shows the admin wallet, but not that the admin page was used, and we have no screenshot of that moment.
 
 | Transaction | Invoice amount | Network fee | Time (UTC) |
 | --- | --- | --- | --- |
@@ -103,6 +106,8 @@ Automated tests also check that memo payments still work for invoices that are n
 | Registered | 30 of 30, checked again in the contract afterwards |
 | Total network fee | 0.7332 test XLM, paid by the admin wallet |
 | Script | `contracts/tuition/scripts/tester-invoices.js` |
+
+**The admin's invoice list.** [admin-page.png](./week2-screenshots/admin-page.png) is from the live website, on December 31, 2026. It shows 12 invoices: 2 paid, 4 registered and not paid yet, and 6 not registered. It does not show the moment of registering.
 
 A registration lasts about 30 days. We do not publish which invoice number has which ID in the contract.
 
@@ -189,6 +194,8 @@ All are merged into `main`. The dates are in Philippine time.
 | [#12](https://github.com/MitziReese04/PlugLytics/pull/12) | `albedo-phone-payment` | December 30, 2026 |
 | [#13](https://github.com/MitziReese04/PlugLytics/pull/13) | `live-results-dashboard` | December 30, 2026 |
 | [#14](https://github.com/MitziReese04/PlugLytics/pull/14) | `one-smooth-path` | December 31, 2026 |
+| [#15](https://github.com/MitziReese04/PlugLytics/pull/15) | `week2-finish` | December 31, 2026 |
+| [#16](https://github.com/MitziReese04/PlugLytics/pull/16) | `more-wallets` | December 31, 2026 |
 
 On December 31, 2026 we checked the live website: contract payments are turned on, the step-by-step guide opens, and the **Student** button finds an unpaid invoice in the contract. We did not make a payment in this check.
 
@@ -196,10 +203,10 @@ On December 31, 2026 we checked the live website: contract payments are turned o
 
 | Tests | Result (December 31, 2026) |
 | --- | --- |
-| Website (`npm test`) | 844 passed, 0 failed |
+| Website (`npm test`) | 866 passed, 0 failed |
 | Contract (`cargo test`) | 61 passed, 0 failed. The contract did not change in Week 2 |
 | VS Code extension | Passed |
-| GitHub Actions on `main`, after pull request #14 | Passed (website and extension tests) |
+| GitHub Actions on `main`, after pull request #16 | Passed (website and extension tests) |
 
 We also tested in Microsoft Edge: paying, the QR code in light and dark mode, the admin's finance totals, and the invoice list at 320, 390, 640 and 768 pixels wide.
 
@@ -207,6 +214,10 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 
 | Screenshot | Shows |
 | --- | --- |
+| [wallet-paid.png](./week2-screenshots/wallet-paid.png) | The student guide after our Varial payment bf85d7f3 |
+| [phone-albedo.png](./week2-screenshots/phone-albedo.png) | Real phone: Albedo asks to approve payment f7439338, on Testnet |
+| [phone-paid.png](./week2-screenshots/phone-paid.png) | Real phone: the website after that payment |
+| [admin-page.png](./week2-screenshots/admin-page.png) | The admin's invoice list on the live website: paid, registered and not registered |
 | [usdc-paid.png](./week2-screenshots/usdc-paid.png) | 5 USDC paid with a stand-in wallet in the browser |
 | [phone-choices.png](./week2-screenshots/phone-choices.png) | The two ways to pay with a phone |
 | [qr-code.png](./week2-screenshots/qr-code.png) | The QR code of a payment. It worked for 5 minutes |
@@ -221,8 +232,6 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 | [live-results-phone.png](./week2-screenshots/live-results-phone.png) | The same on a phone-sized screen |
 | [live-results-error.png](./week2-screenshots/live-results-error.png) | The message when the numbers cannot load |
 
-The Albedo screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent. They are not from the real phone payment above.
+The four `albedo-` screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent. They are not from the real phone payment above.
 
-On December 31, 2026 we covered the invoice number and the `PL-` ID in four of these pictures, for privacy.
-
-Still to add: screenshots with a real wallet, a real phone, and the admin page.
+On December 31, 2026 we covered the invoice number and the `PL-` ID in four of these pictures, for privacy. In the four newest pictures (`wallet-paid`, `phone-albedo`, `phone-paid`, `admin-page`), grey boxes cover private details where needed.
