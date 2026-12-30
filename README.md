@@ -9,7 +9,8 @@
 
 <p align="center">
   <strong><a href="https://pluglytics.xyz">Live demo</a></strong><br />
-  Click <strong>Student</strong> on the sign-in page, or use <code>instructor@pluglytics.local</code>, or <code>admin@pluglytics.local</code> with password <code>Demo123!</code>
+  Click <strong>Student</strong> on the sign-in page, or use <code>instructor@pluglytics.local</code>, or <code>admin@pluglytics.local</code> with password <code>Demo123!</code><br />
+  Follow us on X: <a href="https://x.com/Pluglytics"><strong>@Pluglytics</strong></a>
 </p>
 
 <p align="center">

@@ -1287,3 +1287,9 @@ main { min-width: 0; }
   .pv-main { grid-template-columns: 1fr; }
   .pv-next > em { display: none; }
 }
+
+/* Footer links, with the X profile */
+.marketing-footer .footer-links { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.marketing-footer .footer-links a { color: #66717a; font-size: 12px; text-decoration: none; }
+.marketing-footer .footer-links a:hover { color: #1f2833; text-decoration: underline; }
+.marketing-footer .footer-x strong { color: #1f2833; font-weight: 700; }
