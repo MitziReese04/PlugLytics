@@ -37,14 +37,16 @@ In **Payments**, the student clicks **Pay with Stellar** on an own invoice. This
 The guide and the phone page show these steps only for an invoice in USDC (`public/tester-usdc.js`). A step that is already done gets a check mark.
 
 1. **Allow USDC.** A Stellar wallet accepts only XLM at first. The student allows USDC once (a trustline). This is not a payment, but Stellar locks 0.5 test XLM in the wallet for it. The page allows only Circle's test USDC, the one that our contract takes.
-2. **Get free test USDC.** The student copies the wallet address and opens <https://faucet.circle.com>, and chooses Stellar Testnet. One address can get test USDC every 2 hours. The page checks again when the student comes back, and with **Check again**.
+2. **Get free test USDC.** The student copies the wallet address and opens <https://faucet.circle.com>, and chooses Stellar Testnet. One address can get test USDC every 2 hours. It can take up to 10 minutes to arrive, and the student does not need to ask again. While the page is open, it checks by itself about every 15 seconds. It also checks when the student comes back, and with **Check again**.
 
 - **Test XLM:** the page asks for 5 test XLM before USDC is allowed, and for 1 after it. For an invoice in XLM nothing changed.
 - **Two approvals:** the wallet asks first to allow USDC, and later to pay. The request is ready before the button is shown, so a phone does not block Albedo's window. The payment is always made after USDC was allowed.
 - **Another wallet:** all steps are checked again for it.
 - **Somebody else paid first:** the page says so. There is no other demo student, because those have only invoices in XLM.
 
-**Not yet tested with a real wallet or a real phone.** We tested these steps with a simulated wallet, on a laptop and at phone size. We also prepared a real USDC payment on Testnet with this code, without signing or sending it.
+**Tested with real wallets.** On December 31, 2026 a team member paid 5 USDC in the guide on a laptop, with Varial ([transaction](https://stellar.expert/explorer/testnet/tx/9eca970ff4e05846c3cda94ec184abae12927487179cef83eb6cc8715b627e1e)), and 5 USDC on an Android phone, with Albedo ([transaction](https://stellar.expert/explorer/testnet/tx/c419072ad7659a5bb02b7542a236f3b04930e2fce3a529fe23804442d74f75fe)). The phone wallet had never used USDC, so every step was done there. The website ran on a laptop, not on the live address ([details and pictures](../week2-evidence.md#our-teams-own-payments-with-real-wallets)).
+
+**Not tested yet:** an iPhone, and closing Albedo in the middle of **Allow USDC** on a real phone. The automatic check every 15 seconds was added after these payments, and tested only with a simulated wallet.
 
 ### The older box in the dashboard
 
@@ -103,7 +105,7 @@ On a laptop, a small link **Pay with a QR code** is under **Pay with Stellar**, 
 
 **Tested on a real phone.** On December 31, 2026 a team member scanned the code with an Android phone, opened our page in Chrome, and paid 12.5 XLM with Albedo ([transaction](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174)). The website ran on a laptop, not on the live address ([details and pictures](../week2-evidence.md#our-teams-own-payments-with-real-wallets)).
 
-**That payment was in XLM.** Nobody has paid a USDC invoice this way with a real phone yet.
+**USDC too.** Later that day, the same phone paid a 5 USDC invoice this way ([transaction](https://stellar.expert/explorer/testnet/tx/c419072ad7659a5bb02b7542a236f3b04930e2fce3a529fe23804442d74f75fe)). We have not tested an iPhone.
 
 ### With another phone wallet
 
