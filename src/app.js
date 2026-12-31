@@ -79,7 +79,7 @@ app.use("/public", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 }, express.static(path.join(__dirname, "../public"), { etag: false, maxAge: 0 }));
-app.get("/", (req, res) => res.redirect("/public"));
+app.get("/", (req, res) => res.redirect("/public/"));
 app.get("/dashboard", (req, res) => res.redirect("/public/dashboard.html"));
 // Short link for testers: /pay?invoice=PL-7K3M9QXA
 app.get("/pay", (req, res) => {

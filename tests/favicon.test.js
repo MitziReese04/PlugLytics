@@ -34,3 +34,12 @@ describe("the link preview on X and other sites", () => {
     expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630]);
   });
 });
+
+describe("the address people share", () => {
+  test("/ goes straight to the homepage in one redirect, so link previews have fewer hops to follow", async () => {
+    const response = await request(app).get("/");
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/public/");
+    expect(JSON.parse(fs.readFileSync(path.join(__dirname, "../vercel.json"), "utf8")).redirects).toContainEqual({ source: "/", destination: "/public/", permanent: false });
+  });
+});
