@@ -102,6 +102,7 @@
 }
 
 /* The page behind the short QR code (phone-pay.html). */
+.tester-page .phone-pay { max-width: 820px; margin: 0 auto; }
 .phone-pay h1 { margin: 0 0 14px; color: #0b0c10; font-size: clamp(32px, 6vw, 44px); line-height: 1.15; }
 .phone-pay .tester-free { margin: 0 0 6px; }
 .phone-pay .tester-bill { margin-bottom: 18px; }

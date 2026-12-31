@@ -320,7 +320,8 @@
       hideQrView();
       const hash = answer.data.payment && answer.data.payment.transactionHash;
       show([["Paid", price()[1]], ...(hash ? [["Transaction", hash, EXPLORER + hash]] : [])]);
-      say("Payment successful! The contract confirmed it.");
+      element("contractPayHeading").textContent = "Payment successful!";
+      say("Thank you. The contract confirmed your payment.");
       await reload();
     }
 

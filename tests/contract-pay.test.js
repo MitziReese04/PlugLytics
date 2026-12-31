@@ -185,7 +185,7 @@ describe("the Pay panel", () => {
       paid = true;
       waits.shift()();
       await settle();
-      expect(message()).toContain("Payment successful!");
+      expect(elements.contractPayHeading.textContent).toBe("Payment successful!");
       expect(elements.contractPayCode.hidden).toBe(true);
       expect(elements.contractPayDetails.innerHTML).toContain("/tx/abc");
       expect(reload).toHaveBeenCalledTimes(1);
@@ -223,7 +223,8 @@ describe("the Pay panel", () => {
         expect(message()).toContain("Waiting for your payment");
         paid = true;
         await later();
-        expect(message()).toBe("Payment successful! The contract confirmed it.");
+        expect(elements.contractPayHeading.textContent).toBe("Payment successful!");
+        expect(message()).toContain("The contract confirmed your payment.");
         expect(showing()).toEqual([]);
         expect(elements.contractPayDetails.innerHTML).toContain("/tx/abc");
         expect(reload).toHaveBeenCalledTimes(1);
@@ -266,6 +267,7 @@ describe("the Pay panel", () => {
         expect(waits).toHaveLength(0);
         panel.open({ id: 7, contract });
         expect(showing()).toEqual([]);
+        expect(elements.contractPayHeading.textContent).toBe("Pay invoice #7");
       });
     });
 

@@ -178,8 +178,21 @@ describe("paying", () => {
     invoice = paidBy(ME);
     const after = await open();
     expect([after.visible("stepSuccess"), after.text("paidWallet")]).toEqual([true, ME]);
-    storage.values.pluglytics_qr_payment = JSON.stringify({ id: "PL-OTHER222", address: ME, hashes: [], opened: null });
+    storage.values.pluglytics_qr_payment = JSON.stringify({ id: "PL-OTHER222", address: ME, sent: [], opened: null });
     expect((await open()).visible("stepSuccess")).toBe(false); // Another invoice: nothing is taken over.
+  });
+
+  test("a payment is still their own after they changed the wallet", async () => {
+    const page = await open();
+    await page.connect();
+    await page.click("payLink");
+    albedo.connect.mockResolvedValueOnce(OTHER);
+    await page.connect();
+    expect([page.text("walletAddress"), page.visible("checkButton")]).toEqual([OTHER, false]);
+    invoice = paidBy(ME);
+    await page.click("payLink");
+    await page.click("checkButton");
+    expect([page.visible("stepSuccess"), page.text("paidWallet")]).toEqual([true, ME]);
   });
 
   test("a new wallet gets free test XLM first", async () => {
@@ -245,6 +258,16 @@ describe("the 5 minutes", () => {
     expect(page.get("payLink").href).not.toBe(old);
     expect(page.visible("checkButton")).toBe(false);
   });
+});
+
+test("after a reload, a payment that is too old is explained too", async () => {
+  const before = await open();
+  await before.connect();
+  await before.click("payLink");
+  expect((await open()).text("payMessage")).toContain("Approve the payment in the Albedo tab");
+  now += 400000;
+  const after = await open();
+  expect([after.text("payMessage"), after.visible("payArea"), after.visible("checkButton")]).toEqual([expect.stringContaining("The time is over"), true, false]);
 });
 
 describe("never twice, and simple messages", () => {

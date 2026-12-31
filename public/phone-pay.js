@@ -16,6 +16,7 @@
   const MUST_BE_LEFT_MS = 180000; // Somebody who taps Pay has at least 3 of the 5 minutes.
   const RENEW_BELOW_MS = 210000; // So we make a new payment a little earlier, while nobody taps.
   const MAY_ARRIVE_LATE_MS = 10000;
+  const APPROVE = "Approve the payment in the Albedo tab, then come back here. We check it by ourselves.";
   const FOR_THE_FEE = XLM; // Far more than the fee, which is about 0.01 XLM.
 
   const id = cleanInvoiceId(new URLSearchParams(root.location.search).get("invoice"));
@@ -26,7 +27,7 @@
 
   let invoice = null;
   let address = null;
-  let hashes = []; // The payments that we opened in Albedo.
+  let sent = []; // The payments that were opened in Albedo: { hash, address }.
   let ready = null; // The payment behind the Pay button: { href, hash, expiresAt }.
   let opened = null; // The payment that was opened in Albedo last.
   let finished = false;
@@ -35,14 +36,14 @@
 
   function remember() {
     try {
-      root.sessionStorage.setItem(MEMORY, JSON.stringify({ id, address, hashes, opened }));
+      root.sessionStorage.setItem(MEMORY, JSON.stringify({ id, address, sent, opened }));
     } catch { /* Private mode without storage: the page still works. */ }
   }
 
   function recall() {
     try {
       const saved = JSON.parse(root.sessionStorage.getItem(MEMORY));
-      if (saved && saved.id === id) ({ address, hashes, opened } = saved);
+      if (saved && saved.id === id) ({ address, sent, opened } = saved);
     } catch { /* Nothing saved. */ }
   }
 
@@ -64,18 +65,19 @@
 
   // The contract says that the invoice is paid. By this wallet, or by somebody else?
   async function showPaid() {
-    const payer = whoPaid(invoice, address);
-    if (payer !== "me") {
-      return stop(payer === "unknown" ? "This invoice is already paid. You do not need to pay it again."
+    // Also a wallet that was used here before, when the student changed the wallet after paying.
+    const mine = [address, ...sent.map((payment) => payment.address)].find((wallet) => whoPaid(invoice, wallet) === "me");
+    if (!mine) {
+      return stop(!address ? "This invoice is already paid. You do not need to pay it again."
         : "Somebody else already paid this invoice, so it cannot be paid again. Check your laptop for other invoices.", "good");
     }
     stop("");
-    app.text("paidWallet", address);
+    app.text("paidWallet", mine);
     app.show("stepSuccess", true);
     app.$("stepSuccess").focus();
     app.$("stepSuccess").scrollIntoView({ behavior: "smooth", block: "start" });
     // A link to the payment, only when Testnet confirms that it is the one we prepared.
-    for (const hash of hashes) {
+    for (const { hash } of sent) {
       const answer = await stellar.server.getTransaction(hash).catch(() => null);
       if (!answer || answer.status !== "SUCCESS") continue;
       app.$("successLink").href = `${config.explorerUrl}/tx/${hash}`;
@@ -204,12 +206,13 @@
       app.say("pageMessage", "");
       app.show("payFlow", true);
       showAddress();
-      if (opened) {
+      const wasOpened = Boolean(opened);
+      if (wasOpened) {
         app.show("checkButton", true);
         await look();
         if (finished) return;
       }
-      if (address) await checkBalance(opened ? "Approve the payment in the Albedo tab, then come back here. We check it by ourselves." : "");
+      if (address) await checkBalance(opened ? APPROVE : wasOpened ? new TesterError("QR_EXPIRED").message : "");
     } catch (error) {
       app.show("payFlow", false);
       app.fail("pageMessage", error);
@@ -259,10 +262,10 @@
       return;
     }
     opened = ready;
-    if (!hashes.includes(ready.hash)) hashes.push(ready.hash);
+    if (!sent.some((payment) => payment.hash === ready.hash)) sent.push({ hash: ready.hash, address });
     remember();
     app.show("checkButton", true);
-    app.say("payMessage", "Approve the payment in the Albedo tab, then come back here. We check it by ourselves.");
+    app.say("payMessage", APPROVE);
   });
 
   app.onClick("checkButton", "payMessage", "Checking...", async () => {
