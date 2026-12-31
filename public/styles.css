@@ -531,6 +531,10 @@ main { min-width: 0; }
 .payment-status-line small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .payment-panel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 .payment-detail a { color: var(--primary); }
+.pay-feedback { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.pay-feedback p { margin: 0; }
+@media (max-width: 640px) { .dashboard-page .pay-feedback a.primary-link { flex: 1 1 100%; min-height: 44px; } }
+.dashboard-page a.primary-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: 9px; background: var(--primary); color: #fff; font-weight: 750; text-decoration: none; }
 .phone-area { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 12px; }
 .phone-area > div { padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .phone-area > div[hidden], .phone-area[hidden], .phone-code[hidden] { display: none; }

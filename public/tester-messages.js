@@ -28,6 +28,7 @@
     LIBRARY_MISSING: "A part of this page did not load. Turn off your ad blocker for this page, then reload it.",
     // Only in the student guide.
     SIGN_IN_FIRST: "Please sign in first. Open the dashboard, click Student, then click \"Pay with Stellar\" in Payments.",
+    START_AGAIN: "Your sign-in has ended. No money was taken. Tap the \"Go to the start page\" button to open it, and start again.",
     NO_STUDENT_INVOICE: "This student has no invoice to pay here. Open the dashboard, and look in Payments.",
     SERVER_BUSY: `We could not check your invoice right now. ${SAFE} Wait a moment, then try again.`,
     ALBEDO_BLOCKED: "Your browser blocked the Albedo window. Allow pop-ups for this website, then try again. If you opened this page inside another app, open it in Chrome or Safari.",

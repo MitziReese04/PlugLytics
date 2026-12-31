@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PlugLytics Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=28">
+  <link rel="stylesheet" href="./styles.css?v=29">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
 </head>
 <body class="dashboard-page">
@@ -202,6 +202,13 @@
           </div>
           <button id="contractPayQrOther" class="qr-link" type="button" hidden>Use another wallet app</button>
           <p id="contractPayMessage" class="payments-message" role="status" aria-live="polite"></p>
+          <div id="contractPayFeedback" class="pay-feedback" hidden>
+            <p><strong>We need your answers to improve PlugLytics.</strong> <span id="contractPayFeedbackHelp"></span></p>
+            <div class="payment-panel-actions">
+              <button id="contractPayCopyWallet" class="outline-button" type="button" hidden>Copy the address</button>
+              <a class="primary-link" href="https://forms.gle/kfyND5cQxQc4zpJ29" target="_blank" rel="noopener noreferrer">Give feedback</a>
+            </div>
+          </div>
           <div class="payment-panel-actions">
             <button id="contractPayConnect" type="button">Connect wallet</button>
             <button id="contractPayAlbedo" class="outline-button" type="button">Pay with Albedo</button>
@@ -526,8 +533,8 @@
   <script src="./tester-phone.js?v=3"></script>
   <script src="./contract-panel.js?v=2"></script>
   <script src="./contract-phone.js?v=4"></script>
-  <script src="./contract-pay.js?v=10"></script>
+  <script src="./contract-pay.js?v=11"></script>
   <script src="./contract-admin.js?v=5"></script>
-  <script src="./app.js?v=32"></script>
+  <script src="./app.js?v=33"></script>
 </body>
 </html>

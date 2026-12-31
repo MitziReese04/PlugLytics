@@ -174,7 +174,7 @@ describe("a payment that the watcher confirmed", () => {
 
   test("is shown in the student's list with its transaction", async () => {
     const paymentId = await confirmed(ids.own);
-    expect(await listed()).toMatchObject({ status: "settled", outstanding: "0.00", contract: { status: "paid", payment: { paymentId, transactionHash: HASH } } });
+    expect(await listed()).toMatchObject({ status: "settled", outstanding: "0.00", contract: { status: "paid", payment: { paymentId, transactionHash: HASH, payer: expect.stringMatching(/^G[A-Z2-7]{55}$/) } } });
   });
 
   test("can be looked up by its webhook ID, by an admin and the own student only", async () => {

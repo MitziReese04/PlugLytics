@@ -113,6 +113,22 @@ An older memo payment, from before Week 2: [4dbc3ad9...](https://stellar.expert/
 
 Automated tests also check that memo payments still work for invoices that are not in the contract, and are refused for invoices that are (`tests/contract-routes.test.js`).
 
+## The phone page for testers
+
+On a phone, <https://www.pluglytics.xyz/public/pay.html> used to send people to the dashboard. On the `phone-testers` branch, it shows a short welcome and one button, **Start the test payment**. The button signs in as a random demo student with an unpaid XLM invoice, and opens the step-by-step guide directly. After a payment, **Give feedback** is the main button, with a button to copy the wallet address next to it ([more](./stellar/contract-payments.md#one-link-for-testers)).
+
+**Checked on a real phone.** On December 31, 2026, a team member opened the page on an Android phone with Chrome. As our team reports: the welcome appeared, the button opened the guide directly and not the dashboard, Albedo connected, and the button **Pay 12.5 test XLM** was ready. The team member stopped there, so nothing was paid. This was not the live website: it ran on a laptop, with the `phone-testers` branch and VS Code port forwarding.
+
+**Not tested on a real phone:**
+
+- the page after paying, with the new feedback button
+- making a new Albedo account on this page
+- reloading the page
+- private links (`/pay?invoice=...`)
+- an iPhone
+
+We checked the page after paying, the reload and the private link only in Microsoft Edge at phone size, and with automated tests. No wallet was connected and nothing was paid there: we filled the page after paying with example data. A new Albedo account and an iPhone were not tested at all for this page.
+
 ## Invoices registered by the admin
 
 **These are not payments.** All were signed by the admin wallet, on December 29 and 31, 2026.
@@ -224,6 +240,9 @@ All are merged into `main`. The dates are in Philippine time.
 | [#14](https://github.com/MitziReese04/PlugLytics/pull/14) | `one-smooth-path` | December 31, 2026 |
 | [#15](https://github.com/MitziReese04/PlugLytics/pull/15) | `week2-finish` | December 31, 2026 |
 | [#16](https://github.com/MitziReese04/PlugLytics/pull/16) | `more-wallets` | December 31, 2026 |
+| [#17](https://github.com/MitziReese04/PlugLytics/pull/17) | `week2-proofs` | December 31, 2026 |
+| [#18](https://github.com/MitziReese04/PlugLytics/pull/18) | `qr-phone` | December 31, 2026 |
+| [#19](https://github.com/MitziReese04/PlugLytics/pull/19) | `usdc-guide` | December 31, 2026 |
 
 On December 31, 2026 we checked the live website: contract payments are turned on, the step-by-step guide opens, and the **Student** button finds an unpaid invoice in the contract. We did not make a payment in this check.
 
@@ -231,12 +250,12 @@ On December 31, 2026 we checked the live website: contract payments are turned o
 
 | Tests | Result (December 31, 2026) |
 | --- | --- |
-| Website (`npm test`) | 866 passed, 0 failed |
+| Website (`npm test`), on the `phone-testers` branch | 957 passed, 0 failed |
 | Contract (`cargo test`) | 61 passed, 0 failed. The contract did not change in Week 2 |
 | VS Code extension | Passed |
 | Website, on the `qr-phone` branch | 902 passed, 0 failed |
 | Website, on the `usdc-guide` branch | 933 passed, 0 failed |
-| GitHub Actions on `main`, after pull request #16 | Passed (website and extension tests) |
+| GitHub Actions on `main`, after pull request #19 | Passed (website and extension tests) |
 
 We also tested in Microsoft Edge: paying, the QR code in light and dark mode, the admin's finance totals, and the invoice list at 320, 390, 640 and 768 pixels wide.
 

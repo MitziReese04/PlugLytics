@@ -57,6 +57,7 @@ describe("what the guide shows", () => {
     const { get, calls } = await open({ page: "/public/pay.html", phone: true, invoices: { [publicId]: free(publicId) } });
     for (const id of ["haveWallet", "albedoConnect", "albedoPhoneInstall", "albedoLaptopInstall", "studentSuccess"]) expect([id, get(id).hidden]).toEqual([id, true]);
     expect([get("phoneMessage").hidden, get("steps").hidden, get("varialInstall").hidden]).toEqual([false, true, false]);
+    for (const id of ["heroText", "heroFree", "safetyWarning", "newWords"]) expect([id, get(id).hidden]).toEqual([id, true]);
     expect(get("invoiceNumber").textContent).toBe(publicId);
     expect(calls.asked).toEqual([]); // It never asks our server about a student.
   });

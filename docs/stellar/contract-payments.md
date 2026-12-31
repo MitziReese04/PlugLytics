@@ -16,13 +16,18 @@ The website and the server never see a wallet's secret key.
 
 Testers need only the website. Everything is on Stellar Testnet.
 
-1. On the sign-in page, **Student** signs the visitor in to a random demo student with an unpaid invoice (`POST /api/v1/auth/demo-student`). The server asks the contract what is unpaid.
-2. In **Payments**, **Pay with Stellar** opens the step-by-step guide.
-3. After paying, the guide shows the public wallet address with a copy button, and the feedback form.
+1. **On a phone**, send the link <https://www.pluglytics.xyz/public/pay.html>. It shows a short welcome and one button, **Start the test payment** (`public/tester-start.js`). It signs in like the Student button below, and opens the guide directly.
+   **On a laptop**, the same link has the steps for Varial. Or, on the sign-in page, **Student** signs the visitor in to a random demo student with an unpaid invoice (`POST /api/v1/auth/demo-student`). The server asks the contract what is unpaid.
+2. From the dashboard, **Pay with Stellar** in **Payments** opens the step-by-step guide.
+3. After paying, **Give feedback** is the main button on every page, also in the dashboard box after a QR code. The form asks for the public wallet address, so a copy button is right next to it.
 
 **Which accounts.** Only `student13@` to `student29@` (`src/demoStudents.js`). The visitor cannot choose, so this button can never open another account. When all are paid, a message says so, and the visitor can still look around.
 
 **The guide is the /pay page.** `/public/student-pay.html` is the same file, `pay.html`. `public/tester-student.js` turns on what the student needs: the own invoice, and Albedo. On a phone, step 1 explains only Albedo. On a laptop, all the Varial steps stay.
+
+**Coming back on a phone.** The sign-in is kept in the browser. After a reload, a visit to Albedo, or a new tap on **Start the test payment**, the visitor keeps the same student and invoice until it is paid. When there is nothing to pay, or the contract does not answer, the welcome says so and saves no sign-in.
+
+**Private links on a phone.** `/pay?invoice=PL-...` is for Varial on a laptop. On a phone, the welcome says that the visitor gets a sample invoice instead.
 
 **Two visitors with the same invoice.** The guide asks the contract again after the wallet signed, and just before it sends. If someone else was faster, nothing is sent, and the visitor gets another demo student. If both pay in the same second, the contract accepts only one. The other loses only a small network fee in test XLM. People with an own account are never moved to another one.
 
