@@ -31,8 +31,9 @@ These settings are in Vercel, under Settings > Environment Variables. They work 
 ## Keep in mind
 
 - **Storage on Testnet ends.** The dates are estimates, checked on December 31, 2026. **The dashboard invoices end first: from January 28, 2027, about 8:45 AM (Philippine time).** The contract code, its settings and the `/pay` invoices last until the end of January 31, 2027 (Philippine time). Renew everything by January 26. New invoices last about 30 days after registration.
-- **Phone payments (SEP-7).** The new QR code opens our page on the phone, and that page opens the payment link in Albedo. A real Android phone with Chrome paid this way on December 31, 2026 ([transaction](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174)). Not tested yet: an iPhone. It is only for XLM: USDC needs two more steps on the phone (allow USDC, and get test USDC). Check again later if the Varial app can open the link ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
-- **WalletConnect.** It has its own license, which is not open source ([how to turn it off or replace it](./stellar/contract-payments.md#walletconnect-turn-off-replace-or-remove)).
+- **Phone payments (SEP-7).** The new QR code opens our page on the phone, and that page opens the payment link in Albedo. A real Android phone with Chrome paid this way on December 31, 2026 ([transaction](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174)). Not tested yet: an iPhone. That payment was in XLM. Check again later if the Varial app can open the link ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
+- **USDC in the guide and on the phone page.** Built and tested with a simulated wallet. Still to do: pay a USDC invoice with a real wallet on a laptop, and with a real phone ([how it works](./stellar/contract-payments.md#invoices-in-usdc-two-more-steps)).
+- **WalletConnect.** It is off, and it has no button for now. It has its own license, which is not open source ([how to turn it off or replace it](./stellar/contract-payments.md#walletconnect-turn-off-replace-or-remove)).
 - `GET /payments` lists memo payments only. One contract payment can be looked up by its ID.
 
 ## Before the final version

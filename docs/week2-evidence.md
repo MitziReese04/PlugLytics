@@ -28,7 +28,7 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 | How it works | The QR code is a normal web address. It is **not** a SEP-7 code: it opens our own page. Our page then makes the payment request (SEP-7, `web+stellar:tx`) and opens it in Albedo, a wallet website. Albedo signs it and sends it ([all steps](./stellar/contract-payments.md#with-a-qr-code-and-the-phones-camera)) |
 | What the blocker was | We found no phone wallet that could scan our full SEP-7 QR code and pay a contract invoice. The Varial app could not open these links ([request #709](https://github.com/stellar/freighter-mobile/issues/709), checked on December 29, 2026) |
 | Bug in Albedo's own scanner | Albedo's scanner reads our full SEP-7 QR code, but then shows a blank page because Albedo refuses the `wallet_redirect=/` value that its own scanner adds. A team member saw this on a real phone on December 31, 2026. Nothing was paid. Our page does not use that scanner, so it does not have this problem |
-| Still open | No phone wallet has paid by scanning the full SEP-7 QR code itself. That code stays as a second choice, under **Use another wallet app**. USDC invoices do not use the phone page yet. We tested one Android phone with Chrome, and no iPhone |
+| Still open | No phone wallet has paid by scanning the full SEP-7 QR code itself. That code stays as a second choice, under **Use another wallet app**. USDC invoices can use the phone page now, but nobody has paid one there with a real phone yet. We tested one Android phone with Chrome, and no iPhone |
 
 ## Payments
 
