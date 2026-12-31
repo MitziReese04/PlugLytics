@@ -531,7 +531,7 @@ The tuition contract has its own tests: run `cargo test` in `contracts/tuition`.
 
 The suites in [`tests/`](./tests) cover authentication and role boundaries, filters, dashboard layouts, finance and pricing calculations, invoices, payment requests, Horizon confirmation, late and memo-less matching, refunds and the refund issuing switch, reconciliation and settlement reports, webhook registration and delivery, customer API keys, payment-policy settings, Canvas LTI 1.3 launches against a simulated Canvas, and dashboard assets. Horizon and the refund signer are replaced with test doubles, so the tests never call the real Stellar network.
 
-[GitHub Actions](./.github/workflows/ci.yml) runs install, seed, the API tests, and the extension tests on Node.js 22 for every push and pull request to `main`. CI does not deploy.
+[GitHub Actions](./.github/workflows/ci.yml) runs install, seed, the API tests, and the extension tests on Node.js 22, and the smart contract tests (`cargo test`), for every push to every branch and every pull request to `main`. CI does not deploy.
 
 ## Documentation
 

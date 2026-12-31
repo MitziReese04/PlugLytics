@@ -1,8 +1,9 @@
 name: CI
 
+# Every push to every branch. The pull request run also tests the branch together with main.
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
     branches: [main]
 
@@ -34,3 +35,23 @@ jobs:
       - name: Run VS Code extension tests
         working-directory: pluglytics-vscode
         run: npm test
+
+  # The smart contract. These tests run in a simulated Stellar network, so they need no
+  # wallet, no secret key and no Testnet.
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: contracts/tuition
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same Rust version as on our computer.
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+
+      - name: Run contract tests
+        run: cargo test --locked
