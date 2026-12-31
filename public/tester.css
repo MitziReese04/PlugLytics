@@ -98,3 +98,13 @@
   .tester-paid li { grid-template-columns: 1fr; }
   .tester-paid li > :nth-child(even) { text-align: left; }
 }
+
+/* The page behind the short QR code (phone-pay.html). */
+.phone-pay h1 { margin: 0 0 14px; color: #0b0c10; font-size: clamp(32px, 6vw, 44px); line-height: 1.15; }
+.phone-pay .tester-free { margin: 0 0 6px; }
+.phone-pay .tester-bill { margin-bottom: 18px; }
+.phone-pay .tester-warning { margin: 18px 0; }
+.phone-pay .phone-paid { margin-top: 18px; padding-left: 26px; border-color: #45a29e; }
+.phone-pay .phone-paid::before { content: none; }
+.phone-pay #copyWalletMessage { margin-top: 16px !important; }
+@media (max-width: 640px) { .phone-pay .phone-paid { padding: 22px 20px; } }

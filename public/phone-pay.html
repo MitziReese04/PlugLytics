@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Pay your invoice | PlugLytics</title>
+  <link rel="stylesheet" href="./styles.css?v=25">
+  <link rel="stylesheet" href="./tester.css?v=6">
+</head>
+<body class="marketing-page tester-page">
+  <header class="marketing-nav" id="top">
+    <a class="wordmark" href="./index.html" aria-label="PlugLytics home">
+      <img class="brand-logo" src="./pluglytics-logo-horizontal-dark.png" alt="PlugLytics">
+    </a>
+  </header>
+
+  <main class="tester-content phone-pay">
+    <h1>Pay your invoice</h1>
+    <p class="tester-free">Testnet, no real money</p>
+    <dl class="tester-bill" id="invoiceInfo" hidden>
+      <div><dt>Amount to pay</dt><dd id="invoiceAmount"></dd></div>
+    </dl>
+    <p class="tester-message" id="pageMessage" role="status">Looking for your invoice...</p>
+    <div class="tester-actions"><button class="tester-button light" id="retryButton" type="button" hidden>Try again</button></div>
+
+    <div id="payFlow" hidden>
+      <section class="tester-warning" aria-label="Safety warning">
+        <p><strong>Never share your recovery phrase or secret key with anyone.</strong> We will never ask for them.</p>
+      </section>
+      <ol class="tester-steps">
+        <li class="tester-step" id="stepConnect">
+          <h2>Connect with Albedo</h2>
+          <p><strong>Albedo</strong> is a wallet that opens as a website, so you do not need an app. If you are new, make an account there: choose a password, and write your recovery phrase on paper. Then you come back here.</p>
+          <div class="tester-actions"><button class="tester-button" id="albedoButton" type="button">Connect with Albedo</button></div>
+          <p class="tester-fact" id="walletInfo" hidden><span>Your public address</span><code id="walletAddress"></code></p>
+          <p class="tester-message" id="walletMessage" role="status" hidden></p>
+        </li>
+
+        <li class="tester-step" id="stepMoney">
+          <h2>Get free test XLM</h2>
+          <p class="tester-fact" id="balanceInfo" hidden><span>You can spend</span><strong id="balanceAmount"></strong></p>
+          <div class="tester-actions">
+            <button class="tester-button" id="faucetButton" type="button" hidden>Get free test XLM</button>
+            <button class="tester-button light" id="balanceButton" type="button" hidden>Check again</button>
+          </div>
+          <p class="tester-message" id="moneyMessage" role="status">Connect in step 1 first. If you already have test XLM, you can skip this step.</p>
+        </li>
+
+        <li class="tester-step" id="stepPay">
+          <h2>Pay</h2>
+          <div id="payArea" hidden>
+            <dl class="tester-bill">
+              <div><dt>Estimated network fee</dt><dd id="feeAmount"></dd></div>
+            </dl>
+            <p>Albedo opens in a new tab. Approve the payment there, then <strong>come back to this tab</strong>.</p>
+            <div class="tester-actions"><a class="tester-button" id="payLink" href="#stepPay" target="_blank" rel="noopener noreferrer">Pay</a></div>
+          </div>
+          <div class="tester-actions">
+            <button class="tester-button light" id="checkButton" type="button" hidden>Check my payment</button>
+            <button class="tester-button light" id="priceButton" type="button" hidden>Try again</button>
+          </div>
+          <p class="tester-message" id="payMessage" role="status">Do steps 1 and 2 first.</p>
+        </li>
+      </ol>
+    </div>
+
+    <section class="tester-step phone-paid" id="stepSuccess" tabindex="-1" hidden>
+      <h2>Payment successful!</h2>
+      <p>The contract confirmed it. The page on your laptop shows it too.</p>
+      <p class="tester-fact"><span>Your public wallet address</span><code id="paidWallet"></code></p>
+      <div class="tester-actions">
+        <button class="tester-button light" id="copyWalletButton" type="button">Copy the address</button>
+        <a class="tester-button" href="https://forms.gle/kfyND5cQxQc4zpJ29" target="_blank" rel="noopener noreferrer">Give feedback</a>
+        <a class="tester-link" id="successLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer" hidden>View the payment on Stellar Expert</a>
+      </div>
+      <p class="tester-message" id="copyWalletMessage" role="status" hidden></p>
+    </section>
+  </main>
+
+  <footer class="marketing-footer">
+    <a class="wordmark" href="./index.html"><img class="brand-logo" src="./pluglytics-logo-horizontal.png" alt="PlugLytics"></a>
+    <span>Test payments run on Stellar Testnet only.</span>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
+  <script src="./tester-config.js?v=4"></script>
+  <script src="./tester-messages.js?v=4"></script>
+  <script src="./tester-app.js?v=1"></script>
+  <script src="./contract-wallet.js?v=4"></script>
+  <script src="./contract-albedo.js?v=1"></script>
+  <script src="./contract-phone.js?v=4"></script>
+  <script src="./tester-stellar.js?v=1"></script>
+  <script src="./tester-contract.js?v=2"></script>
+  <script src="./phone-pay.js?v=1"></script>
+</body>
+</html>
