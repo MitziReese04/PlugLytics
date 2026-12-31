@@ -84,7 +84,7 @@ describe("the Pay panel", () => {
       connect: jest.fn(async ({ onCode }) => { await onCode({ uri: "wc:1", link: "freighterwallet://wc?uri=1" }); await onCode(null); return PHONE; }),
       sign: jest.fn(async () => "signed on the phone"), disconnect: jest.fn(async () => {}),
     };
-    phone = { isPublicAddress: (text) => text === PHONE, paymentLink: (data) => `web+stellar:tx?xdr=${data.transaction}`, qrSvg: jest.fn(async (text) => `<svg>${text}</svg>`), createPhoneWallet: jest.fn(() => phoneWallet) };
+    phone = { isPublicAddress: (text) => text === PHONE, phonePageLink: (website, id) => `${website}/qr?invoice=${id}`, paymentLink: (data) => `web+stellar:tx?xdr=${data.transaction}`, qrSvg: jest.fn(async (text) => `<svg>${text}</svg>`), createPhoneWallet: jest.fn(() => phoneWallet) };
     albedo = { preload: jest.fn(async () => {}), connect: jest.fn(async () => "GME"), sign: jest.fn(async () => "signed by Albedo") };
     getFreeXlm = jest.fn(async () => {});
     options = { api, wallet, albedo, getFreeXlm, phone, element, reload, pause: async () => {} };
@@ -185,11 +185,88 @@ describe("the Pay panel", () => {
       paid = true;
       waits.shift()();
       await settle();
-      expect(message()).toContain("is paid");
+      expect(message()).toContain("Payment successful!");
       expect(elements.contractPayCode.hidden).toBe(true);
       expect(elements.contractPayDetails.innerHTML).toContain("/tx/abc");
       expect(reload).toHaveBeenCalledTimes(1);
       expect(wallet.sign).not.toHaveBeenCalled();
+    });
+
+    describe("the short QR code, for an XLM invoice", () => {
+      const xlm = { ...contract, asset: "XLM", amount: "12.5000000" };
+      const SHORT = "<svg>https://pluglytics.example/qr?invoice=PL-7K3M9QXA</svg>";
+      let waits;
+      let paid;
+      const later = async () => { waits.shift()(); await settle(); };
+      const showing = () => ["contractPayCode", "contractPayQrSteps", "contractPayQrOther", "contractPayPhoneArea"].filter((id) => !elements[id].hidden);
+
+      beforeEach(async () => {
+        waits = [];
+        paid = false;
+        answers["contract-payments/7"] = () => (paid ? { status: "paid", payment: { transactionHash: "abc" } } : { status: "registered" });
+        panel = createPanel({ ...options, website: "https://pluglytics.example", pause: () => new Promise((resolve) => { waits.push(resolve); }) });
+        await panel.open({ id: 7, contract: xlm }, { qrOnly: true });
+      });
+
+      test("is shown at once, with steps, and without an address box", () => {
+        expect(elements.contractPayQr.innerHTML).toBe(SHORT);
+        expect(showing()).toEqual(["contractPayCode", "contractPayQrSteps", "contractPayQrOther"]);
+        expect(elements.contractPayCodeLink.hidden).toBe(true);
+        expect(["contractPayConnect", "contractPayAlbedo", "contractPayPhone"].filter((id) => !elements[id].hidden)).toEqual([]);
+        expect(calls("prepare")).toBe(0);
+        expect(elements.contractPayDetails.innerHTML).toContain("12.5 XLM");
+        expect(elements.contractPayHeading.textContent + elements.contractPayDetails.innerHTML).not.toMatch(/PL-|#7/);
+      });
+
+      test("the laptop says Payment successful! by itself, once", async () => {
+        await later();
+        expect(message()).toContain("Waiting for your payment");
+        paid = true;
+        await later();
+        expect(message()).toBe("Payment successful! The contract confirmed it.");
+        expect(showing()).toEqual([]);
+        expect(elements.contractPayDetails.innerHTML).toContain("/tx/abc");
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(waits).toHaveLength(0);
+      });
+
+      test("the full payment link is the second choice, and there is a way back", async () => {
+        await click("contractPayQrOther");
+        expect(showing()).toEqual(["contractPayQrOther", "contractPayPhoneArea"]);
+        elements.contractPayPhoneAddress.value = PHONE;
+        await click("contractPayPhoneShow");
+        expect(elements.contractPayQr.innerHTML).toBe("<svg>web+stellar:tx?xdr=unsigned</svg>");
+        expect(elements.contractPayCodeLink.hidden).toBe(false);
+        expect(elements.contractPayDetails.innerHTML).not.toContain("PL-");
+        await click("contractPayQrOther");
+        expect(elements.contractPayQr.innerHTML).toBe(SHORT);
+        expect(showing()).toEqual(["contractPayCode", "contractPayQrSteps", "contractPayQrOther"]);
+        expect(elements.contractPayDetails.innerHTML).not.toContain(PHONE);
+      });
+
+      test("when the QR code cannot be made, it can be tried again", async () => {
+        phone.qrSvg.mockRejectedValueOnce(fail("LIBRARY_MISSING"));
+        await panel.open({ id: 7, contract: xlm }, { qrOnly: true });
+        expect([message(), button()]).toEqual(["Explained LIBRARY_MISSING", "Try again"]);
+        await click("contractPaySubmit");
+        expect([elements.contractPayQr.innerHTML, button()]).toEqual([SHORT, null]);
+      });
+
+      test("after 30 minutes it stops asking, and offers the code again", async () => {
+        panel = createPanel({ ...options, website: "https://pluglytics.example" });
+        await panel.open({ id: 7, contract: xlm }, { qrOnly: true });
+        for (let i = 0; i < 40; i += 1) await settle();
+        expect(message()).toContain("We stopped waiting");
+        expect(button()).toBe("Show the QR code again");
+      });
+
+      test("closing it stops the questions, and the normal panel comes back clean", async () => {
+        await click("contractPayClose");
+        await later();
+        expect(waits).toHaveLength(0);
+        panel.open({ id: 7, contract });
+        expect(showing()).toEqual([]);
+      });
     });
 
     describe("opened with the small QR link", () => {
@@ -201,12 +278,13 @@ describe("the Pay panel", () => {
 
       beforeEach(() => panel.open({ id: 7, contract }, { walletConnectProjectId: "p", qrOnly: true }));
 
-      test("shows only the QR code, with the advice to use Pay with Stellar", async () => {
+      test("a USDC invoice shows only the payment link, as before", async () => {
         panel = createPanel({ ...options, pause: () => new Promise(() => {}) }); // Time stands still, so the code stays.
         panel.open({ id: 7, contract }, { walletConnectProjectId: "p", qrOnly: true });
         expect(elements.contractPayPhoneArea.hidden).toBe(false);
         expect(elements.contractPayPhoneConnectArea.hidden).toBe(true);
         expect(elements.contractPayQrNote.hidden).toBe(false);
+        expect([elements.contractPayQrSteps.hidden, elements.contractPayQrOther.hidden]).toEqual([true, true]);
         expect(choices()).toEqual([]);
         await show();
         expect(elements.contractPayQr.innerHTML).toBe("<svg>web+stellar:tx?xdr=unsigned</svg>");
@@ -393,6 +471,13 @@ describe("the Pay panel", () => {
     expect(elements.contractPayConnect.hidden).toBe(true);
     expect(reload).toHaveBeenCalled();
   });
+});
+
+test("the dashboard explains the new QR code, and not the old problem", () => {
+  const html = require("fs").readFileSync(`${__dirname}/../public/dashboard.html`, "utf8");
+  expect(html).not.toContain("Most phone wallets cannot scan this yet");
+  expect(html).toContain("This code is for wallet apps that can read Stellar payment links.");
+  expect(html).toContain("this code with your phone's camera");
 });
 
 test("a paid invoice links to its payment only when the transaction is known", () => {

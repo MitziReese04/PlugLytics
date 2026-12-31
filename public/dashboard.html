@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PlugLytics Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=23">
+  <link rel="stylesheet" href="./styles.css?v=28">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
 </head>
 <body class="dashboard-page">
@@ -175,6 +175,11 @@
           </div>
           <p class="testnet-banner"><strong>TESTNET – no real money.</strong> Use a Stellar wallet that is set to Testnet.</p>
           <dl id="contractPayDetails" class="payment-details"></dl>
+          <ol id="contractPayQrSteps" class="qr-steps" hidden>
+            <li><strong>Scan</strong> this code with your phone's camera.</li>
+            <li><strong>Connect</strong> with Albedo on your phone. You do not need an app.</li>
+            <li><strong>Pay.</strong> Then this page says "Payment successful!".</li>
+          </ol>
           <div id="contractPayPhoneArea" class="phone-area" hidden>
             <div id="contractPayPhoneConnectArea">
               <h4>Connect my phone (WalletConnect)</h4>
@@ -185,7 +190,7 @@
             <div>
               <h4>Payment link (SEP-7)</h4>
               <p>For wallet apps that can open Stellar payment links. The Varial app cannot do this yet.</p>
-              <p id="contractPayQrNote" class="qr-note" hidden>Most phone wallets cannot scan this yet. Please use <strong>Pay with Stellar</strong> instead.</p>
+              <p id="contractPayQrNote" class="qr-note" hidden>This code is for wallet apps that can read Stellar payment links.</p>
               <label for="contractPayPhoneAddress">Public address of your phone wallet (starts with G)</label>
               <input id="contractPayPhoneAddress" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="70">
               <button id="contractPayPhoneShow" class="outline-button" type="button">Show QR code</button>
@@ -195,6 +200,7 @@
             <div id="contractPayQr"></div>
             <a id="contractPayCodeLink" class="outline-button" href="#">Open in your wallet app</a>
           </div>
+          <button id="contractPayQrOther" class="qr-link" type="button" hidden>Use another wallet app</button>
           <p id="contractPayMessage" class="payments-message" role="status" aria-live="polite"></p>
           <div class="payment-panel-actions">
             <button id="contractPayConnect" type="button">Connect wallet</button>
@@ -519,9 +525,9 @@
   <script src="./contract-albedo.js?v=1"></script>
   <script src="./tester-phone.js?v=3"></script>
   <script src="./contract-panel.js?v=2"></script>
-  <script src="./contract-phone.js?v=3"></script>
-  <script src="./contract-pay.js?v=7"></script>
+  <script src="./contract-phone.js?v=4"></script>
+  <script src="./contract-pay.js?v=8"></script>
   <script src="./contract-admin.js?v=5"></script>
-  <script src="./app.js?v=31"></script>
+  <script src="./app.js?v=32"></script>
 </body>
 </html>
