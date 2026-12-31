@@ -38,5 +38,5 @@ These settings are in Vercel, under Settings > Environment Variables. They work 
 
 ## Before the final version
 
-- Run the contract tests on GitHub. Our SOW needs it.
+- Contract tests on GitHub: set up in `.github/workflows/ci.yml` on December 31, 2026. After the first push, check that they pass there, and update row 55 in [test-scenarios.md](./test-scenarios.md). Our SOW needs it.
 - Before any real use, stop strangers from blocking an invoice by making tiny payments from 10 wallets.
