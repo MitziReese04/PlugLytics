@@ -90,16 +90,5 @@
     app.say("walletMessage", "Connected with Albedo.", "good");
   });
 
-  app.on("paid", () => {
-    app.text("paidWallet", app.state.address);
-    app.show("studentSuccess", true);
-  });
-  app.onClick("copyWalletButton", "copyWalletMessage", "Copying...", async () => {
-    try {
-      await root.navigator.clipboard.writeText(app.$("paidWallet").textContent);
-      app.say("copyWalletMessage", "Copied.", "good");
-    } catch {
-      app.say("copyWalletMessage", "We could not copy it. Select the address above and copy it yourself.", "error");
-    }
-  });
+  app.on("paid", () => app.show("studentSuccess", true));
 })(typeof window !== "undefined" ? window : globalThis);

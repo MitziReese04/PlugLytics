@@ -191,21 +191,23 @@
 
         <li class="tester-step" id="stepSuccess" hidden>
           <h2>Payment successful!</h2>
-          <p>Your payment is saved on Stellar Testnet. This code is your receipt. It is called a <strong>transaction hash</strong>.</p>
-          <p class="tester-fact"><code id="successHash"></code></p>
+          <p>Your payment is saved on Stellar Testnet.</p>
+          <p><strong>We need your answers to improve PlugLytics.</strong> The form asks for your public wallet address, so copy it first.</p>
+          <p class="tester-fact"><span>Your public wallet address</span><code id="paidWallet"></code></p>
           <div class="tester-actions">
-            <button class="tester-button" id="copyButton" type="button">Copy the code</button>
-            <a class="tester-button light" id="successLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">View on Stellar Expert</a>
+            <button class="tester-button light" id="copyWalletButton" type="button">Copy the address</button>
+            <a class="tester-button" href="https://forms.gle/kfyND5cQxQc4zpJ29" target="_blank" rel="noopener noreferrer">Give feedback</a>
           </div>
-          <p class="tester-message" id="copyMessage" role="status" hidden></p>
-          <div id="studentSuccess" hidden>
-            <p class="tester-fact"><span>Your public wallet address</span><code id="paidWallet"></code></p>
+          <p class="tester-message" id="copyWalletMessage" role="status" hidden></p>
+          <div class="tester-receipt">
+            <p>This code is your receipt. It is called a <strong>transaction hash</strong>.</p>
+            <p class="tester-fact"><code id="successHash"></code></p>
             <div class="tester-actions">
-              <button class="tester-button light" id="copyWalletButton" type="button">Copy the address</button>
-              <a class="tester-button" href="https://forms.gle/kfyND5cQxQc4zpJ29" target="_blank" rel="noopener noreferrer">Give feedback</a>
-              <a class="tester-button light" href="./dashboard.html#paymentsSection">Back to my payments</a>
+              <button class="tester-button light" id="copyButton" type="button">Copy the code</button>
+              <a class="tester-button light" id="successLink" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer">View on Stellar Expert</a>
+              <a class="tester-button light" id="studentSuccess" href="./dashboard.html#paymentsSection" hidden>Back to my payments</a>
             </div>
-            <p class="tester-message" id="copyWalletMessage" role="status" hidden></p>
+            <p class="tester-message" id="copyMessage" role="status" hidden></p>
           </div>
         </li>
 
