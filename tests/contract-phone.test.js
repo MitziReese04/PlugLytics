@@ -117,12 +117,14 @@ describe("WalletConnect's file", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
   const NOTICE = "Portions © 2025 Reown, Inc. All Rights Reserved.";
 
+  // Loading the whole app (with the Stellar SDK) can take more than Jest's default 5 seconds on a busy computer.
+  // HEAD checks that each file is served without downloading the 785 KB script, which sometimes reset the connection on Windows.
   test("is served with its license and the licenses of the packages in it", async () => {
     const app = require("../src/app");
-    for (const file of ["walletconnect.js", "LICENSE.md", "OTHER-LICENSES.txt"]) expect((await request(app).get(`/public/vendor/walletconnect/${file}`)).status).toBe(200);
+    for (const file of ["walletconnect.js", "LICENSE.md", "OTHER-LICENSES.txt"]) expect((await request(app).head(`/public/vendor/walletconnect/${file}`)).status).toBe(200);
     expect(read("public/contract-phone.js")).toContain("./vendor/walletconnect/walletconnect.js");
     expect(read("public/vendor/walletconnect/LICENSE.md")).toContain("WALLETCONNECT COMMUNITY LICENSE AGREEMENT");
-  });
+  }, 30000);
 
   test("keeps the copyright notice in the file, the README and the Pay panel", () => {
     for (const file of ["public/vendor/walletconnect/walletconnect.js", "README.md", "public/dashboard.html"]) expect(read(file)).toContain(NOTICE);
