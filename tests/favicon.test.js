@@ -19,3 +19,18 @@ describe("the PlugLytics logo as the browser tab icon", () => {
     expect(response.body.length).toBeGreaterThan(0);
   });
 });
+
+describe("the link preview on X and other sites", () => {
+  test.each(["index.html", "pay.html", "dashboard.html"])("%s has a large image card with an absolute image address", (page) => {
+    const html = fs.readFileSync(path.join(publicDir, page), "utf8");
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+    expect(html).toContain('<meta property="og:image" content="https://www.pluglytics.xyz/og-image.png">');
+    expect(html).toContain('<meta name="twitter:image" content="https://www.pluglytics.xyz/og-image.png">');
+    expect(html).toMatch(/<meta property="og:title" content="[^"]+">/);
+  });
+
+  test("the preview image is a 1200 by 630 PNG", () => {
+    const image = fs.readFileSync(path.join(publicDir, "og-image.png"));
+    expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+});
