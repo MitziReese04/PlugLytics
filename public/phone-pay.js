@@ -17,6 +17,7 @@
   const RENEW_BELOW_MS = 210000; // So we make a new payment a little earlier, while nobody taps.
   const MAY_ARRIVE_LATE_MS = 10000;
   const APPROVE = "Approve the payment in the Albedo tab, then come back here. We check it by ourselves.";
+  const ANSWER_LIMIT_MS = 12000; // A phone that slept may never get an answer. Then we ask again.
   const FOR_THE_FEE = XLM; // Far more than the fee, which is about 0.01 XLM.
 
   const id = cleanInvoiceId(new URLSearchParams(root.location.search).get("invoice"));
@@ -24,6 +25,13 @@
   const contract = stellar && createContract(root.StellarSdk, config, root.TesterMessages, stellar.server);
   const albedo = root.ContractAlbedo.createAlbedoWallet();
   const wait = (ms) => new Promise((resolve) => root.setTimeout(resolve, ms));
+
+  // Stops waiting after a while. The message then says that we cannot reach Testnet.
+  function inTime(work) {
+    let timer;
+    const limit = new Promise((resolve, reject) => { timer = root.setTimeout(() => reject(new Error("timed out")), ANSWER_LIMIT_MS); });
+    return Promise.race([work, limit]).finally(() => root.clearTimeout(timer));
+  }
 
   let invoice = null;
   let address = null;
@@ -88,7 +96,7 @@
 
   // Reads the invoice again. Gives back true when it can still be paid.
   async function readInvoice() {
-    const answer = await contract.getInvoice(id);
+    const answer = await inTime(contract.getInvoice(id));
     if (finished) return false;
     if (!answer) throw new TesterError("QR_NOT_FOUND");
     if (answer.asset !== config.xlmAssetId) throw new TesterError("QR_USDC");
@@ -118,7 +126,7 @@
       if (!(await readInvoice()) || mine !== turn) return;
       const problem = paymentProblem(invoice, address);
       if (problem) throw new TesterError(problem);
-      const payment = await contract.preparePayment(invoice, address);
+      const payment = await inTime(contract.preparePayment(invoice, address));
       if (finished || mine !== turn) return;
       const link = paymentLink({ transaction: payment.transaction.toXDR(), contractInvoiceId: id });
       ready = {
@@ -148,7 +156,7 @@
     app.say("moneyMessage", "Checking your test XLM...");
     let balance;
     try {
-      balance = await stellar.getBalance(asked);
+      balance = await inTime(stellar.getBalance(asked));
     } catch (error) {
       app.fail("moneyMessage", error);
       app.show("balanceButton", true);
@@ -165,18 +173,21 @@
     else app.say("payMessage", "Do step 2 first.");
   }
 
-  // Asks the contract if the invoice is paid. One question at a time.
-  function look() {
+  // Asks the contract if the invoice is paid. One question at a time, but again: true does not wait
+  // for an older question, because that one may be lost.
+  function look({ again = false } = {}) {
     if (finished || !invoice) return Promise.resolve();
-    looking = looking || (async () => {
+    if (looking && !again) return looking;
+    const mine = (async () => {
       if (!(await readInvoice())) return;
       if (!opened || Date.now() < opened.expiresAt + MAY_ARRIVE_LATE_MS) return;
       opened = null; // Too late: Stellar does not accept it anymore.
       remember();
       app.show("checkButton", false);
       await preparePayment(new TesterError("QR_EXPIRED").message);
-    })().finally(() => { looking = null; });
-    return looking;
+    })().finally(() => { if (looking === mine) looking = null; });
+    looking = mine;
+    return mine;
   }
 
   // Runs all the time. After the tap it looks for the payment. Before it, it keeps the payment fresh.
@@ -194,7 +205,7 @@
 
   // Back from Albedo: look right away, also when the phone kept this tab asleep.
   function comeBack() {
-    if (!root.document.hidden && opened) look().catch(() => {});
+    if (!root.document.hidden && opened) look({ again: true }).catch(() => {});
   }
 
   async function start() {
@@ -269,7 +280,7 @@
   });
 
   app.onClick("checkButton", "payMessage", "Checking...", async () => {
-    await look();
+    await look({ again: true });
     if (!finished && opened) app.say("payMessage", "We do not see your payment yet. Did you approve it in the Albedo tab? It can take a few seconds. Then check again.");
   });
 

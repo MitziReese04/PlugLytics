@@ -44,9 +44,12 @@ async function open(search = `?invoice=${ID}`) {
   const on = {};
   const listen = (name, run) => { on[name] = run; };
   let tick;
+  // Short waits are skipped. A time limit (5 seconds or more) ends only when the test says so.
+  const limits = new Map();
+  const later = (run, ms) => { if (ms < 5000) return setTimeout(run, 0); limits.set(run, run); return run; };
   const FakeDate = class extends Date { static now() { return now; } };
   const window = {
-    console: { error() {} }, setTimeout: (run) => setTimeout(run, 0), clearTimeout, setInterval: (run) => { tick = run; }, clearInterval() {}, URLSearchParams, Date: FakeDate,
+    console: { error() {} }, setTimeout: later, clearTimeout: (timer) => { if (!limits.delete(timer)) clearTimeout(timer); }, setInterval: (run) => { tick = run; }, clearInterval() {}, URLSearchParams, Date: FakeDate,
     location: { search }, navigator: { clipboard: { writeText: async (text) => { window.copied = text; } } }, sessionStorage: storage,
     document: { hidden: false, getElementById: get, addEventListener: listen }, addEventListener: listen, StellarSdk: {},
     fetch: async () => { throw new Error("nothing may be asked here"); },
@@ -54,7 +57,7 @@ async function open(search = `?invoice=${ID}`) {
   window.window = window;
   vm.createContext(window);
   const contract = {
-    getInvoice: async () => { if (invoice instanceof Error) throw invoice; return invoice; },
+    getInvoice: async () => { if (invoice instanceof Error) throw invoice; return invoice === "silence" ? new Promise(() => {}) : invoice; },
     preparePayment: jest.fn(async (wanted, address) => {
       prepared += 1;
       const number = prepared;
@@ -70,8 +73,8 @@ async function open(search = `?invoice=${ID}`) {
   await settle();
   const click = async (id) => { const followed = get(id).click(); await settle(); return followed; };
   return {
-    get, window, contract, click, text: (id) => get(id).textContent, visible: (id) => !get(id).hidden,
-    connect: () => click("albedoButton"), tick: async () => { await tick(); await settle(); }, comeBack: async (name = "visibilitychange") => { on[name](); await settle(); },
+    get, window, contract, click, timeIsUp: async () => { for (const run of [...limits.values()]) { limits.delete(run); run(); } await settle(); }, text: (id) => get(id).textContent, visible: (id) => !get(id).hidden,
+    connect: () => click("albedoButton"), tick: async () => { tick(); await settle(); }, comeBack: async (name = "visibilitychange") => { on[name](); await settle(); },
   };
 }
 
@@ -169,6 +172,37 @@ describe("paying", () => {
     invoice = paidBy(ME);
     await page.tick();
     expect(page.visible("stepSuccess")).toBe(true);
+  });
+
+  test("a question that never got an answer, because the phone slept, does not block the next one", async () => {
+    const waitForSilence = async () => {
+      invoice = unpaid();
+      Object.keys(storage.values).forEach((key) => delete storage.values[key]);
+      const page = await open();
+      await page.connect();
+      await page.click("payLink");
+      invoice = "silence";
+      await page.tick();
+      invoice = paidBy(ME);
+      return page;
+    };
+    const back = await waitForSilence();
+    await back.comeBack();
+    expect(back.visible("stepSuccess")).toBe(true);
+    const pressed = await waitForSilence();
+    await pressed.click("checkButton");
+    expect(pressed.visible("stepSuccess")).toBe(true);
+    const waiting = await waitForSilence();
+    await waiting.timeIsUp();
+    await waiting.tick();
+    expect(waiting.visible("stepSuccess")).toBe(true);
+  });
+
+  test("when Testnet is silent at the start, the student can try again", async () => {
+    invoice = "silence";
+    const page = await open();
+    await page.timeIsUp();
+    expect([page.text("pageMessage"), page.visible("retryButton")]).toEqual([expect.stringContaining("We cannot reach Stellar Testnet"), true]);
   });
 
   test("when the phone reloaded the page meanwhile, it still knows whose payment it was", async () => {
