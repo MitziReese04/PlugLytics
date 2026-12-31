@@ -55,18 +55,37 @@ A wallet needs a one-time permission (a trustline) before it can hold USDC. When
 
 **Exactly our payment.** With every prepared payment, the server gives the page a proof (`preparedProof`), and the page sends it back with the signed payment. Only our server can make this proof. If a wallet changes anything, also the fee, the proof does not fit and nothing is sent. This is the same for every wallet.
 
-**Security settings, only for the dashboard page and the student guide** (`src/app.js`). `/pay` keeps the normal ones:
+**Security settings, only for the dashboard page, the student guide and the phone page** (`src/app.js`). `/pay` keeps the normal ones:
 
 | Setting | Value | Why |
 | --- | --- | --- |
 | `Cross-Origin-Opener-Policy` | `same-origin-allow-popups` | With the normal value, `same-origin`, Albedo's window stays blank. All other pages keep `same-origin` |
-| `connect-src` | our site and `friendbot.stellar.org`. The guide has the same addresses as `/pay` | For the free test XLM. Albedo needs no address here |
+| `connect-src` | our site and `friendbot.stellar.org`. The guide and the phone page have the same addresses as `/pay` | For the free test XLM. Albedo needs no address here |
 
 **Good to know for developers.** A phone opens a new window only directly after a tap. So `public/contract-albedo.js` loads the wallet file before the tap, and nothing may wait between the tap and the window. A blocked or closed window gives a clear message.
 
+### With a QR code and the phone's camera
+
+On a laptop, a small link **Pay with a QR code** is under **Pay with Stellar**, for every unpaid invoice that is in the contract. A phone does not show this link. For an invoice in XLM:
+
+1. The laptop shows a short QR code. It holds only `https://our-website/qr?invoice=PL-...`: no name, no invoice number and no wallet address. The code itself does not expire.
+2. The student scans it with the phone's normal camera. Our phone page opens (`public/phone-pay.html`). It needs no login.
+3. The student connects with Albedo, and gets free test XLM if needed.
+4. The page prepares a payment for that wallet, and makes a payment link (SEP-7, `web+stellar:tx?...`). **Pay** opens this link in Albedo in a new tab: `https://albedo.link/web-stellar-handler?sep0007link=...`. Albedo signs it and sends it.
+5. Albedo does not send the student back. So the page says "come back to this tab", and asks the contract right away when the student returns. There is also a **Check my payment** button.
+6. The laptop and the phone both say "Payment successful!" when the contract says that the invoice is paid.
+
+**Never paid twice.** The page asks the contract before every new payment, and the contract refuses a payment for a paid invoice. A payment works for 5 minutes. The page makes a new one in time, and never opens one with less than 3 minutes left.
+
+**Why not Albedo's own scanner?** It adds `wallet_redirect=/` to our link, and then Albedo refuses that value and shows a blank page.
+
+**Not yet tested with a real phone.** We tested it with a simulated phone, without a real payment.
+
+**USDC invoices** keep the payment link below. The same way could work, but the phone page would need two more steps: allow USDC, and get test USDC.
+
 ### With another phone wallet
 
-On a laptop, a small link **Pay with a QR code** is under **Pay with Stellar**, for every unpaid invoice that is in the contract. It opens only the payment link (SEP-7) below, with a note that most phone wallets cannot scan it yet. That view does not show the `PL-` ID, because it shows our invoice number. A phone does not show this link.
+For an invoice in XLM, click **Pay with a QR code** and then **Use another wallet app**. For an invoice in USDC, **Pay with a QR code** opens it directly. Both show only the payment link (SEP-7) below, and not the `PL-` ID.
 
 For an invoice in USDC, the panel also has **Pay with my phone**. There are two ways:
 

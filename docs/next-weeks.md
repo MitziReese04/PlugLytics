@@ -31,7 +31,7 @@ These settings are in Vercel, under Settings > Environment Variables. They work 
 ## Keep in mind
 
 - **Storage on Testnet ends.** The dates are estimates, checked on December 31, 2026. **The dashboard invoices end first: from January 28, 2027, about 8:45 AM (Philippine time).** The contract code, its settings and the `/pay` invoices last until the end of January 31, 2027 (Philippine time). Renew everything by January 26. New invoices last about 30 days after registration.
-- **Phone payments (SEP-7).** No phone wallet that we found can pay with our link or QR code yet, so students on a phone use Albedo. Check again later if the Varial app can open it ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
+- **Phone payments (SEP-7).** The new QR code opens our page on the phone, and that page opens the payment link in Albedo. It still needs a test with a real phone. It is only for XLM: USDC needs two more steps on the phone (allow USDC, and get test USDC). Check again later if the Varial app can open the link ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
 - **WalletConnect.** It has its own license, which is not open source ([how to turn it off or replace it](./stellar/contract-payments.md#walletconnect-turn-off-replace-or-remove)).
 - `GET /payments` lists memo payments only. One contract payment can be looked up by its ID.
 

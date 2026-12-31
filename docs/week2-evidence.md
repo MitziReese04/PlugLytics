@@ -25,8 +25,10 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 | --- | --- |
 | What works | The payment link and the QR code are built. We tested them with a simulated phone: a computer program that read the code, signed the payment and sent it |
 | Blocker | We have not found a phone wallet that can pay a contract invoice with this link or QR code yet. The Varial app cannot open these links yet ([request #709](https://github.com/stellar/freighter-mobile/issues/709), checked on December 29, 2026) |
-| Impact | Students on a phone use Albedo instead. Albedo is a wallet website, and it is not a SEP-7 payment. On a laptop, the QR code stays as a small link under **Pay with Stellar**, with a note that most phone wallets cannot scan it yet |
-| Next step | Check again later if a phone wallet can do it |
+| Blocker in Albedo's scanner | Albedo's scanner reads our QR code, but then shows a blank page because Albedo refuses the `wallet_redirect=/` value that its own scanner adds. A team member saw this on a real phone on December 31, 2026. Nothing was paid |
+| Impact | Until now, students on a phone used Albedo without the payment link. That is not a SEP-7 payment |
+| What we changed | **Pay with a QR code** now shows a short code for the phone's normal camera. It opens our own page, and that page opens the payment link in Albedo without the wrong value ([how it works](./stellar/contract-payments.md#with-a-qr-code-and-the-phones-camera)). On December 31, 2026, Albedo's website read such a link in a computer's browser and showed the right payment. We did not approve it |
+| Next step | Pay one invoice this way with a real phone. Until then, we do not say that a SEP-7 payment works on a phone |
 
 ## Payments
 
