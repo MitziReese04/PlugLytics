@@ -29,6 +29,8 @@ describe("tester messages", () => {
   test("contract error numbers become messages", () => {
     const code = (number) => contractError(`HostError: Error(Contract, #${number})`).code;
     expect([6, 8, 9, 10].map(code)).toEqual(["INVOICE_NOT_FOUND", "ALREADY_PAID", "INVOICE_CHANGED", "LOW_BALANCE"]);
+    const inUsdc = (number) => contractError(`HostError: Error(Contract, #${number})`, "USDC").code;
+    expect([6, 8, 9, 10, 13].map(inUsdc)).toEqual(["INVOICE_NOT_FOUND", "ALREADY_PAID", "INVOICE_CHANGED", "USDC_LOW", "USDC_NOT_ALLOWED"]);
     expect(code(99)).toBe("NOT_SENT");
     expect(contractError(undefined).code).toBe("NOT_SENT");
   });

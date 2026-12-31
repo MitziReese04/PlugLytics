@@ -35,6 +35,7 @@ describe("tester page settings", () => {
     expect(config.contractId).toBe(deployed.contractId);
     expect(config.xlmAssetId).toBe(deployed.assets.XLM);
     expect(config.usdcAssetId).toBe(deployed.assets.USDC);
+    expect(config.usdcIssuer).toBe(require("../src/contract/config").USDC_ISSUER);
     expect(config.treasury).toBe(deployed.treasury);
     for (const name of ["rpcUrl", "horizonUrl", "friendbotUrl", "explorerUrl"]) expect(config[name]).toMatch(/testnet|friendbot\.stellar\.org/);
   });

@@ -38,6 +38,16 @@
     OTHER_WALLET_ERROR: "Your wallet did not answer correctly. Open it, unlock it with your password, then try again.",
     OTHER_FAUCET_USED: "This wallet already got its free test XLM. If it is not enough, create a new account in your wallet and connect that one.",
     NOT_FOR_TESTNET: `Your wallet did not sign this payment for Testnet, so we did not send it. ${SAFE} Open your wallet, choose Testnet, then try again.`,
+    // Only for invoices in USDC.
+    USDC_NOT_ALLOWED: `This wallet does not accept USDC yet. ${SAFE} Click "Allow USDC" first, then try again.`,
+    USDC_LOW: `This wallet does not have enough test USDC for this invoice. ${SAFE} Get free test USDC first, then try again.`,
+    USDC_LOW_XLM: `This wallet does not have enough test XLM for the network fee. ${SAFE} Click "Get free test XLM", then try again.`,
+    USDC_TAKEN: `Someone else already paid this invoice. ${SAFE} Open your payments in the dashboard to see your other invoices.`,
+    USDC_LOST: "Someone else paid this invoice first. You did not pay for it, but a small network fee in test XLM may have been used. Open your payments in the dashboard to see your other invoices.",
+    ALLOW_EXPIRED: "USDC was not allowed in time. That is okay. We made a new request. Click \"Allow USDC\", and approve it within 5 minutes.",
+    ALLOW_FAILED: "Stellar Testnet did not accept the request to allow USDC. A small network fee in test XLM may have been used. We made a new request. Please try again.",
+    ALLOW_UNKNOWN: "We sent your request to allow USDC, but we do not know the result yet. Wait a moment, then click \"Check again\".",
+    OTHER_CURRENCY: "This invoice is in a currency that this page does not know. Please tell the PlugLytics team.",
     // Only on the phone page (phone-pay.html), after scanning a QR code.
     QR_INVALID: "This link is not complete. Go back to your laptop, click \"Pay with a QR code\", and scan the code again.",
     QR_NOT_FOUND: "We cannot find this invoice. Go back to your laptop, click \"Pay with a QR code\", and scan the code again.",
@@ -78,9 +88,10 @@
   // Turns our contract's error numbers (contracts/tuition/src/types.rs) into messages.
   // Number 10 is also the XLM token's own "not enough money" error. The page checks for
   // too many payers before this, so 10 means not enough money here.
-  function contractError(text) {
+  // currency: number 10 can also be about USDC, and 13 = the wallet does not accept USDC.
+  function contractError(text, currency = "XLM") {
     const match = /Error\(Contract, #(\d+)\)/.exec(String(text || ""));
-    const codes = { 6: "INVOICE_NOT_FOUND", 8: "ALREADY_PAID", 9: "INVOICE_CHANGED", 10: "LOW_BALANCE" };
+    const codes = { 6: "INVOICE_NOT_FOUND", 8: "ALREADY_PAID", 9: "INVOICE_CHANGED", 10: "LOW_BALANCE", ...(currency === "USDC" ? { 10: "USDC_LOW", 13: "USDC_NOT_ALLOWED" } : {}) };
     return new TesterError((match && codes[match[1]]) || "NOT_SENT", text);
   }
 

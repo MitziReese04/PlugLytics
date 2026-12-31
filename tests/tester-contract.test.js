@@ -1,4 +1,4 @@
-const { cleanInvoiceId, toInvoice, paymentProblem, whoPaid, createContract } = require("../public/tester-contract");
+const { cleanInvoiceId, currencyOf, toInvoice, paymentProblem, whoPaid, createContract } = require("../public/tester-contract");
 const messages = require("../public/tester-messages");
 
 const invoice = (changes = {}) => ({ id: "PL-7K3M9QXA", due: 50n, paid: 0n, refunded: 0n, remaining: 50n, payers: [], ...changes });
@@ -20,6 +20,11 @@ test("contract data becomes a simple invoice with the remaining amount", () => {
     id: "PL-7K3M9QXA", asset: "CXLM", due: 50n, paid: 20n, refunded: 5n, remaining: 30n,
     payers: [{ address: "GA", paid: 20n, refunded: 5n, payments: 2 }],
   });
+});
+
+test("the currency is what the contract says, and an unknown token has none", () => {
+  const config = require("../public/tester-config");
+  expect([config.xlmAssetId, config.usdcAssetId, "COTHER", undefined].map((asset) => currencyOf({ asset }, config))).toEqual(["XLM", "USDC", null, null]);
 });
 
 test("problems are found before the wallet opens", () => {
@@ -63,6 +68,8 @@ describe("sending a payment", () => {
     await expect(refused({ status: "TRY_AGAIN_LATER" })).rejects.toMatchObject({ code: "BUSY" });
     await expect(refused({ status: "ERROR", errorResult: { type: "txTooLate", fee: 1n } })).rejects.toMatchObject({ code: "EXPIRED" });
     await expect(refused({ status: "ERROR", errorResult: "txInsufficientBalance" })).rejects.toMatchObject({ code: "LOW_BALANCE" });
+    const usdcPayment = contract({ sendTransaction: async () => ({ status: "ERROR", errorResult: "txInsufficientBalance" }) }).send({ ...payment(), currency: "USDC" }, "pay");
+    await expect(usdcPayment).rejects.toMatchObject({ code: "USDC_LOW_XLM" }); // The fee is in XLM.
     await expect(refused({ status: "ERROR" })).rejects.toMatchObject({ code: "NOT_SENT" });
   });
 
