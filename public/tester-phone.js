@@ -1,6 +1,6 @@
 // Tells if this is a phone or tablet. The dashboard then shows Albedo first.
 // On the tester page the wallet is a browser extension, so the test does not work on phones.
-// There it says so, and hides the steps. The student guide has Albedo, so its steps stay.
+// There it points to the student demo, and hides the steps. The student guide has Albedo, so its steps stay.
 (function (root) {
   function isPhone({ userAgent = "", maxTouchPoints = 0 }) {
     if (/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)) return true;

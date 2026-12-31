@@ -53,8 +53,13 @@ describe("tester page", () => {
     expect(button[0]).toMatch(/aria-controls="resultList" aria-expanded="false"/);
   });
 
-  test("tells people on phones to use a laptop", () => {
-    expect(html).toContain("Please open this link on a laptop.");
+  test("sends people on phones to the student demo", () => {
+    const start = html.indexOf('id="phoneMessage" hidden');
+    const message = html.slice(start, html.indexOf("</section>", start));
+    expect(message.replace(/<[^>]+>/g, "")).toContain("Tap Student, scroll down to Payments, then tap Pay with Stellar.");
+    expect(message).toContain("On a phone? Use our student demo.");
+    expect(message).toContain('href="./dashboard.html">Open the student demo</a>');
+    expect(html).not.toContain("Please open this link on a laptop.");
     expect(html).toContain("tester-phone.js");
   });
 
