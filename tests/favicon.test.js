@@ -40,6 +40,16 @@ describe("the address people share", () => {
     const response = await request(app).get("/");
     expect(response.status).toBe(302);
     expect(response.headers.location).toBe("/public/");
-    expect(JSON.parse(fs.readFileSync(path.join(__dirname, "../vercel.json"), "utf8")).redirects).toContainEqual({ source: "/", destination: "/public/", permanent: false });
+    const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "../vercel.json"), "utf8"));
+    expect(vercel.redirects).toContainEqual(expect.objectContaining({ source: "/", destination: "/public/", permanent: false }));
+  });
+
+  test("on Vercel, link preview crawlers such as X's get the homepage at / with no redirect", () => {
+    const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "../vercel.json"), "utf8"));
+    const crawlers = new RegExp(vercel.rewrites[0].has[0].value.replace("(?i)", ""), "i");
+    expect(vercel.rewrites[0]).toMatchObject({ source: "/", destination: "/index.html" });
+    expect(vercel.redirects[0].missing[0].value).toBe(vercel.rewrites[0].has[0].value);
+    for (const agent of ["Twitterbot/1.0", "facebookexternalhit/1.1", "LinkedInBot/1.0", "Slackbot-LinkExpanding 1.0", "Discordbot/2.0"]) expect(agent).toMatch(crawlers);
+    expect("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36").not.toMatch(crawlers);
   });
 });

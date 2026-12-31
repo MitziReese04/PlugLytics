@@ -1,5 +1,17 @@
 {
   "redirects": [
-    { "source": "/", "destination": "/public/", "permanent": false }
+    {
+      "source": "/",
+      "missing": [{ "type": "header", "key": "user-agent", "value": "(?i).*(twitterbot|facebookexternalhit|facebot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|embedly|pinterest|redditbot|skypeuripreview|iframely).*" }],
+      "destination": "/public/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(twitterbot|facebookexternalhit|facebot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|embedly|pinterest|redditbot|skypeuripreview|iframely).*" }],
+      "destination": "/index.html"
+    }
   ]
 }
