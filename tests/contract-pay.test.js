@@ -192,8 +192,8 @@ describe("the Pay panel", () => {
       expect(wallet.sign).not.toHaveBeenCalled();
     });
 
-    describe("the short QR code, for an XLM invoice", () => {
-      const xlm = { ...contract, asset: "XLM", amount: "12.5000000" };
+    describe.each([["XLM", "12.5000000", "12.5 XLM"], ["USDC", "5.0000000", "5 USDC"]])("the short QR code, for an invoice in %s", (asset, amount, price) => {
+      const xlm = { ...contract, asset, amount };
       const SHORT = "<svg>https://pluglytics.example/qr?invoice=PL-7K3M9QXA</svg>";
       let waits;
       let paid;
@@ -214,7 +214,7 @@ describe("the Pay panel", () => {
         expect(elements.contractPayCodeLink.hidden).toBe(true);
         expect(["contractPayConnect", "contractPayAlbedo", "contractPayPhone"].filter((id) => !elements[id].hidden)).toEqual([]);
         expect(calls("prepare")).toBe(0);
-        expect(elements.contractPayDetails.innerHTML).toContain("12.5 XLM");
+        expect(elements.contractPayDetails.innerHTML).toContain(price);
         expect(elements.contractPayHeading.textContent + elements.contractPayDetails.innerHTML).not.toMatch(/PL-|#7/);
       });
 
@@ -271,22 +271,28 @@ describe("the Pay panel", () => {
       });
     });
 
-    describe("opened with the small QR link", () => {
+    describe("the full payment link, after the small QR link and Use another wallet app", () => {
       const show = async () => {
         elements.contractPayPhoneAddress.value = PHONE;
         await click("contractPayPhoneShow");
       };
       const choices = () => ["contractPayConnect", "contractPayAlbedo", "contractPayPhone"].filter((id) => !elements[id].hidden);
 
-      beforeEach(() => panel.open({ id: 7, contract }, { walletConnectProjectId: "p", qrOnly: true }));
-
-      test("a USDC invoice shows only the payment link, as before", async () => {
+      const openLink = async () => {
+        await panel.open({ id: 7, contract }, { walletConnectProjectId: "p", qrOnly: true });
+        await click("contractPayQrOther");
+      };
+      beforeEach(async () => {
+        phone.qrSvg.mockClear();
         panel = createPanel({ ...options, pause: () => new Promise(() => {}) }); // Time stands still, so the code stays.
-        panel.open({ id: 7, contract }, { walletConnectProjectId: "p", qrOnly: true });
+        await openLink();
+      });
+
+      test("shows only the payment link, and never WalletConnect", async () => {
         expect(elements.contractPayPhoneArea.hidden).toBe(false);
         expect(elements.contractPayPhoneConnectArea.hidden).toBe(true);
         expect(elements.contractPayQrNote.hidden).toBe(false);
-        expect([elements.contractPayQrSteps.hidden, elements.contractPayQrOther.hidden]).toEqual([true, true]);
+        expect([elements.contractPayQrSteps.hidden, elements.contractPayQrOther.hidden]).toEqual([true, false]);
         expect(choices()).toEqual([]);
         await show();
         expect(elements.contractPayQr.innerHTML).toBe("<svg>web+stellar:tx?xdr=unsigned</svg>");
@@ -295,7 +301,7 @@ describe("the Pay panel", () => {
       });
 
       test("never shows the ID in the contract next to the invoice number", async () => {
-        expect(elements.contractPayHeading.textContent).toContain("#7");
+        expect(elements.contractPayHeading.textContent).toBe("Pay with a QR code");
         expect(elements.contractPayDetails.innerHTML).not.toContain("PL-");
         await show();
         expect(elements.contractPayDetails.innerHTML).toContain("5 USDC");
@@ -316,7 +322,7 @@ describe("the Pay panel", () => {
         api.mockClear();
         panel.open({ id: 7, contract }, { qrOnly: true });
         await settle();
-        expect(api).not.toHaveBeenCalled();
+        expect(calls("prepare")).toBe(0);
         expect(elements.contractPayDetails.innerHTML).not.toContain("GME");
       });
 
@@ -487,8 +493,9 @@ test("a paid invoice links to its payment only when the transaction is known", (
   for (const contract of [undefined, {}, { payment: null }, { payment: { transactionHash: null } }]) expect(paidHtml({ id: 1, contract })).toBeNull();
 });
 
-test("an XLM invoice opens the step-by-step guide, and a USDC invoice the panel", () => {
+test("invoices in XLM and in USDC open the step-by-step guide", () => {
   const { opensGuide } = require("../public/contract-pay");
   expect(opensGuide({ contract: { asset: "XLM" } })).toBe(true);
-  expect([{ contract: { asset: "USDC" } }, { contract: { status: "not_registered" } }, {}].map(opensGuide)).toEqual([false, false, false]);
+  expect(opensGuide({ contract: { asset: "USDC" } })).toBe(true);
+  expect([{ contract: { status: "not_registered" } }, {}].map(opensGuide)).toEqual([false, false]);
 });

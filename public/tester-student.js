@@ -6,11 +6,12 @@
 
   const isStudentGuide = (path) => /\/student-pay\.html$/.test(path);
 
-  // The invoice that was clicked in the dashboard, or the first one that can be paid here. When all
+  // The invoice that was clicked in the dashboard, or the first one in XLM that can be paid. When all
   // are paid, a paid one, so the guide can say thank you.
   function findPayable(invoices, chosen) {
-    const inContract = invoices.filter(({ contract }) => contract && contract.asset === "XLM" && ["registered", "paid"].includes(contract.status));
-    return inContract.find((invoice) => String(invoice.id) === chosen) || inContract.find((invoice) => invoice.contract.status === "registered") || inContract[0] || null;
+    const payable = invoices.filter(({ contract }) => contract && ["registered", "paid"].includes(contract.status));
+    const inContract = payable.filter(({ contract }) => contract.asset === "XLM");
+    return payable.find((invoice) => String(invoice.id) === chosen) || inContract.find((invoice) => invoice.contract.status === "registered") || inContract[0] || null;
   }
 
   function createStudent({ TesterError, ask = (...args) => root.fetch(...args), signIn = root.localStorage, tab = root.sessionStorage }) {

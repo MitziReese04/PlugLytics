@@ -24,7 +24,7 @@
     fail(id, error) {
       console.error(error, error && error.detail);
       app.say(id, explain(error), "error");
-      if (error && error.code === "LOW_BALANCE") app.emit("lowBalance");
+      if (error && ["LOW_BALANCE", "USDC_LOW_XLM"].includes(error.code)) app.emit("lowBalance");
     },
 
     // Marks a step as done, or not done yet.

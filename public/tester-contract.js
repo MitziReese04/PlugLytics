@@ -11,6 +11,11 @@
     return INVOICE_ID.test(id) ? id : null;
   }
 
+  // The invoice's currency, as the contract says. null for a token that we do not know.
+  function currencyOf(invoice, config) {
+    return { [config.xlmAssetId]: "XLM", [config.usdcAssetId]: "USDC" }[invoice.asset] || null;
+  }
+
   // The contract's data in a simpler shape.
   function toInvoice(id, data) {
     const payers = Object.entries(data.payers || {}).map(([address, record]) => ({
@@ -57,19 +62,21 @@
     async function preparePayment(invoice, address) {
       const problem = paymentProblem(invoice, address);
       if (problem) throw new TesterError(problem);
+      const currency = currencyOf(invoice, config);
+      if (!currency) throw new TesterError("OTHER_CURRENCY", invoice.asset);
       const account = await server.getAccount(address);
       const unpriced = new sdk.TransactionBuilder(account, { fee: sdk.BASE_FEE, networkPassphrase: config.networkPassphrase })
         .addOperation(new sdk.Contract(config.contractId).call("pay",
           nativeToScVal(address, { type: "address" }), nativeToScVal(invoice.id, { type: "string" }),
-          nativeToScVal(config.xlmAssetId, { type: "address" }), nativeToScVal(invoice.remaining, { type: "i128" })))
+          nativeToScVal(invoice.asset, { type: "address" }), nativeToScVal(invoice.remaining, { type: "i128" })))
         .setTimeout(PAY_WITHIN_SECONDS)
         .build();
       const simulation = await server.simulateTransaction(unpriced);
-      if (sdk.rpc.Api.isSimulationError(simulation)) throw contractError(simulation.error);
+      if (sdk.rpc.Api.isSimulationError(simulation)) throw contractError(simulation.error, currency);
       if (simulation.restorePreamble) throw new TesterError("NEEDS_RENEWAL");
       if (BigInt(simulation.minResourceFee) > MAX_FEE) throw new TesterError("FEE_TOO_HIGH", simulation.minResourceFee);
       const transaction = sdk.rpc.assembleTransaction(unpriced, simulation).build();
-      return { transaction, amount: invoice.remaining, fee: BigInt(transaction.fee) };
+      return { transaction, currency, amount: invoice.remaining, fee: BigInt(transaction.fee) };
     }
 
     // Checks that the wallet signed exactly what we prepared, then sends it.
@@ -91,7 +98,7 @@
       if (answer.status === "ERROR") {
         const reason = JSON.stringify(answer.errorResult || "", (key, value) => (typeof value === "bigint" ? String(value) : value));
         if (/toolate/i.test(reason)) throw new TesterError("EXPIRED", reason);
-        if (/insufficientbalance/i.test(reason)) throw new TesterError("LOW_BALANCE", reason);
+        if (/insufficientbalance/i.test(reason)) throw new TesterError(payment.currency === "USDC" ? "USDC_LOW_XLM" : "LOW_BALANCE", reason);
         throw new TesterError("NOT_SENT", reason);
       }
       return sent;
@@ -115,7 +122,7 @@
     return { getInvoices, getInvoice, preparePayment, send, waitForResult };
   }
 
-  const api = { cleanInvoiceId, toInvoice, paymentProblem, whoPaid, createContract };
+  const api = { cleanInvoiceId, toInvoice, currencyOf, paymentProblem, whoPaid, createContract };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TesterContract = api;
 })(typeof window !== "undefined" ? window : globalThis);

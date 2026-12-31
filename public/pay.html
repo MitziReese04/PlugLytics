@@ -6,7 +6,7 @@
   <meta name="description" content="Try a sample PlugLytics tuition payment on Stellar Testnet with free test money.">
   <title>Try a test payment | PlugLytics</title>
   <link rel="stylesheet" href="./styles.css?v=25">
-  <link rel="stylesheet" href="./tester.css?v=8">
+  <link rel="stylesheet" href="./tester.css?v=9">
   <script src="./analytics.js?v=1" defer></script>
 </head>
 <body class="marketing-page tester-page">
@@ -117,7 +117,7 @@
 
         <li class="tester-step" id="stepMoney">
           <h2>Get free test XLM</h2>
-          <p>You need test XLM to pay the invoice and a network fee. It is free and is not real money.</p>
+          <p id="moneyIntro">You need test XLM to pay the invoice and a network fee. It is free and is not real money.</p>
           <p class="tester-caution"><strong>Do not click "Add XLM" in your wallet.</strong> That is for buying with real money. Use only the "Get free test XLM" button on this page. It appears here after you connect.</p>
           <p class="tester-fact" id="balanceInfo" hidden><span>You can spend</span><strong id="balanceAmount"></strong></p>
           <div class="tester-actions">
@@ -125,6 +125,39 @@
             <button class="tester-button light" id="balanceButton" type="button" hidden>Check again</button>
           </div>
           <p class="tester-message info" id="moneyMessage" role="status">Connect your wallet in step 2 first.</p>
+        </li>
+
+        <li class="tester-step" id="stepAllow" hidden>
+          <h2>Allow USDC</h2>
+          <p>This invoice is in <strong>USDC</strong>, a digital dollar. Here it is test money. A new Stellar wallet accepts only XLM, so you must allow USDC once.</p>
+          <p>This is not a payment. Stellar locks <strong>0.5 test XLM</strong> in your wallet for it.</p>
+          <p class="tester-caution">Your wallet asks for your approval <strong>two times</strong>: now to allow USDC, and later to pay. With Albedo, a new window opens each time.</p>
+          <div class="tester-actions">
+            <button class="tester-button" id="allowButton" type="button" hidden>Allow USDC</button>
+            <button class="tester-button light" id="allowRetryButton" type="button" hidden>Check again</button>
+          </div>
+          <p class="tester-message" id="allowMessage" role="status">Connect your wallet first.</p>
+        </li>
+
+        <li class="tester-step" id="stepUsdc" hidden>
+          <h2>Get free test USDC</h2>
+          <p class="tester-fact" id="usdcInfo" hidden><span>You have</span><strong id="usdcAmount"></strong></p>
+          <div id="usdcHelp" hidden>
+            <ol class="tester-substeps">
+              <li>Copy your public address: <code id="usdcAddress"></code></li>
+              <li>Open the faucet, a website of Circle that gives free test USDC.</li>
+              <li>Choose <strong>USDC</strong> and <strong>Stellar Testnet</strong>. Other networks do not work here.</li>
+              <li>Paste your address, and ask for the USDC. Then come back to this tab.</li>
+            </ol>
+            <div class="tester-actions">
+              <button class="tester-button light" id="copyUsdcButton" type="button">Copy my address</button>
+              <a class="tester-button" href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer">Open the USDC faucet</a>
+            </div>
+            <p class="tester-message" id="copyUsdcMessage" role="status" hidden></p>
+            <p class="tester-caution usdc-later"><strong>Does the faucet say to wait, or does it not work?</strong> One address can get test USDC every 2 hours. You can close this page and come back later: open this invoice again from your dashboard, and connect the same wallet. The steps you finished stay finished.</p>
+          </div>
+          <div class="tester-actions"><button class="tester-button light" id="usdcButton" type="button" hidden>Check again</button></div>
+          <p class="tester-message" id="usdcMessage" role="status">First allow USDC in the step above.</p>
         </li>
 
         <li class="tester-step" id="stepPay">
@@ -216,20 +249,21 @@
   <script src="./tester-phone.js?v=3"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
-  <script src="./tester-config.js?v=4"></script>
-  <script src="./tester-messages.js?v=4"></script>
-  <script src="./tester-app.js?v=1"></script>
+  <script src="./tester-config.js?v=5"></script>
+  <script src="./tester-messages.js?v=5"></script>
+  <script src="./tester-app.js?v=2"></script>
   <script src="./tester-wallet.js?v=2"></script>
   <script src="./contract-wallet.js?v=4"></script>
   <script src="./contract-albedo.js?v=1"></script>
-  <script src="./tester-student.js?v=3"></script>
+  <script src="./tester-student.js?v=4"></script>
   <script src="./tester-wallet-list.js?v=1"></script>
   <script src="./tester-kit.js?v=1"></script>
   <script src="./tester-stellar.js?v=1"></script>
-  <script src="./tester-money.js?v=3"></script>
-  <script src="./tester-contract.js?v=2"></script>
+  <script src="./tester-usdc.js?v=2"></script>
+  <script src="./tester-money.js?v=4"></script>
+  <script src="./tester-contract.js?v=3"></script>
   <script src="./tester-pick.js?v=1"></script>
-  <script src="./tester-pay.js?v=3"></script>
+  <script src="./tester-pay.js?v=4"></script>
   <script src="./tester-success.js?v=1"></script>
   <script src="./tester-history.js?v=1"></script>
   <script src="./tester-results.js?v=4"></script>

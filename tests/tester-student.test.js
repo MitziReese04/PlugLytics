@@ -94,12 +94,13 @@ describe("paying the own invoice", () => {
     expect(albedo.sign).not.toHaveBeenCalled();
   });
 
-  test("the invoice that was clicked in the dashboard is used, and USDC is left to the dashboard", async () => {
+  test("the invoice that was clicked in the dashboard is used. Without a click, one in XLM", async () => {
     const { findPayable } = require("../public/tester-student");
     const rows = [row(1, "PL-A", "registered", "USDC"), row(2, "PL-B"), row(3, "PL-C"), { id: 4, contract: { status: "not_registered" } }, { id: 5 }];
     expect(findPayable(rows, "3").id).toBe(3);
-    for (const clicked of [null, "1", "4", "99"]) expect(findPayable(rows, clicked).id).toBe(2);
-    expect(findPayable([rows[0]], "1")).toBeNull();
+    expect(findPayable(rows, "1").id).toBe(1);
+    for (const clicked of [null, "4", "99"]) expect(findPayable(rows, clicked).id).toBe(2);
+    expect(findPayable([rows[0]], null)).toBeNull();
   });
 
   test("the free test XLM button works for the Albedo wallet, and its problems name Albedo", async () => {

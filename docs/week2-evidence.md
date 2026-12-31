@@ -9,8 +9,8 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 | Item | Status | Proof |
 | --- | --- | --- |
 | Wallet payments: one in XLM and one in USDC, through the contract | Done, with real wallets and with test wallets | [Our team's payments](#our-teams-own-payments-with-real-wallets), [wallet-paid.png](./week2-screenshots/wallet-paid.png) and [test payments](#test-payments-signed-by-a-program) |
-| One payment from a phone | Done twice with Albedo, on a real phone. The second one (b162c0a5) used our QR code and a SEP-7 link. The first one (f7439338) did not | [Both payments](#our-teams-own-payments-with-real-wallets), [phone-paid.png](./week2-screenshots/phone-paid.png) and [qr-phone-paid.png](./week2-screenshots/qr-phone-paid.png) |
-| Payment link and QR code (SEP-7) | Done for XLM, on a real phone. The QR code opens our page, and our page sends the SEP-7 request to Albedo | [How we solved it](#solved-sep-7-on-a-real-phone), [qr-phone-approve.png](./week2-screenshots/qr-phone-approve.png), and [4 test payments](#test-payments-signed-by-a-program) with a simulated phone |
+| One payment from a phone | Done three times with Albedo, on a real phone: two in XLM and one in USDC. The last two (b162c0a5 and c419072a) used our QR code and a SEP-7 link. The first one (f7439338) did not | [All three payments](#our-teams-own-payments-with-real-wallets), [phone-paid.png](./week2-screenshots/phone-paid.png), [qr-phone-paid.png](./week2-screenshots/qr-phone-paid.png) and [usdc-phone-paid.png](./week2-screenshots/usdc-phone-paid.png) |
+| Payment link and QR code (SEP-7) | Done for XLM and USDC, on a real phone. The QR code opens our page, and our page sends the SEP-7 request to Albedo | [How we solved it](#solved-sep-7-on-a-real-phone), [qr-phone-approve.png](./week2-screenshots/qr-phone-approve.png), [usdc-phone-approve.png](./week2-screenshots/usdc-phone-approve.png), and [4 test payments](#test-payments-signed-by-a-program) with a simulated phone |
 | An admin registers invoices | Done | [Registrations](#invoices-registered-by-the-admin), and [admin-register-done.png](./week2-screenshots/admin-register-done.png) shows one on the live website. [admin-page.png](./week2-screenshots/admin-page.png) shows the invoice list |
 | Watcher log | Done | [Watcher log](#watcher-log) |
 | Restart | Done | [Watcher log](#watcher-log): the payment made while the server was off |
@@ -23,12 +23,12 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 
 | | |
 | --- | --- |
-| Status | Solved on December 31, 2026, for invoices in XLM, with our own phone page and Albedo |
-| Proof | A team member paid 12.5 XLM with a real Android phone: [transaction b162c0a5](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174) and [pictures](#our-teams-own-payments-with-real-wallets) |
+| Status | Solved on December 31, 2026, for invoices in XLM and in USDC, with our own phone page and Albedo |
+| Proof | A team member paid 12.5 XLM ([transaction b162c0a5](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174)) and later 5 USDC ([transaction c419072a](https://stellar.expert/explorer/testnet/tx/c419072ad7659a5bb02b7542a236f3b04930e2fce3a529fe23804442d74f75fe)) with a real Android phone, and we have [pictures](#our-teams-own-payments-with-real-wallets) |
 | How it works | The QR code is a normal web address. It is **not** a SEP-7 code: it opens our own page. Our page then makes the payment request (SEP-7, `web+stellar:tx`) and opens it in Albedo, a wallet website. Albedo signs it and sends it ([all steps](./stellar/contract-payments.md#with-a-qr-code-and-the-phones-camera)) |
 | What the blocker was | We found no phone wallet that could scan our full SEP-7 QR code and pay a contract invoice. The Varial app could not open these links ([request #709](https://github.com/stellar/freighter-mobile/issues/709), checked on December 29, 2026) |
 | Bug in Albedo's own scanner | Albedo's scanner reads our full SEP-7 QR code, but then shows a blank page because Albedo refuses the `wallet_redirect=/` value that its own scanner adds. A team member saw this on a real phone on December 31, 2026. Nothing was paid. Our page does not use that scanner, so it does not have this problem |
-| Still open | No phone wallet has paid by scanning the full SEP-7 QR code itself. That code stays as a second choice, under **Use another wallet app**. USDC invoices do not use the phone page yet. We tested one Android phone with Chrome, and no iPhone |
+| Still open | No phone wallet has paid by scanning the full SEP-7 QR code itself. That code stays as a second choice, under **Use another wallet app**. We tested one Android phone with Chrome, and **no iPhone**. On a real phone, nobody has closed Albedo in the middle of **Allow USDC** yet: we tested that only with a simulated wallet |
 
 ## Payments
 
@@ -36,7 +36,7 @@ Contract: [CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK](https://ste
 
 ### Our team's own payments, with real wallets
 
-**These 5 payments are from our own team. They are not testers.** We checked them again on December 31, 2026.
+**These 7 payments are from our own team. They are not testers.** We checked them again on December 31, 2026.
 
 | Transaction | Amount | Network fee | Ledger | Date and time (UTC) | How |
 | --- | --- | --- | --- | --- | --- |
@@ -45,6 +45,8 @@ Contract: [CB4EXCX5T4PUZTB6XJMAZYB2Q3YZFAUH33GFIVAKCIRABH5LZ7LYMQVK](https://ste
 | [6f7a8047...](https://stellar.expert/explorer/testnet/tx/6f7a8047669b9adda4e72f70dda06531f61e01ad6a21b3b7d9bd91b9041d05ed) | 12.5 XLM | 0.0118337 XLM | 6524349 | 2026-12-30 15:43:27 | Laptop, with a real wallet |
 | [bf85d7f3...](https://stellar.expert/explorer/testnet/tx/bf85d7f3d6f227ecc63bb4c201344a7330a13457418499b47cd5de0a6dd206fc) | 12.5 XLM | 0.0119669 XLM | 6525680 | 2026-12-30 17:34:22 | Real Varial wallet in Firefox, in the student guide, through Stellar Wallets Kit |
 | [b162c0a5...](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174) | 12.5 XLM | 0.0139238 XLM | 6531641 | 2026-12-31 01:51:07 | Real Android phone: our QR code, then Albedo through the SEP-7 link |
+| [9eca970f...](https://stellar.expert/explorer/testnet/tx/9eca970ff4e05846c3cda94ec184abae12927487179cef83eb6cc8715b627e1e) | 5 USDC | 0.0137433 XLM | 6532103 | 2026-12-31 02:29:37 | Laptop, with a real Varial wallet, in the student guide |
+| [c419072a...](https://stellar.expert/explorer/testnet/tx/c419072ad7659a5bb02b7542a236f3b04930e2fce3a529fe23804442d74f75fe) | 5 USDC | 0.0137157 XLM | 6532284 | 2026-12-31 02:44:42 | Real Android phone: our QR code, then Albedo through the SEP-7 link |
 
 Testnet proves the amount, the fee, the date and the wallet address. It does not show the device or the wallet app: that part is what our team reports.
 
@@ -58,6 +60,19 @@ Testnet proves the amount, the fee, the date and the wallet address. It does not
 2. Our page opens in Chrome ([picture](./week2-screenshots/qr-phone-page.png)).
 3. Our page opens the payment link (SEP-7) in Albedo. Albedo shows the payment, on Testnet ([picture](./week2-screenshots/qr-phone-approve.png)), and sends it ([picture](./week2-screenshots/qr-phone-success.png)).
 4. The phone ([picture](./week2-screenshots/qr-phone-paid.png)) and the laptop ([picture](./week2-screenshots/qr-laptop-paid.png)) both say "Payment successful!".
+
+**The two USDC payments (9eca970f and c419072a) were not made on the live website either.** The website ran on a team member's laptop, with the `usdc-guide` branch and VS Code port forwarding. December 31, 02:29 and 02:44 UTC is 10:29 and 10:44 AM in the Philippines.
+
+- **Laptop (9eca970f).** The Varial wallet had used USDC before, so **Allow USDC** and **Get free test USDC** already had check marks. Pictures: [Varial asks to approve](./week2-screenshots/usdc-laptop-pay.png), and [our page after the payment](./week2-screenshots/usdc-laptop-paid.png).
+- **Phone (c419072a).** This Albedo wallet had never used USDC. So the team member did every step on the phone:
+
+| Step on the phone | On Testnet (UTC) | Pictures |
+| --- | --- | --- |
+| Allow USDC. This is not a payment | [2b5d5a66...](https://stellar.expert/explorer/testnet/tx/2b5d5a6682831a15d0911eddbec19cd2fdf7121016344e70ffddcd8984b804e8), 02:35:27, network fee 0.00001 XLM | [Our page](./week2-screenshots/usdc-phone-allow.png), [Albedo asks to approve](./week2-screenshots/usdc-phone-allow-approve.png) |
+| Get 20 test USDC from the faucet | [1eb8de0e...](https://stellar.expert/explorer/testnet/tx/1eb8de0eede8c68fd1de6c17bccaadc49508567269a2c960a309bba4b129b168), 02:42:17 | [20 test USDC in the wallet](./week2-screenshots/usdc-phone-pay.png) |
+| Pay 5 USDC | [c419072a...](https://stellar.expert/explorer/testnet/tx/c419072ad7659a5bb02b7542a236f3b04930e2fce3a529fe23804442d74f75fe), 02:44:42 | [Albedo asks to approve](./week2-screenshots/usdc-phone-approve.png), [the phone after paying](./week2-screenshots/usdc-phone-paid.png), [the laptop after that](./week2-screenshots/usdc-qr-laptop-paid.png) |
+
+**The faucet was slow.** Our team reports a wait of up to about 8 minutes. Testnet shows that the USDC arrived almost 7 minutes after the wallet allowed it. After this test we changed the page: it now says that it can take up to 10 minutes, and it checks by itself about every 15 seconds. We tested this change with a simulated wallet, not with the real faucet.
 
 ### Test payments, signed by a program
 
@@ -102,7 +117,7 @@ Automated tests also check that memo payments still work for invoices that are n
 
 **These are not payments.** All were signed by the admin wallet, on December 29 and 31, 2026.
 
-**One by one.** Testnet shows the admin wallet, but not that the admin page was used. For the USDC invoice of December 31 we have a picture: [admin-register-done.png](./week2-screenshots/admin-register-done.png) shows a team member registering it with the admin wallet, on the live website. We have no picture of the other three.
+**One by one.** Testnet shows the admin wallet, but not that the admin page was used. For the USDC invoice of December 31 we have a picture: [admin-register-done.png](./week2-screenshots/admin-register-done.png) shows a team member registering it with the admin wallet, on the live website. We have no picture of the other four.
 
 | Transaction | Invoice amount | Network fee | Date and time (UTC) |
 | --- | --- | --- | --- |
@@ -110,6 +125,7 @@ Automated tests also check that memo payments still work for invoices that are n
 | [72b0f93c...](https://stellar.expert/explorer/testnet/tx/72b0f93c6a3421de074d5bb811985b14ed2f7295d3a5a53cdc77c305336c9860) | 5 USDC | 0.0242149 XLM | 2026-12-29 00:47:06 |
 | [2af16ce3...](https://stellar.expert/explorer/testnet/tx/2af16ce3a927c06d6b1c3cbaeadf443d96d14073721a9a6193490fcb9ee722d2) | 5 USDC | 0.0302783 XLM | 2026-12-31 00:56:42 |
 | [e78ec061...](https://stellar.expert/explorer/testnet/tx/e78ec061f80c8ae0e68d53ed044909aff8aae089a0497d2d57bb06798fddffeb) | 12.5 XLM | 0.0303207 XLM | 2026-12-31 01:03:37 |
+| [ec8dbcd6...](https://stellar.expert/explorer/testnet/tx/ec8dbcd6ca1774c611e004b4a759dd6849bbcdbb271339f6db43ae3cfe9c3761) | 5 USDC | 0.0298816 XLM | 2026-12-31 02:25:22 |
 
 **30 at once, with our script.** On December 29, at about 01:15 UTC, we registered 30 invoices for testers, 12.5 XLM each, so they are ready to be paid.
 
@@ -219,6 +235,7 @@ On December 31, 2026 we checked the live website: contract payments are turned o
 | Contract (`cargo test`) | 61 passed, 0 failed. The contract did not change in Week 2 |
 | VS Code extension | Passed |
 | Website, on the `qr-phone` branch | 902 passed, 0 failed |
+| Website, on the `usdc-guide` branch | 933 passed, 0 failed |
 | GitHub Actions on `main`, after pull request #16 | Passed (website and extension tests) |
 
 We also tested in Microsoft Edge: paying, the QR code in light and dark mode, the admin's finance totals, and the invoice list at 320, 390, 640 and 768 pixels wide.
@@ -235,6 +252,14 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 | [qr-phone-success.png](./week2-screenshots/qr-phone-success.png) | Real phone: Albedo after sending it |
 | [qr-phone-paid.png](./week2-screenshots/qr-phone-paid.png) | Real phone: our page after that payment |
 | [qr-laptop-paid.png](./week2-screenshots/qr-laptop-paid.png) | The laptop after that payment |
+| [usdc-laptop-pay.png](./week2-screenshots/usdc-laptop-pay.png) | Laptop: Varial asks to approve payment 9eca970f, on Testnet |
+| [usdc-laptop-paid.png](./week2-screenshots/usdc-laptop-paid.png) | Laptop: the student guide after that payment |
+| [usdc-phone-allow.png](./week2-screenshots/usdc-phone-allow.png) | Real phone: the step **Allow USDC** |
+| [usdc-phone-allow-approve.png](./week2-screenshots/usdc-phone-allow-approve.png) | Real phone: Albedo asks to allow USDC, on Testnet |
+| [usdc-phone-pay.png](./week2-screenshots/usdc-phone-pay.png) | Real phone: 20 test USDC arrived, and the payment is ready |
+| [usdc-phone-approve.png](./week2-screenshots/usdc-phone-approve.png) | Real phone: Albedo asks to approve payment c419072a, on Testnet |
+| [usdc-phone-paid.png](./week2-screenshots/usdc-phone-paid.png) | Real phone: our page after that payment |
+| [usdc-qr-laptop-paid.png](./week2-screenshots/usdc-qr-laptop-paid.png) | The laptop after that payment |
 | [admin-register-done.png](./week2-screenshots/admin-register-done.png) | The admin registered a USDC invoice on the live website, December 31, 2026 |
 | [admin-page.png](./week2-screenshots/admin-page.png) | The admin's invoice list on the live website: paid, registered and not registered |
 | [usdc-paid.png](./week2-screenshots/usdc-paid.png) | 5 USDC paid with a stand-in wallet in the browser |
@@ -253,4 +278,4 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 
 The four `albedo-` screenshots are from a computer at phone size, with a throwaway wallet. That payment was not sent. They are not from the real phone payments above.
 
-On December 31, 2026 we covered the invoice number and the `PL-` ID in four of these pictures, for privacy. In the real pictures (`wallet-paid`, `phone-albedo`, `phone-paid`, `admin-page`, `admin-register-done` and the five from payment b162c0a5), grey boxes cover private details where needed.
+On December 31, 2026 we covered the invoice number and the `PL-` ID in four of these pictures, for privacy. In the real pictures (`wallet-paid`, `phone-albedo`, `phone-paid`, `admin-page`, `admin-register-done`, the five from payment b162c0a5, and the eight that start with `usdc-laptop`, `usdc-phone` and `usdc-qr`), grey boxes cover private details where needed.

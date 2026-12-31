@@ -30,9 +30,29 @@ Testers need only the website. Everything is on Stellar Testnet.
 
 ## How a student pays
 
-An invoice in XLM opens the guide. An invoice in USDC opens the panel in the dashboard, described here.
+In **Payments**, the student clicks **Pay with Stellar** on an own invoice. This opens the step-by-step guide, for invoices in XLM and in USDC. The page reads the currency from the contract. The price is in the invoice's currency, and the network fee is always in XLM.
 
-1. In **Payments**, the student clicks **Pay with Stellar** on an own invoice. Students see and pay only their own invoices.
+### Invoices in USDC: two more steps
+
+The guide and the phone page show these steps only for an invoice in USDC (`public/tester-usdc.js`). A step that is already done gets a check mark.
+
+1. **Allow USDC.** A Stellar wallet accepts only XLM at first. The student allows USDC once (a trustline). This is not a payment, but Stellar locks 0.5 test XLM in the wallet for it. The page allows only Circle's test USDC, the one that our contract takes.
+2. **Get free test USDC.** The student copies the wallet address and opens <https://faucet.circle.com>, and chooses Stellar Testnet. One address can get test USDC every 2 hours. It can take up to 10 minutes to arrive, and the student does not need to ask again. While the page is open, it checks by itself about every 15 seconds. It also checks when the student comes back, and with **Check again**.
+
+- **Test XLM:** the page asks for 5 test XLM before USDC is allowed, and for 1 after it. For an invoice in XLM nothing changed.
+- **Two approvals:** the wallet asks first to allow USDC, and later to pay. The request is ready before the button is shown, so a phone does not block Albedo's window. The payment is always made after USDC was allowed.
+- **Another wallet:** all steps are checked again for it.
+- **Somebody else paid first:** the page says so. There is no other demo student, because those have only invoices in XLM.
+
+**Tested with real wallets.** On December 31, 2026 a team member paid 5 USDC in the guide on a laptop, with Varial ([transaction](https://stellar.expert/explorer/testnet/tx/9eca970ff4e05846c3cda94ec184abae12927487179cef83eb6cc8715b627e1e)), and 5 USDC on an Android phone, with Albedo ([transaction](https://stellar.expert/explorer/testnet/tx/c419072ad7659a5bb02b7542a236f3b04930e2fce3a529fe23804442d74f75fe)). The phone wallet had never used USDC, so every step was done there. The website ran on a laptop, not on the live address ([details and pictures](../week2-evidence.md#our-teams-own-payments-with-real-wallets)).
+
+**Not tested yet:** an iPhone, and closing Albedo in the middle of **Allow USDC** on a real phone. The automatic check every 15 seconds was added after these payments, and tested only with a simulated wallet.
+
+### The older box in the dashboard
+
+This was the way to pay in USDC before. Its wallet buttons have no way in anymore, and the code stays as a backup. The box itself still shows the QR codes (below).
+
+1. In **Payments**, the student opened the box on an own invoice. Students see and pay only their own invoices.
 2. The student connects a wallet: Varial in a laptop's browser, or Albedo on a phone. The page shows the amount, the asset and the estimated network fee.
 3. The student approves the payment in the wallet, within 5 minutes.
 4. The server checks that the signed payment is exactly the one it prepared, for this invoice and the amount that is still due, for Testnet, and signed by the wallet that pays. Then it sends it.
@@ -41,6 +61,8 @@ An invoice in XLM opens the guide. An invoice in USDC opens the panel in the das
 A wallet needs a one-time permission (a trustline) before it can hold USDC. When it is missing, the page offers **Allow USDC**. Free test USDC: <https://faucet.circle.com>, choose Stellar Testnet.
 
 ### With Albedo, for phones
+
+The steps below use the button names of the older box. The guide works the same way.
 
 [Albedo](https://albedo.link) is a wallet that is a website, so a phone needs no app. On a phone, **Pay with Albedo** is the first button. On a laptop, Varial stays first and Albedo is the second choice.
 
@@ -66,11 +88,11 @@ A wallet needs a one-time permission (a trustline) before it can hold USDC. When
 
 ### With a QR code and the phone's camera
 
-On a laptop, a small link **Pay with a QR code** is under **Pay with Stellar**, for every unpaid invoice that is in the contract. A phone does not show this link. For an invoice in XLM:
+On a laptop, a small link **Pay with a QR code** is under **Pay with Stellar**, for every unpaid invoice that is in the contract. A phone does not show this link. It works for invoices in XLM and in USDC:
 
 1. The laptop shows a short QR code. It holds only `https://our-website/qr?invoice=PL-...`: no name, no invoice number and no wallet address. The code itself does not expire.
 2. The student scans it with the phone's normal camera. Our phone page opens (`public/phone-pay.html`). It needs no login.
-3. The student connects with Albedo, and gets free test XLM if needed.
+3. The student connects with Albedo, and gets free test XLM if needed. For USDC, the two extra steps come next. Allowing USDC opens Albedo in a small window, and then our page sends the request.
 4. The page prepares a payment for that wallet, and makes a payment link (SEP-7, `web+stellar:tx?...`). **Pay** opens this link in Albedo in a new tab: `https://albedo.link/web-stellar-handler?sep0007link=...`. Albedo signs it and sends it.
 5. Albedo does not send the student back. So the page says "come back to this tab", and asks the contract right away when the student returns. There is also a **Check my payment** button.
 6. The laptop and the phone both say "Payment successful!" when the contract says that the invoice is paid.
@@ -83,22 +105,22 @@ On a laptop, a small link **Pay with a QR code** is under **Pay with Stellar**, 
 
 **Tested on a real phone.** On December 31, 2026 a team member scanned the code with an Android phone, opened our page in Chrome, and paid 12.5 XLM with Albedo ([transaction](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174)). The website ran on a laptop, not on the live address ([details and pictures](../week2-evidence.md#our-teams-own-payments-with-real-wallets)).
 
-**USDC invoices** keep the payment link below. The same way could work, but the phone page would need two more steps: allow USDC, and get test USDC.
+**USDC too.** Later that day, the same phone paid a 5 USDC invoice this way ([transaction](https://stellar.expert/explorer/testnet/tx/c419072ad7659a5bb02b7542a236f3b04930e2fce3a529fe23804442d74f75fe)). We have not tested an iPhone.
 
 ### With another phone wallet
 
-For an invoice in XLM, click **Pay with a QR code** and then **Use another wallet app**. For an invoice in USDC, **Pay with a QR code** opens it directly. Both show only the payment link (SEP-7) below, and not the `PL-` ID.
+Click **Pay with a QR code** and then **Use another wallet app**. This shows only the payment link (SEP-7), and not the `PL-` ID.
 
-For an invoice in USDC, the panel also has **Pay with my phone**. There are two ways:
+Our code knows two ways:
 
 - **Payment link (SEP-7).** The student pastes the public address of the phone wallet. The page shows a QR code and a link (`web+stellar:tx?...`) that hold the whole payment, ready to approve. The wallet app signs it and sends it to Stellar itself. The page sees the result in the contract. A code works for 5 minutes. The address is needed first, because a contract payment is prepared for one wallet.
-- **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. This option is hidden until it is turned on (see below). The dashboard may then contact WalletConnect's relay, and no other page may.
+- **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. **It is off, and it has no button for now**, also when it is turned on: only the older box had one. The dashboard may then contact WalletConnect's relay, and no other page may.
 
 **What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can scan this full code and pay a contract invoice. So students use the short QR code above, which opens the same kind of link in Albedo. WalletConnect is the backup.
 
 ### WalletConnect: turn off, replace or remove
 
-It is **off by default**. Two settings turn it on, in `.env` on your computer or in Vercel under Settings > Environment Variables:
+It is **off by default**, and **no button in the dashboard opens it for now**. To use it again, a developer must first add a button that opens the older box. We kept the code. Two settings turn it on, in `.env` on your computer or in Vercel under Settings > Environment Variables:
 
 | Setting | Value |
 | --- | --- |

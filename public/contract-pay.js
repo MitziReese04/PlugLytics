@@ -21,8 +21,9 @@
     return null;
   }
 
-  // The step-by-step guide (student-pay.html) is written for test XLM. The panel below is for USDC.
-  const opensGuide = (invoice) => Boolean(invoice.contract) && invoice.contract.asset === "XLM";
+  // The step-by-step guide (student-pay.html) and the phone page know XLM and USDC. The panel below
+  // shows the QR codes. Its own wallet buttons are only a backup, and WalletConnect has no button now.
+  const opensGuide = (invoice) => Boolean(invoice.contract) && ["XLM", "USDC"].includes(invoice.contract.asset);
 
   // Shown above the list when the contract could not be checked. "" = no message.
   function noticeText(state) {
@@ -52,7 +53,7 @@
     let address = null;
     let linkFor = null; // The phone wallet that a payment link is made for.
     let qrOnly = false; // Opened with "Pay with a QR code": only a QR code, and no wallet in this browser.
-    let shortCode = false; // The QR code that opens our phone page. For XLM. Otherwise the payment link (SEP-7).
+    let shortCode = false; // The QR code that opens our phone page. Otherwise the payment link (SEP-7).
     let next = null; // What the main button does now.
     const { say, show, restart, step, waitFor } = createSteps({
       element, pause, onError: explain,
