@@ -9,8 +9,8 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 | Item | Status | Proof |
 | --- | --- | --- |
 | Wallet payments: one in XLM and one in USDC, through the contract | Done, with real wallets and with test wallets | [Our team's payments](#our-teams-own-payments-with-real-wallets), [wallet-paid.png](./week2-screenshots/wallet-paid.png) and [test payments](#test-payments-signed-by-a-program) |
-| One payment from a phone | Done with Albedo, on a real phone. This was not a SEP-7 payment | [Transaction f7439338](#our-teams-own-payments-with-real-wallets), [phone-albedo.png](./week2-screenshots/phone-albedo.png) and [phone-paid.png](./week2-screenshots/phone-paid.png) |
-| Payment link and QR code (SEP-7) | Built, and tested with a simulated phone. **No payment with a real phone wallet** | [4 test payments](#test-payments-signed-by-a-program), [qr-code.png](./week2-screenshots/qr-code.png), and the [blocker](#blocker-sep-7-on-a-real-phone) |
+| One payment from a phone | Done twice with Albedo, on a real phone. The second one (b162c0a5) used our QR code and a SEP-7 link. The first one (f7439338) did not | [Both payments](#our-teams-own-payments-with-real-wallets), [phone-paid.png](./week2-screenshots/phone-paid.png) and [qr-phone-paid.png](./week2-screenshots/qr-phone-paid.png) |
+| Payment link and QR code (SEP-7) | Done for XLM, on a real phone. The QR code opens our page, and our page sends the SEP-7 request to Albedo | [How we solved it](#solved-sep-7-on-a-real-phone), [qr-phone-approve.png](./week2-screenshots/qr-phone-approve.png), and [4 test payments](#test-payments-signed-by-a-program) with a simulated phone |
 | An admin registers invoices | Done | [Registrations](#invoices-registered-by-the-admin), and [admin-register-done.png](./week2-screenshots/admin-register-done.png) shows one on the live website. [admin-page.png](./week2-screenshots/admin-page.png) shows the invoice list |
 | Watcher log | Done | [Watcher log](#watcher-log) |
 | Restart | Done | [Watcher log](#watcher-log): the payment made while the server was off |
@@ -19,16 +19,16 @@ Everything here happened on Stellar **Testnet**, with no real money. Testnet is 
 | Memo payment as a backup | Done, with a test wallet | [Memo payment](#memo-payment-the-backup), [memo-paid.png](./week2-screenshots/memo-paid.png) and automated tests |
 | Merged pull request with tests | Done | [Pull requests](#pull-requests) and [test results](#test-results) |
 
-## Blocker: SEP-7 on a real phone
+## Solved: SEP-7 on a real phone
 
 | | |
 | --- | --- |
-| What works | The payment link and the QR code are built. We tested them with a simulated phone: a computer program that read the code, signed the payment and sent it |
-| Blocker | We have not found a phone wallet that can pay a contract invoice with this link or QR code yet. The Varial app cannot open these links yet ([request #709](https://github.com/stellar/freighter-mobile/issues/709), checked on December 29, 2026) |
-| Blocker in Albedo's scanner | Albedo's scanner reads our QR code, but then shows a blank page because Albedo refuses the `wallet_redirect=/` value that its own scanner adds. A team member saw this on a real phone on December 31, 2026. Nothing was paid |
-| Impact | Until now, students on a phone used Albedo without the payment link. That is not a SEP-7 payment |
-| What we changed | **Pay with a QR code** now shows a short code for the phone's normal camera. It opens our own page, and that page opens the payment link in Albedo without the wrong value ([how it works](./stellar/contract-payments.md#with-a-qr-code-and-the-phones-camera)). On December 31, 2026, Albedo's website read such a link in a computer's browser and showed the right payment. We did not approve it |
-| Next step | Pay one invoice this way with a real phone. Until then, we do not say that a SEP-7 payment works on a phone |
+| Status | Solved on December 31, 2026, for invoices in XLM, with our own phone page and Albedo |
+| Proof | A team member paid 12.5 XLM with a real Android phone: [transaction b162c0a5](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174) and [pictures](#our-teams-own-payments-with-real-wallets) |
+| How it works | The QR code is a normal web address. It is **not** a SEP-7 code: it opens our own page. Our page then makes the payment request (SEP-7, `web+stellar:tx`) and opens it in Albedo, a wallet website. Albedo signs it and sends it ([all steps](./stellar/contract-payments.md#with-a-qr-code-and-the-phones-camera)) |
+| What the blocker was | We found no phone wallet that could scan our full SEP-7 QR code and pay a contract invoice. The Varial app could not open these links ([request #709](https://github.com/stellar/freighter-mobile/issues/709), checked on December 29, 2026) |
+| Bug in Albedo's own scanner | Albedo's scanner reads our full SEP-7 QR code, but then shows a blank page because Albedo refuses the `wallet_redirect=/` value that its own scanner adds. A team member saw this on a real phone on December 31, 2026. Nothing was paid. Our page does not use that scanner, so it does not have this problem |
+| Still open | No phone wallet has paid by scanning the full SEP-7 QR code itself. That code stays as a second choice, under **Use another wallet app**. USDC invoices do not use the phone page yet. We tested one Android phone with Chrome, and no iPhone |
 
 ## Payments
 
@@ -218,6 +218,7 @@ On December 31, 2026 we checked the live website: contract payments are turned o
 | Website (`npm test`) | 866 passed, 0 failed |
 | Contract (`cargo test`) | 61 passed, 0 failed. The contract did not change in Week 2 |
 | VS Code extension | Passed |
+| Website, on the `qr-phone` branch | 902 passed, 0 failed |
 | GitHub Actions on `main`, after pull request #16 | Passed (website and extension tests) |
 
 We also tested in Microsoft Edge: paying, the QR code in light and dark mode, the admin's finance totals, and the invoice list at 320, 390, 640 and 768 pixels wide.
@@ -238,7 +239,7 @@ We also tested in Microsoft Edge: paying, the QR code in light and dark mode, th
 | [admin-page.png](./week2-screenshots/admin-page.png) | The admin's invoice list on the live website: paid, registered and not registered |
 | [usdc-paid.png](./week2-screenshots/usdc-paid.png) | 5 USDC paid with a stand-in wallet in the browser |
 | [phone-choices.png](./week2-screenshots/phone-choices.png) | The two ways to pay with a phone |
-| [qr-code.png](./week2-screenshots/qr-code.png) | The QR code of a payment. It worked for 5 minutes |
+| [qr-code.png](./week2-screenshots/qr-code.png) | The full SEP-7 QR code of a payment, now under **Use another wallet app**. It worked for 5 minutes |
 | [qr-paid.png](./week2-screenshots/qr-paid.png) | The page after that payment |
 | [memo-paid.png](./week2-screenshots/memo-paid.png) | The website confirmed the memo payment. We covered the invoice numbers |
 | [small-screen.png](./week2-screenshots/small-screen.png) | The invoice list on a phone-sized screen |

@@ -49,7 +49,7 @@ A wallet needs a one-time permission (a trustline) before it can hold USDC. When
 3. If the wallet is new and empty, the page shows **Get free test XLM**. This comes from Stellar's own Testnet service.
 4. The student checks the price, taps **Pay**, and approves it in Albedo's window.
 
-**Tested on a real phone.** On December 30, 2026 a team member paid 12.5 XLM from a real phone with Albedo ([transaction](https://stellar.expert/explorer/testnet/tx/f743933889c34d7d0bed114662abffa4c99c8d780defd8e78a4256af6ef3688e)). The website ran on a computer, not on the live address ([details](../week2-evidence.md#our-teams-own-payments-with-real-wallets)). We did not write down which phone browser it was, so we cannot say yet if Safari works.
+**Tested on a real phone.** On December 30, 2026 a team member paid 12.5 XLM from a real phone with Albedo ([transaction](https://stellar.expert/explorer/testnet/tx/f743933889c34d7d0bed114662abffa4c99c8d780defd8e78a4256af6ef3688e)). The website ran on a computer, not on the live address ([details](../week2-evidence.md#our-teams-own-payments-with-real-wallets)). We did not write down which phone browser it was. A second payment, with the QR code below, was in Chrome on an Android phone. We have not tested Safari on an iPhone.
 
 **How we make sure it is Testnet.** Varial tells us its network, and we check it. Albedo cannot do that. So we ask Albedo to sign for Testnet, and it shows "Network: testnet". Then our server checks the signature. A signature for another network does not fit, and is refused.
 
@@ -77,9 +77,11 @@ On a laptop, a small link **Pay with a QR code** is under **Pay with Stellar**, 
 
 **Never paid twice.** The page asks the contract before every new payment, and the contract refuses a payment for a paid invoice. A payment works for 5 minutes. The page makes a new one in time, and never opens one with less than 3 minutes left.
 
+**Is this SEP-7?** The QR code itself is not: it is a normal web address. The payment request that our page sends to Albedo is.
+
 **Why not Albedo's own scanner?** It adds `wallet_redirect=/` to our link, and then Albedo refuses that value and shows a blank page.
 
-**Not yet tested with a real phone.** We tested it with a simulated phone, without a real payment.
+**Tested on a real phone.** On December 31, 2026 a team member scanned the code with an Android phone, opened our page in Chrome, and paid 12.5 XLM with Albedo ([transaction](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174)). The website ran on a laptop, not on the live address ([details and pictures](../week2-evidence.md#our-teams-own-payments-with-real-wallets)).
 
 **USDC invoices** keep the payment link below. The same way could work, but the phone page would need two more steps: allow USDC, and get test USDC.
 
@@ -92,7 +94,7 @@ For an invoice in USDC, the panel also has **Pay with my phone**. There are two 
 - **Payment link (SEP-7).** The student pastes the public address of the phone wallet. The page shows a QR code and a link (`web+stellar:tx?...`) that hold the whole payment, ready to approve. The wallet app signs it and sends it to Stellar itself. The page sees the result in the contract. A code works for 5 minutes. The address is needed first, because a contract payment is prepared for one wallet.
 - **WalletConnect.** The phone scans a code to connect to the page. Then it signs like a wallet in the browser, and our server checks and sends the payment. This option is hidden until it is turned on (see below). The dashboard may then contact WalletConnect's relay, and no other page may.
 
-**What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can sign our contract payment through SEP-7, so students use Albedo, and WalletConnect is the backup.
+**What we know about SEP-7 (checked on December 29, 2026).** Our link follows the standard: Stellar's own reader (`@stellar/typescript-wallet-sdk` 6.0.0) accepts it. In a test, we scanned the QR code from the screen, signed the payment with a throwaway key and sent it, as a wallet app would: [transaction](https://stellar.expert/explorer/testnet/tx/3313212f498c7c30fd623f9bd881833e2a7fa63558d4ac2df4eab05488eb093c). This was a computer program, not a phone. The Varial app does not open these links yet: see its open request [stellar/freighter-mobile #709](https://github.com/stellar/freighter-mobile/issues/709), where the team plans to start with simple payments. We have not found a phone wallet that can scan this full code and pay a contract invoice. So students use the short QR code above, which opens the same kind of link in Albedo. WalletConnect is the backup.
 
 ### WalletConnect: turn off, replace or remove
 

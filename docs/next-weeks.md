@@ -4,7 +4,7 @@ Updated on December 31, 2026. Everything stays on Stellar **Testnet**.
 
 ## Week 2
 
-Week 2 is merged and live on the website. The proof is in [week2-evidence.md](./week2-evidence.md). It now has screenshots of a real wallet, a real phone and the admin page. Still open: a SEP-7 payment from a real phone wallet ([blocker](./week2-evidence.md#blocker-sep-7-on-a-real-phone)).
+Week 2 is merged and live on the website. The proof is in [week2-evidence.md](./week2-evidence.md). It has screenshots of a real wallet, a real phone and an admin registering an invoice. A real phone also paid with our QR code, through a SEP-7 link in Albedo ([how we solved it](./week2-evidence.md#solved-sep-7-on-a-real-phone)).
 
 These settings are in Vercel, under Settings > Environment Variables. They work only after a new deployment:
 
@@ -31,7 +31,7 @@ These settings are in Vercel, under Settings > Environment Variables. They work 
 ## Keep in mind
 
 - **Storage on Testnet ends.** The dates are estimates, checked on December 31, 2026. **The dashboard invoices end first: from January 28, 2027, about 8:45 AM (Philippine time).** The contract code, its settings and the `/pay` invoices last until the end of January 31, 2027 (Philippine time). Renew everything by January 26. New invoices last about 30 days after registration.
-- **Phone payments (SEP-7).** The new QR code opens our page on the phone, and that page opens the payment link in Albedo. It still needs a test with a real phone. It is only for XLM: USDC needs two more steps on the phone (allow USDC, and get test USDC). Check again later if the Varial app can open the link ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
+- **Phone payments (SEP-7).** The new QR code opens our page on the phone, and that page opens the payment link in Albedo. A real Android phone with Chrome paid this way on December 31, 2026 ([transaction](https://stellar.expert/explorer/testnet/tx/b162c0a5810b2d715b6857f0b6a17b133476b393c4bad84deb6c44af2662b174)). Not tested yet: an iPhone. It is only for XLM: USDC needs two more steps on the phone (allow USDC, and get test USDC). Check again later if the Varial app can open the link ([request #709](https://github.com/stellar/freighter-mobile/issues/709)).
 - **WalletConnect.** It has its own license, which is not open source ([how to turn it off or replace it](./stellar/contract-payments.md#walletconnect-turn-off-replace-or-remove)).
 - `GET /payments` lists memo payments only. One contract payment can be looked up by its ID.
 
