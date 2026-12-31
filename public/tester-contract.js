@@ -16,7 +16,7 @@
     const payers = Object.entries(data.payers || {}).map(([address, record]) => ({
       address, paid: record.paid, refunded: record.refunded, payments: Number(record.payments),
     }));
-    return { id, due: data.amount_due, paid: data.paid, refunded: data.refunded, remaining: data.amount_due - data.paid, payers };
+    return { id, asset: data.asset, due: data.amount_due, paid: data.paid, refunded: data.refunded, remaining: data.amount_due - data.paid, payers };
   }
 
   // Problems we can see before asking the wallet. null means the invoice can be paid.

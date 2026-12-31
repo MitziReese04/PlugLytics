@@ -31,6 +31,14 @@
     ].map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&")}`;
   }
 
+  // The short QR code: only the address of our phone page and the ID in the contract. No name, no
+  // invoice number and no wallet address, so anyone may see it.
+  const phonePageLink = (website, contractInvoiceId) => `${website}/qr?invoice=${encodeURIComponent(contractInvoiceId)}`;
+
+  // Opens a payment link in Albedo, which signs it and sends it. Albedo's own camera scanner adds
+  // "wallet_redirect=/" to our link and then refuses it, so we open this address ourselves.
+  const albedoLink = (link) => `https://albedo.link/web-stellar-handler?sep0007link=${encodeURIComponent(link)}`;
+
   function loadScript(src, name) {
     if (root[name]) return Promise.resolve(root[name]);
     return new Promise((resolve, reject) => {
@@ -121,7 +129,7 @@
     return { connect, sign, disconnect };
   }
 
-  const api = { isPublicAddress, paymentLink, qrSvg, createPhoneWallet, toPhoneError };
+  const api = { isPublicAddress, paymentLink, phonePageLink, albedoLink, qrSvg, createPhoneWallet, toPhoneError };
   if (isNode) module.exports = api;
   else root.ContractPhone = api;
 })(typeof window !== "undefined" ? window : globalThis);
