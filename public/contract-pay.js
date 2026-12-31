@@ -45,7 +45,8 @@
 
   // wallet: Varial in the browser. albedo: a website that is a wallet. phone: SEP-7 and WalletConnect.
   // isPhone: this page is open on a phone, so Albedo comes first. website: our address, for the short QR code.
-  function createPanel({ api, wallet, albedo, getFreeXlm, phone, isPhone = false, website = "", element, reload, pause }) {
+  // copy: copies a text, and says so on the button.
+  function createPanel({ api, wallet, albedo, getFreeXlm, phone, isPhone = false, website = "", element, reload, pause, copy }) {
     let invoice = null;
     let projectId = null; // WalletConnect. null = off.
     let signer = wallet; // The wallet in the browser, Albedo, or the connected phone.
@@ -55,6 +56,7 @@
     let qrOnly = false; // Opened with "Pay with a QR code": only a QR code, and no wallet in this browser.
     let shortCode = false; // The QR code that opens our phone page. Otherwise the payment link (SEP-7).
     let next = null; // What the main button does now.
+    let paidWallet = null; // For the feedback form.
     const { say, show, restart, step, waitFor } = createSteps({
       element, pause, onError: explain,
       ids: { message: "contractPayMessage", details: "contractPayDetails", buttons: ["contractPayConnect", "contractPayAlbedo", "contractPaySubmit", "contractPayPhone", "contractPayPhoneConnect", "contractPayPhoneShow", "contractPayQrOther"] },
@@ -86,6 +88,15 @@
       element("contractPayCodeLink").textContent = code.linkText;
     }
 
+    // After a payment: the feedback form, and the wallet address that it asks for.
+    function askFeedback(paidWith) {
+      element("contractPayFeedback").hidden = false;
+      element("contractPayCopyWallet").hidden = !paidWith;
+      element("contractPayFeedbackHelp").textContent = paidWith ? "The form asks for your public wallet address, so copy it first."
+        : "The form asks for your public wallet address. You can copy it on the phone or in the wallet that paid.";
+      paidWallet = paidWith || null;
+    }
+
     // Which window the student must look at now.
     const lookAt = (request) => (signer === wallet ? `Look at your wallet, and approve the ${request}.`
       : signer === albedo ? `Look at the Albedo window, and approve the ${request}.`
@@ -115,6 +126,7 @@
 
     function clear() {
       mainButton();
+      element("contractPayFeedback").hidden = true;
       showCode(null);
       show([price(), ...idRow(invoice.contract.contractInvoiceId), ...walletRow()]);
       if (qrOnly) {
@@ -319,10 +331,11 @@
         return;
       }
       hideQrView();
-      const hash = answer.data.payment && answer.data.payment.transactionHash;
-      show([["Paid", price()[1]], ...(hash ? [["Transaction", hash, EXPLORER + hash]] : [])]);
+      const { transactionHash: hash, payer } = answer.data.payment || {};
+      show([["Paid", price()[1]], ...(payer ? [["Wallet that paid", payer]] : []), ...(hash ? [["Transaction", hash, EXPLORER + hash]] : [])]);
       element("contractPayHeading").textContent = "Payment successful!";
       say("Thank you. The contract confirmed your payment.");
+      askFeedback(payer);
       await reload();
     }
 
@@ -365,8 +378,9 @@
         return;
       }
       if (outcome === "success") {
-        show([["You paid", price()[1]], link]);
+        show([["You paid", price()[1]], ["Your wallet", address], link]);
         say(`Thank you. Invoice #${invoice.id}: your payment is confirmed by the contract.`);
+        askFeedback(address);
         await reload();
         return;
       }
@@ -414,6 +428,7 @@
     // not say "Testnet". This link is for other wallet apps, so the click stops here.
     element("contractPayCodeLink").addEventListener("click", (event) => event.stopPropagation());
     element("contractPayClose").addEventListener("click", close);
+    element("contractPayCopyWallet").addEventListener("click", () => paidWallet && copy(paidWallet, element("contractPayCopyWallet")));
     element("contractPayConnect").addEventListener("click", () => connect(wallet, "Look at your wallet…"));
     element("contractPayAlbedo").addEventListener("click", () => connect(albedo, "Look at the Albedo window…"));
     element("contractPayPhone").addEventListener("click", () => {

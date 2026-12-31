@@ -28,7 +28,7 @@ function describe(row) {
     amountPaid: row.amount_paid,
     transactionHash: row.tx_hash,
     registeredAt: row.registered_at,
-    ...(confirmed ? { payment: { paymentId: confirmed.payment_id, transactionHash: confirmed.tx_hash, paidAt: confirmed.paid_at, confirmedAt: confirmed.confirmed_at } } : {}),
+    ...(confirmed ? { payment: { paymentId: confirmed.payment_id, transactionHash: confirmed.tx_hash, payer: confirmed.payer, paidAt: confirmed.paid_at, confirmedAt: confirmed.confirmed_at } } : {}),
   };
 }
 

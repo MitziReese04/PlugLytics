@@ -87,7 +87,7 @@ describe("the Pay panel", () => {
     phone = { isPublicAddress: (text) => text === PHONE, phonePageLink: (website, id) => `${website}/qr?invoice=${id}`, paymentLink: (data) => `web+stellar:tx?xdr=${data.transaction}`, qrSvg: jest.fn(async (text) => `<svg>${text}</svg>`), createPhoneWallet: jest.fn(() => phoneWallet) };
     albedo = { preload: jest.fn(async () => {}), connect: jest.fn(async () => "GME"), sign: jest.fn(async () => "signed by Albedo") };
     getFreeXlm = jest.fn(async () => {});
-    options = { api, wallet, albedo, getFreeXlm, phone, element, reload, pause: async () => {} };
+    options = { api, wallet, albedo, getFreeXlm, phone, element, reload, pause: async () => {}, copy: jest.fn() };
     panel = createPanel(options);
     panel.open({ id: 7, contract });
   });
@@ -203,7 +203,7 @@ describe("the Pay panel", () => {
       beforeEach(async () => {
         waits = [];
         paid = false;
-        answers["contract-payments/7"] = () => (paid ? { status: "paid", payment: { transactionHash: "abc" } } : { status: "registered" });
+        answers["contract-payments/7"] = () => (paid ? { status: "paid", payment: { transactionHash: "abc", payer: PHONE } } : { status: "registered" });
         panel = createPanel({ ...options, website: "https://pluglytics.example", pause: () => new Promise((resolve) => { waits.push(resolve); }) });
         await panel.open({ id: 7, contract: xlm }, { qrOnly: true });
       });
@@ -221,8 +221,13 @@ describe("the Pay panel", () => {
       test("the laptop says Payment successful! by itself, once", async () => {
         await later();
         expect(message()).toContain("Waiting for your payment");
+        expect(elements.contractPayFeedback.hidden).toBe(true);
         paid = true;
         await later();
+        expect([elements.contractPayFeedback.hidden, elements.contractPayCopyWallet.hidden]).toEqual([false, false]);
+        expect(elements.contractPayDetails.innerHTML).toContain(PHONE);
+        elements.contractPayCopyWallet.on.click();
+        expect(options.copy).toHaveBeenCalledWith(PHONE, elements.contractPayCopyWallet);
         expect(elements.contractPayHeading.textContent).toBe("Payment successful!");
         expect(message()).toContain("The contract confirmed your payment.");
         expect(showing()).toEqual([]);
