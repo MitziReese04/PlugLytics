@@ -79,7 +79,13 @@ app.use("/public", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 }, express.static(path.join(__dirname, "../public"), { etag: false, maxAge: 0 }));
-app.get("/", (req, res) => res.redirect("/public/"));
+// Link preview crawlers (X, Facebook, LinkedIn, Slack, Discord...) get the homepage and its preview tags
+// right at /, because some of them give up on redirects. vercel.json skips its redirect for the same list.
+const LINK_PREVIEW_CRAWLERS = /(twitterbot|facebookexternalhit|facebot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|embedly|pinterest|redditbot|skypeuripreview|iframely)/i;
+app.get("/", (req, res) => {
+  if (LINK_PREVIEW_CRAWLERS.test(req.get("user-agent") || "")) return res.sendFile(path.join(__dirname, "../public/index.html"), { headers: { "Cache-Control": "no-store" } });
+  return res.redirect("/public/");
+});
 app.get("/dashboard", (req, res) => res.redirect("/public/dashboard.html"));
 // Short link for testers: /pay?invoice=PL-7K3M9QXA
 app.get("/pay", (req, res) => {

@@ -44,11 +44,19 @@ describe("the address people share", () => {
     expect(vercel.redirects).toContainEqual(expect.objectContaining({ source: "/", destination: "/public/", permanent: false }));
   });
 
-  test("on Vercel, link preview crawlers such as X's get the homepage at / with no redirect", () => {
+  test("link preview crawlers such as X's get the homepage at / with no redirect", async () => {
+    for (const agent of ["Twitterbot/1.0", "facebookexternalhit/1.1", "LinkedInBot/1.0", "Slackbot-LinkExpanding 1.0", "Discordbot/2.0"]) {
+      const response = await request(app).get("/").set("User-Agent", agent);
+      expect(response.status).toBe(200);
+      expect(response.text).toContain('<meta name="twitter:card" content="summary_large_image">');
+    }
+    const browser = await request(app).get("/").set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36");
+    expect(browser.status).toBe(302);
+  });
+
+  test("vercel.json skips its redirect for the same crawlers", () => {
     const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "../vercel.json"), "utf8"));
-    const crawlers = new RegExp(vercel.rewrites[0].has[0].value.replace("(?i)", ""), "i");
-    expect(vercel.rewrites[0]).toMatchObject({ source: "/", destination: "/index.html" });
-    expect(vercel.redirects[0].missing[0].value).toBe(vercel.rewrites[0].has[0].value);
+    const crawlers = new RegExp(vercel.redirects[0].missing[0].value.replace("(?i)", ""), "i");
     for (const agent of ["Twitterbot/1.0", "facebookexternalhit/1.1", "LinkedInBot/1.0", "Slackbot-LinkExpanding 1.0", "Discordbot/2.0"]) expect(agent).toMatch(crawlers);
     expect("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36").not.toMatch(crawlers);
   });
