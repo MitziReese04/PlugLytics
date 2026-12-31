@@ -6,7 +6,7 @@
   <meta name="description" content="Try a sample PlugLytics tuition payment on Stellar Testnet with free test money.">
   <title>Try a test payment | PlugLytics</title>
   <link rel="stylesheet" href="./styles.css?v=25">
-  <link rel="stylesheet" href="./tester.css?v=9">
+  <link rel="stylesheet" href="./tester.css?v=10">
   <script src="./analytics.js?v=1" defer></script>
 </head>
 <body class="marketing-page tester-page">
@@ -15,7 +15,7 @@
       <img class="brand-logo" src="./pluglytics-logo-horizontal-dark.png" alt="PlugLytics">
     </a>
     <nav aria-label="Page navigation">
-      <a href="#steps">Steps</a>
+      <a href="#steps" id="stepsLink">Steps</a>
       <a href="#results">Results</a>
     </nav>
   </header>
@@ -25,24 +25,26 @@
       <div class="hero-copy">
         <p class="kicker"><span class="status-dot"></span> Stellar Testnet</p>
         <h1>Try a <em>test payment.</em></h1>
-        <p class="hero-lede">Help us test PlugLytics. You will pay a sample school invoice in about 10 minutes. You do not need to know anything about Stellar.</p>
-        <p class="tester-free">This is free test money, not real money.</p>
+        <p class="hero-lede" id="heroText">Help us test PlugLytics. You will pay a sample school invoice in about 10 minutes. You do not need to know anything about Stellar.</p>
+        <p class="tester-free" id="heroFree">This is free test money, not real money.</p>
       </div>
     </section>
 
     <div class="tester-content">
       <section class="tester-phone" id="phoneMessage" hidden>
-        <h2>On a phone? Use our student demo.</h2>
-        <p>Tap <strong>Student</strong>, scroll down to <strong>Payments</strong>, then tap <strong>Pay with Stellar</strong>.</p>
-        <a class="tester-button" href="./dashboard.html">Open the student demo</a>
+        <h2>Welcome! You can do this on your phone.</h2>
+        <p>Make a free wallet, pay with free test money, and answer a short form. It takes about 10 minutes, and it is not real money.</p>
+        <p id="privateLinkNote" hidden><strong>Your link has its own invoice, but that one is for a laptop.</strong> On a phone you get a sample invoice instead. That is okay, and it helps us just as much.</p>
+        <button class="tester-button" id="startButton" type="button">Start the test payment</button>
+        <p class="tester-message error" id="startMessage" role="alert" hidden></p>
       </section>
 
-      <section class="tester-warning" aria-label="Safety warning">
+      <section class="tester-warning" id="safetyWarning" aria-label="Safety warning">
         <h2>Keep your wallet safe</h2>
         <p><strong>Never share your recovery phrase or secret key with anyone.</strong> We will never ask for them, and this page has no box for them. If someone asks you for them, it is a scam.</p>
       </section>
 
-      <section class="tester-words" aria-label="New words">
+      <section class="tester-words" id="newWords" aria-label="New words">
         <h2>Three new words</h2>
         <dl>
           <div><dt>Wallet</dt><dd>An app that holds your digital money, like a GCash app for Stellar.</dd></div>
@@ -187,6 +189,7 @@
           <div class="tester-actions">
             <button class="tester-button light" id="priceButton" type="button" hidden>Try again</button>
             <button class="tester-button" id="checkButton" type="button" hidden>Check again</button>
+            <a class="tester-button light" id="startAgainLink" href="./pay.html" hidden>Go to the start page</a>
           </div>
           <p class="tester-message" id="payMessage" role="status" hidden></p>
         </li>
@@ -250,16 +253,17 @@
       <a href="#top">Back to top</a>
     </div>
   </footer>
-  <script src="./tester-phone.js?v=3"></script>
+  <script src="./tester-phone.js?v=4"></script>
+  <script src="./tester-start.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.4.0/dist/stellar-sdk.min.js" integrity="sha384-XFLlFedMV0w1RG+x1e/VrR49BGtuDQzvn5/guUY+sDYOP/+yiKIVgBn8OuTH/eye" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@stellar/varial-sdk@7.0.0/build/index.min.js" integrity="sha384-lzvSjmEw9dH/7dv1rpOH1AVh8Mf27+S6hwGF2mUlWb/1n40fO8rKqJWc8HascKd7" crossorigin="anonymous"></script>
   <script src="./tester-config.js?v=5"></script>
-  <script src="./tester-messages.js?v=5"></script>
+  <script src="./tester-messages.js?v=6"></script>
   <script src="./tester-app.js?v=2"></script>
   <script src="./tester-wallet.js?v=2"></script>
   <script src="./contract-wallet.js?v=4"></script>
   <script src="./contract-albedo.js?v=1"></script>
-  <script src="./tester-student.js?v=4"></script>
+  <script src="./tester-student.js?v=5"></script>
   <script src="./tester-wallet-list.js?v=1"></script>
   <script src="./tester-kit.js?v=1"></script>
   <script src="./tester-stellar.js?v=1"></script>
@@ -268,7 +272,7 @@
   <script src="./tester-contract.js?v=3"></script>
   <script src="./tester-pick.js?v=1"></script>
   <script src="./tester-pay.js?v=4"></script>
-  <script src="./tester-success.js?v=1"></script>
+  <script src="./tester-success.js?v=2"></script>
   <script src="./tester-history.js?v=1"></script>
   <script src="./tester-results.js?v=4"></script>
 </body>

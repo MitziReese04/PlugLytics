@@ -56,10 +56,26 @@
   }
   if (!isStudentGuide(root.location.pathname)) return;
 
+  // People on phones start on pay.html, so when their sign-in has ended they go back there.
+  function sendToStartPage(student) {
+    const { getInvoiceId } = student;
+    student.getInvoiceId = async () => {
+      app.show("startAgainLink", false);
+      try {
+        return await getInvoiceId();
+      } catch (error) {
+        if (error.code !== "SIGN_IN_FIRST") throw error;
+        app.show("startAgainLink", true);
+        throw new TesterError("START_AGAIN", error);
+      }
+    };
+  }
+
   const app = root.TesterApp;
   const { TesterError, albedoError } = root.TesterMessages;
   const onPhone = root.DeviceCheck.isPhone(root.navigator);
   app.student = createStudent({ TesterError });
+  if (onPhone) sendToStartPage(app.student);
 
   app.show("haveWallet", true);
   app.show("albedoConnect", true);
@@ -68,6 +84,10 @@
     app.show("varialInstall", false);
     app.show("albedoPhoneInstall", true);
     app.show("connectButton", false);
+    // The start page said this already. So the wallet steps come right after the safety warning.
+    app.show("heroText", false);
+    app.show("heroFree", false);
+    app.$("steps").after(app.$("newWords"));
   } else {
     app.show("albedoLaptopInstall", true);
     app.$("albedoButton").classList.add("light");

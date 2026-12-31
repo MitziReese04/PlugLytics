@@ -53,14 +53,16 @@ describe("tester page", () => {
     expect(button[0]).toMatch(/aria-controls="resultList" aria-expanded="false"/);
   });
 
-  test("sends people on phones to the student demo", () => {
+  test("a phone gets a short welcome with one button, and no way to the dashboard", () => {
     const start = html.indexOf('id="phoneMessage" hidden');
     const message = html.slice(start, html.indexOf("</section>", start));
-    expect(message.replace(/<[^>]+>/g, "")).toContain("Tap Student, scroll down to Payments, then tap Pay with Stellar.");
-    expect(message).toContain("On a phone? Use our student demo.");
-    expect(message).toContain('href="./dashboard.html">Open the student demo</a>');
-    expect(html).not.toContain("Please open this link on a laptop.");
-    expect(html).toContain("tester-phone.js");
+    const text = message.replace(/<[^>]+>/g, "");
+    expect(text).toContain("Make a free wallet, pay with free test money, and answer a short form. It takes about 10 minutes, and it is not real money.");
+    expect(message).toMatch(/id="privateLinkNote" hidden>.*On a phone you get a sample invoice instead\./);
+    expect(message.match(/<button/g)).toHaveLength(1);
+    expect(message).toContain(">Start the test payment</button>");
+    expect(message).not.toMatch(/dashboard|<a /i);
+    expect(html).toMatch(/tester-phone\.js.*\s+.*tester-start\.js/);
   });
 
   test("the short link keeps the invoice ID", async () => {

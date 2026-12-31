@@ -19,7 +19,7 @@ function element(id) {
   return {
     id, hidden: / hidden[ >]/.test(tag[0]), textContent: "", value: "", disabled: false, listeners,
     classList: { add: (name) => classes.add(name), toggle: () => {}, contains: (name) => classes.has(name) },
-    addEventListener: (type, run) => listeners.push(run), scrollIntoView: () => {}, children: [], append(...items) { this.children.push(...items); }, setAttribute(name, value) { this[name] = value; },
+    addEventListener: (type, run) => listeners.push(run), scrollIntoView: () => {}, children: [], after(...items) { this.moved = items; }, append(...items) { this.children.push(...items); }, setAttribute(name, value) { this[name] = value; },
     click() { for (const run of listeners) run({ preventDefault() {} }); },
   };
 }
