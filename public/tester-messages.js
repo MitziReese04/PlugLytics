@@ -51,7 +51,6 @@
     // Only on the phone page (phone-pay.html), after scanning a QR code.
     QR_INVALID: "This link is not complete. Go back to your laptop, click \"Pay with a QR code\", and scan the code again.",
     QR_NOT_FOUND: "We cannot find this invoice. Go back to your laptop, click \"Pay with a QR code\", and scan the code again.",
-    QR_USDC: "This invoice is in USDC, and this page is only for XLM. Go back to your laptop and click \"Pay with Stellar\".",
     QR_LOW_BALANCE: `This wallet does not have enough test XLM for the invoice and the network fee. ${SAFE} Tap "Get free test XLM" in step 2, then try again.`,
     QR_EXPIRED: "The time is over, and we did not see a payment. A payment works for 5 minutes. We made a new one. Please check it, then tap the pay button.",
     UNEXPECTED: "Something went wrong. Reload the page and try again. If it happens again, tell the PlugLytics team.",

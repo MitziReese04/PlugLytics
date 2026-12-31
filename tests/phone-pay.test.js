@@ -25,6 +25,9 @@ let storage;
 let prepared;
 let confirmed; // The payments that Testnet knows.
 let getFreeXlm;
+let usdc; // The wallet's USDC. null = not allowed yet.
+let prepareAllow;
+let sent;
 
 async function open(search = `?invoice=${ID}`) {
   const elements = {};
@@ -42,7 +45,7 @@ async function open(search = `?invoice=${ID}`) {
     return elements[id];
   };
   const on = {};
-  const listen = (name, run) => { on[name] = run; };
+  const listen = (name, run) => { (on[name] = on[name] || []).push(run); };
   let tick;
   // Short waits are skipped. A time limit (5 seconds or more) ends only when the test says so.
   const limits = new Map();
@@ -57,6 +60,8 @@ async function open(search = `?invoice=${ID}`) {
   window.window = window;
   vm.createContext(window);
   const contract = {
+    send: jest.fn(async (payment, signed) => { sent.push(signed); usdc = 0n; return { hash: HASH, expiresAt: now + 300000 }; }),
+    waitForResult: jest.fn(async () => {}),
     getInvoice: async () => { if (invoice instanceof Error) throw invoice; return invoice === "silence" ? new Promise(() => {}) : invoice; },
     preparePayment: jest.fn(async (wanted, address) => {
       prepared += 1;
@@ -67,6 +72,7 @@ async function open(search = `?invoice=${ID}`) {
   for (const name of scripts) {
     vm.runInContext(fs.readFileSync(path.join(PUBLIC, name), "utf8"), window, { filename: name });
     if (name === "tester-stellar.js") window.TesterStellar.createStellar = () => ({ server: { getTransaction: async (hash) => ({ status: confirmed.includes(hash) ? "SUCCESS" : "NOT_FOUND" }) }, getBalance: async () => balance, getFreeXlm });
+    if (name === "tester-usdc.js") window.TesterUsdc.createUsdc = () => ({ getBalance: async () => usdc, prepareAllow });
     if (name === "tester-contract.js") window.TesterContract.createContract = () => contract;
     if (name === "contract-albedo.js") window.ContractAlbedo = { createAlbedoWallet: () => ({ preload: async () => {}, ...albedo }) };
   }
@@ -74,7 +80,7 @@ async function open(search = `?invoice=${ID}`) {
   const click = async (id) => { const followed = get(id).click(); await settle(); return followed; };
   return {
     get, window, contract, click, timeIsUp: async () => { for (const run of [...limits.values()]) { limits.delete(run); run(); } await settle(); }, text: (id) => get(id).textContent, visible: (id) => !get(id).hidden,
-    connect: () => click("albedoButton"), tick: async () => { tick(); await settle(); }, comeBack: async (name = "visibilitychange") => { on[name](); await settle(); },
+    connect: () => click("albedoButton"), tick: async () => { tick(); await settle(); }, comeBack: async (name = "visibilitychange") => { for (const run of on[name]) run(); await settle(); },
   };
 }
 
@@ -84,7 +90,11 @@ beforeEach(() => {
   balance = 10n ** 11n;
   prepared = 0;
   confirmed = [];
-  albedo = { connect: jest.fn(async () => ME) };
+  albedo = { connect: jest.fn(async () => ME), sign: jest.fn(async (xdr) => `signed ${xdr}`) };
+  usdc = null;
+  sent = [];
+  let requests = 0;
+  prepareAllow = jest.fn(async (address) => { requests += 1; const name = `ALLOW${requests} ${address}`; return { transaction: { toXDR: () => name, timeBounds: { maxTime: String(Math.floor(now / 1000) + 300) } } }; });
   getFreeXlm = jest.fn(async () => { balance = 10n ** 11n; });
   const values = {};
   storage = { values, getItem: (key) => values[key] ?? null, setItem: (key, value) => { values[key] = value; } };
@@ -255,6 +265,99 @@ describe("paying", () => {
   });
 });
 
+describe("an invoice in USDC", () => {
+  const FIVE = 50000000n;
+  const inUsdc = (changes = {}) => unpaid({ asset: config.usdcAssetId, due: FIVE, remaining: FIVE, ...changes });
+  const paidUsdc = (address) => inUsdc({ paid: FIVE, remaining: 0n, payers: [{ address, payments: 1 }] });
+  beforeEach(() => { invoice = inUsdc(); });
+
+  test("all steps: allow USDC, get test USDC, then a new payment in USDC with the fee in XLM", async () => {
+    const page = await open();
+    expect([page.text("invoiceAmount"), page.visible("stepAllow"), page.visible("stepUsdc"), page.visible("moneyIntro")]).toEqual(["5 test USDC", true, true, true]);
+    await page.connect();
+    expect([page.visible("allowButton"), page.visible("payArea"), page.text("payMessage")]).toEqual([true, false, "First allow USDC, in step 3."]);
+    page.get("allowButton").click();
+    expect(albedo.sign).toHaveBeenCalledWith(`ALLOW1 ${ME}`, ME); // During the tap itself, or a phone blocks the window.
+    await settle();
+    expect(sent).toEqual([`signed ALLOW1 ${ME}`]);
+    expect([page.visible("allowButton"), page.visible("usdcHelp"), page.text("usdcAddress"), page.text("payMessage")]).toEqual([false, true, ME, "First get free test USDC, in step 4."]);
+    expect(page.contract.preparePayment).not.toHaveBeenCalled();
+    await page.click("usdcButton");
+    expect(page.text("usdcMessage")).toContain("We do not see enough test USDC yet. You need 5.");
+    usdc = 200000000n;
+    await page.comeBack(); // Back from the faucet's website.
+    expect([page.visible("usdcHelp"), page.visible("payArea"), page.text("payLink")]).toEqual([false, true, "Pay 5 test USDC"]);
+    expect(page.text("feeAmount")).toMatch(/test XLM$/);
+    expect(await page.click("payLink")).toBe(true);
+    invoice = paidUsdc(ME);
+    await page.comeBack();
+    expect(page.visible("stepSuccess")).toBe(true);
+  });
+
+  test("a wallet that has done the steps goes straight to paying", async () => {
+    usdc = 200000000n;
+    const page = await open();
+    await page.connect();
+    expect([page.visible("allowButton"), page.visible("usdcHelp"), page.visible("payArea")]).toEqual([false, false, true]);
+    expect(prepareAllow).not.toHaveBeenCalled();
+  });
+
+  test("a wallet without XLM gets it first. 5 XLM is enough, and 1 after USDC is allowed", async () => {
+    for (const [xlm, has, faucet] of [[null, null, true], [49999999n, null, true], [50000000n, null, false], [9999999n, 0n, true], [10000000n, 0n, false]]) {
+      balance = xlm;
+      usdc = has;
+      const page = await open();
+      await page.connect();
+      expect([xlm, page.visible("faucetButton"), page.visible("allowButton")]).toEqual([xlm, faucet, has === null && !faucet]);
+      Object.keys(storage.values).forEach((key) => delete storage.values[key]);
+    }
+  });
+
+  test("a closed or refused window is explained, nothing is sent, and the button works again", async () => {
+    const page = await open();
+    await page.connect();
+    for (const [code, words] of [["WALLET_CLOSED", "You closed the Albedo window"], ["WALLET_REFUSED", "You refused the request in Albedo"], ["POPUP_BLOCKED", "blocked the Albedo window"]]) {
+      albedo.sign.mockRejectedValueOnce(Object.assign(new Error(code), { code }));
+      await page.click("allowButton");
+      expect(page.text("allowMessage")).toContain(words);
+      expect([page.visible("allowButton"), page.get("allowButton").disabled, sent]).toEqual([true, false, []]);
+    }
+    await page.click("allowButton");
+    expect(sent).toHaveLength(1);
+  });
+
+  test("another wallet starts with its own steps", async () => {
+    usdc = 200000000n;
+    const page = await open();
+    await page.connect();
+    expect(page.visible("payArea")).toBe(true);
+    usdc = null;
+    albedo.connect.mockResolvedValueOnce(OTHER);
+    await page.connect();
+    expect([page.visible("payArea"), page.visible("allowButton"), page.visible("usdcHelp")]).toEqual([false, true, false]);
+    await page.click("allowButton");
+    expect(albedo.sign).toHaveBeenLastCalledWith(`ALLOW1 ${OTHER}`, OTHER);
+  });
+
+  test("somebody else was faster: nothing can be paid anymore", async () => {
+    usdc = 200000000n;
+    const page = await open();
+    await page.connect();
+    await page.click("payLink");
+    invoice = paidUsdc(OTHER);
+    await page.comeBack();
+    expect(page.text("pageMessage")).toContain("Somebody else already paid this invoice");
+    expect(page.visible("payFlow")).toBe(false);
+  });
+});
+
+test("an invoice in XLM shows no step for USDC, and never asks about USDC", async () => {
+  const page = await open();
+  await page.connect();
+  expect([page.visible("stepAllow"), page.visible("stepUsdc"), page.visible("moneyIntro"), page.visible("payArea")]).toEqual([false, false, false, true]);
+  expect(prepareAllow).not.toHaveBeenCalled();
+});
+
 describe("the 5 minutes", () => {
   test("while nobody taps, the payment is made again in time", async () => {
     const page = await open();
@@ -333,14 +436,14 @@ describe("never twice, and simple messages", () => {
     expect(page.visible("stepSuccess")).toBe(true);
   });
 
-  test("an incomplete link, an unknown invoice and a USDC invoice", async () => {
+  test("an incomplete link, an unknown invoice and an unknown currency", async () => {
     const say = async (search) => { const page = await open(search); expect([page.visible("payFlow"), page.visible("invoiceInfo"), page.visible("retryButton")]).toEqual([false, false, false]); return page.text("pageMessage"); };
     expect(await say("")).toContain("This link is not complete");
     expect(await say("?invoice=%3Cscript%3E")).toContain("This link is not complete");
     invoice = null;
     expect(await say()).toContain("We cannot find this invoice");
-    invoice = unpaid({ asset: config.usdcAssetId });
-    expect(await say()).toContain("This invoice is in USDC");
+    invoice = unpaid({ asset: "CUNKNOWN" });
+    expect(await say()).toContain("a currency that this page does not know");
   });
 
   test("when Testnet does not answer, the student can try again", async () => {

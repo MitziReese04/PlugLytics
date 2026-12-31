@@ -7,7 +7,8 @@
   const app = root.TesterApp;
   const { TesterError, albedoError } = root.TesterMessages;
   const { XLM, formatXlm, shortXlm, createStellar } = root.TesterStellar;
-  const { cleanInvoiceId, paymentProblem, whoPaid, createContract } = root.TesterContract;
+  const { createUsdc, createUsdcSteps } = root.TesterUsdc;
+  const { cleanInvoiceId, currencyOf, paymentProblem, whoPaid, createContract } = root.TesterContract;
   const { paymentLink, albedoLink } = root.ContractPhone;
   const config = root.TesterConfig;
 
@@ -19,10 +20,12 @@
   const APPROVE = "Approve the payment in the Albedo tab, then come back here. We check it by ourselves.";
   const ANSWER_LIMIT_MS = 12000; // A phone that slept may never get an answer. Then we ask again.
   const FOR_THE_FEE = XLM; // Far more than the fee, which is about 0.01 XLM.
+  const TO_ALLOW_USDC = 5n * XLM; // For an invoice in USDC, before USDC is allowed.
 
   const id = cleanInvoiceId(new URLSearchParams(root.location.search).get("invoice"));
   const stellar = root.StellarSdk ? createStellar(root.StellarSdk, config, root.TesterMessages) : null;
   const contract = stellar && createContract(root.StellarSdk, config, root.TesterMessages, stellar.server);
+  const usdc = stellar && createUsdc(root.StellarSdk, config, stellar.server);
   const albedo = root.ContractAlbedo.createAlbedoWallet();
   const wait = (ms) => new Promise((resolve) => root.setTimeout(resolve, ms));
 
@@ -34,6 +37,7 @@
   }
 
   let invoice = null;
+  let currency = null; // "XLM" or "USDC", as the contract says.
   let address = null;
   let sent = []; // The payments that were opened in Albedo: { hash, address }.
   let ready = null; // The payment behind the Pay button: { href, hash, expiresAt }.
@@ -41,6 +45,17 @@
   let finished = false;
   let turn = 0; // Goes up with every new payment that we prepare, so a late answer is ignored.
   let looking = null;
+  let balanceRequest = 0;
+  let checkedAddress = null;
+
+  // An invoice in USDC has two more steps. Allowing USDC uses Albedo's small window, so the student
+  // comes back by themselves, and our page sends it.
+  const usdcSteps = contract && createUsdcSteps({
+    app, usdc, contract, messages: root.TesterMessages, inTime,
+    getAddress: () => address,
+    refresh: () => checkBalance(),
+    sign: (transactionXdr) => albedo.sign(transactionXdr, address).catch((error) => { throw albedoError(error); }),
+  });
 
   function remember() {
     try {
@@ -99,13 +114,14 @@
     const answer = await inTime(contract.getInvoice(id));
     if (finished) return false;
     if (!answer) throw new TesterError("QR_NOT_FOUND");
-    if (answer.asset !== config.xlmAssetId) throw new TesterError("QR_USDC");
+    currency = currencyOf(answer, config);
+    if (!currency) throw new TesterError("OTHER_CURRENCY", answer.asset);
     invoice = answer;
     if (invoice.remaining <= 0n) {
       await showPaid();
       return false;
     }
-    app.text("invoiceAmount", `${formatXlm(invoice.remaining)} test XLM`);
+    app.text("invoiceAmount", `${formatXlm(invoice.remaining)} test ${currency}`);
     app.show("invoiceInfo", true);
     return true;
   }
@@ -134,7 +150,7 @@
         hash: Array.from(payment.transaction.hash(), (byte) => byte.toString(16).padStart(2, "0")).join(""),
       };
       app.$("payLink").href = ready.href;
-      app.text("payLink", `Pay ${formatXlm(payment.amount)} test XLM`);
+      app.text("payLink", `Pay ${formatXlm(payment.amount)} test ${currency}`);
       app.text("feeAmount", `about ${shortXlm(payment.fee, { up: true })} test XLM`);
       app.show("payArea", true);
       app.say("payMessage", note);
@@ -142,35 +158,48 @@
       if (finished || mine !== turn) return;
       hidePayment();
       app.fail("payMessage", error && error.code === "LOW_BALANCE" ? new TesterError("QR_LOW_BALANCE", error.detail) : error);
-      if (error && error.code === "LOW_BALANCE") app.show("faucetButton", true);
+      if (error && ["LOW_BALANCE", "USDC_LOW_XLM"].includes(error.code)) app.show("faucetButton", true);
       app.show("priceButton", true);
     }
   }
 
-  // Step 2: enough test XLM for the invoice and the fee? Then step 3 is ready.
+  // Step 2: enough test XLM? For an invoice in USDC, also: is USDC allowed, and is there enough?
+  // Then the pay step is ready.
   async function checkBalance(note) {
     const asked = address;
+    const mine = ++balanceRequest;
+    const isUsdc = currency === "USDC";
+    const updateSteps = (enoughXlm, usdcBalance) => usdcSteps.update(isUsdc ? { address: asked, needed: invoice.remaining, enoughXlm, balance: usdcBalance } : null);
     if (!opened) hidePayment();
+    if (asked !== checkedAddress) updateSteps(false, undefined); // Nothing of the wallet before may stay.
+    checkedAddress = asked;
     app.show("balanceButton", false);
     app.show("faucetButton", false);
     app.say("moneyMessage", "Checking your test XLM...");
     let balance;
+    let usdcBalance;
     try {
-      balance = await inTime(stellar.getBalance(asked));
+      [balance, usdcBalance] = await inTime(Promise.all([stellar.getBalance(asked), isUsdc ? usdc.getBalance(asked) : undefined]));
     } catch (error) {
+      if (mine !== balanceRequest) return;
+      updateSteps(false, undefined);
       app.fail("moneyMessage", error);
       app.show("balanceButton", true);
       return;
     }
-    if (finished || asked !== address) return;
-    const enough = balance !== null && balance >= invoice.remaining + FOR_THE_FEE;
+    if (finished || asked !== address || mine !== balanceRequest) return;
+    const neededXlm = !isUsdc ? invoice.remaining + FOR_THE_FEE : usdcBalance === null ? TO_ALLOW_USDC : FOR_THE_FEE;
+    const enough = balance !== null && balance >= neededXlm;
     app.text("balanceAmount", `${shortXlm(balance || 0n)} test XLM`);
     app.show("balanceInfo", true);
     app.show("faucetButton", !enough);
     app.done("stepMoney", enough);
     app.say("moneyMessage", enough ? "You have enough test XLM. Go to step 3." : "You need some test XLM first. It is free. Tap the button.", enough ? "good" : "info");
-    if (enough) await preparePayment(note);
-    else app.say("payMessage", "Do step 2 first.");
+    updateSteps(enough, usdcBalance);
+    if (!enough) app.say("payMessage", "Do step 2 first.");
+    else if (isUsdc && usdcBalance === null) app.say("payMessage", "First allow USDC, in step 3.");
+    else if (isUsdc && usdcBalance < invoice.remaining) app.say("payMessage", "First get free test USDC, in step 4.");
+    else await preparePayment(note);
   }
 
   // Asks the contract if the invoice is paid. One question at a time, but again: true does not wait
@@ -216,6 +245,12 @@
       if (!(await readInvoice())) return;
       app.say("pageMessage", "");
       app.show("payFlow", true);
+      if (currency === "USDC") {
+        app.text("moneyIntro", "This invoice is in USDC. You need only a little test XLM: for the network fee, and to allow USDC. We ask for 5.");
+        app.show("moneyIntro", true);
+        usdcSteps.update({ address: null, needed: invoice.remaining, enoughXlm: false, balance: undefined });
+        if (!address) app.say("payMessage", "Do the steps above first.");
+      }
       showAddress();
       const wasOpened = Boolean(opened);
       if (wasOpened) {
@@ -227,7 +262,7 @@
     } catch (error) {
       app.show("payFlow", false);
       app.fail("pageMessage", error);
-      const hopeless = ["QR_INVALID", "QR_NOT_FOUND", "QR_USDC"].includes(error && error.code);
+      const hopeless = ["QR_INVALID", "QR_NOT_FOUND", "OTHER_CURRENCY"].includes(error && error.code);
       app.show("retryButton", !hopeless);
       if (hopeless) app.show("invoiceInfo", false);
     }
@@ -262,7 +297,7 @@
     await checkBalance();
   });
   app.onClick("balanceButton", "moneyMessage", "Checking...", () => checkBalance());
-  app.onClick("priceButton", "payMessage", "Checking...", () => preparePayment());
+  app.onClick("priceButton", "payMessage", "Checking...", () => (currency === "USDC" ? checkBalance() : preparePayment()));
   app.onClick("retryButton", "pageMessage", "Checking...", start);
 
   // A normal link, so no browser blocks the new tab. It opens only a payment with enough time left.

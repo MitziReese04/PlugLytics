@@ -5,7 +5,8 @@
   const app = window.TesterApp;
   const { TesterError } = window.TesterMessages;
   const { formatXlm, shortXlm } = window.TesterStellar;
-  const { cleanInvoiceId, paymentProblem, whoPaid, createContract } = window.TesterContract;
+  const { cleanInvoiceId, currencyOf, paymentProblem, whoPaid, createContract } = window.TesterContract;
+  const { createUsdcSteps } = window.TesterUsdc;
   const { allInvoiceIds, isFree, hasTested, pickInvoice } = window.TesterPick;
   const config = window.TesterConfig;
   const fromLink = new URLSearchParams(window.location.search).get("invoice");
@@ -24,11 +25,32 @@
   const PREPARED_FOR_MS = 240000; // Albedo signs what is on the screen, so it must have at least 4 of its 5 minutes left.
   const skipped = new Set(); // Public link: invoices we lost to someone else.
 
+  // An invoice in USDC has two more steps before this one.
+  const usdcSteps = contract && createUsdcSteps({
+    app, usdc: app.usdc, contract, messages: window.TesterMessages,
+    getAddress: () => app.state.address,
+    refresh: app.refreshBalance,
+    // Albedo's window opens only directly after a tap, so nothing may wait before it.
+    sign: (transactionXdr) => (app.wallet.isAlbedo ? app.wallet.sign(transactionXdr) : app.wallet.checkBeforePaying().then(() => app.wallet.sign(transactionXdr))),
+  });
+  const isUsdc = () => app.state.currency === "USDC";
+
+  function updateUsdcSteps() {
+    const { invoice, address, usdc } = app.state;
+    if (!usdcSteps || app.state.paidHash) return; // After paying, the finished steps stay on the screen.
+    usdcSteps.update(isUsdc() && invoice && invoice.remaining > 0n ? { address, needed: invoice.remaining, enoughXlm: app.hasEnough(), balance: usdc } : null);
+  }
+
   function showInvoice(invoice) {
+    const currency = currencyOf(invoice, config);
+    if (!currency) throw new TesterError("OTHER_CURRENCY", invoice.asset);
+    const isNew = currency !== (app.state.currency || "XLM");
+    app.state.currency = currency;
     app.state.invoice = invoice;
     app.text("invoiceNumber", invoice.id);
-    app.text("invoiceAmount", `${formatXlm(invoice.remaining)} test XLM`);
+    app.text("invoiceAmount", `${formatXlm(invoice.remaining)} test ${currency}`);
     app.show("invoiceInfo", true);
+    if (isNew) app.emit("currency");
   }
 
   function hideInvoice() {
@@ -103,6 +125,12 @@
   async function studentLost(id, note = OTHER_STUDENT) {
     const invoice = await contract.getInvoice(id);
     if (!invoice || invoice.remaining > 0n || whoPaid(invoice, app.state.address) === "me") return false;
+    if (isUsdc()) { // The other demo students have only invoices in XLM.
+      showInvoice(invoice);
+      await showPrice();
+      if (note === LOST_STUDENT) app.fail("payMessage", new TesterError("USDC_LOST"));
+      return true;
+    }
     await loadStudentInvoice(student.getAnother, note);
     return true;
   }
@@ -117,29 +145,33 @@
     shown = null;
     app.show("payArea", false);
     if (sent || app.state.paidHash) return;
+    updateUsdcSteps();
     app.show("priceButton", false);
     if (isPublic && !(await chooseInvoice(request))) return;
     const { invoice, address } = app.state;
     if (!invoice) return;
-    if (student && invoice.remaining <= 0n && whoPaid(invoice, address) === "someone else") return loadStudentInvoice(student.getAnother, OTHER_STUDENT);
+    if (student && !isUsdc() && invoice.remaining <= 0n && whoPaid(invoice, address) === "someone else") return loadStudentInvoice(student.getAnother, OTHER_STUDENT);
     const problem = paymentProblem(invoice, address);
     if (problem) {
       const payer = problem === "ALREADY_PAID" ? whoPaid(invoice, address) : null;
       app.done("stepPay", payer === "me");
       if (payer === "me") app.say("payMessage", "You already paid this invoice. Thank you!", "good");
       else if (payer === "unknown") app.say("payMessage", "This invoice is already paid. Was it you? Connect your wallet in step 2 to check.");
-      else app.fail("payMessage", new TesterError(problem));
+      else app.fail("payMessage", new TesterError(payer && student ? "USDC_TAKEN" : problem));
       return;
     }
     if (!address) return app.say("payMessage", "Your invoice is ready. Connect your wallet in step 2 to pay it.");
     if (!app.hasEnough()) return app.say("payMessage", "Your invoice is ready. Get free test XLM in step 3 to pay it.");
+    if (isUsdc() && app.state.usdc === undefined) return app.say("payMessage", "Checking your wallet...");
+    if (isUsdc() && app.state.usdc === null) return app.say("payMessage", "Your invoice is ready. First allow USDC, in the step above.");
+    if (isUsdc() && app.state.usdc < invoice.remaining) return app.say("payMessage", "Your invoice is ready. First get free test USDC, in the step above.");
     app.say("payMessage", "Checking the network fee...");
     try {
       const payment = await contract.preparePayment(invoice, address);
       if (request !== priceRequest) return; // Something changed meanwhile.
       shown = { ...payment, invoiceId: invoice.id };
       app.text("feeAmount", `about ${shortXlm(payment.fee, { up: true })} test XLM`);
-      app.text("payButton", `Pay ${formatXlm(payment.amount)} test XLM`);
+      app.text("payButton", `Pay ${formatXlm(payment.amount)} test ${app.state.currency}`);
       app.show("payArea", true);
       app.say("payMessage", note);
     } catch (error) {
@@ -248,7 +280,10 @@
     app.$("invoiceButton").click();
   });
   app.onClick("invoiceButton", "payMessage", "Looking...", findInvoice);
-  app.onClick("priceButton", "payMessage", "Checking...", () => (student && !app.state.invoice ? loadStudentInvoice(student.getInvoiceId) : showPrice()));
+  app.onClick("priceButton", "payMessage", "Checking...", () => {
+    if (student && !app.state.invoice) return loadStudentInvoice(student.getInvoiceId);
+    return isUsdc() ? app.refreshBalance() : showPrice(); // For USDC, the steps above may need another look.
+  });
   app.onClick("payButton", "payMessage", "Please wait...", async () => {
     try {
       await pay();

@@ -3,6 +3,8 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
+const config = require("../public/tester-config");
+
 const PUBLIC = path.join(__dirname, "../public");
 const html = fs.readFileSync(path.join(PUBLIC, "pay.html"), "utf8");
 const scripts = [...html.matchAll(/<script src="\.\/(tester-[\w-]+\.js|contract-[\w-]+\.js)/g)].map((match) => match[1]).filter((name) => name !== "tester-results.js");
@@ -39,29 +41,37 @@ function loadKit(window, varial) {
 }
 
 // walletsOn: the "More wallets" that are switched on. hana: the object that Hana's extension adds to a page.
-// invoices: PL- ID -> invoice in the contract. api: path -> answer of our server.
-function openGuide({ page = "/public/student-pay.html", phone = false, invoices, api = {}, albedo, varial, hana, walletsOn = [], sdk = {}, transactionFor, kitMissing = false, getFreeXlm = async () => {}, balance = 10n ** 11n }) {
+// clicked: the invoice that was clicked in the dashboard.
+// usdc: what the wallet has in USDC. { balance, prepareAllow }. null = USDC is not allowed yet.
+// invoices: PL- ID -> invoice in the contract. In XLM, unless it says something else. api: path -> answer of our server.
+function openGuide({ page = "/public/student-pay.html", phone = false, invoices, api = {}, albedo, varial, hana, walletsOn = [], sdk = {}, transactionFor, kitMissing = false, getFreeXlm = async () => {}, balance = 10n ** 11n, usdc = { balance: null }, clicked = null }) {
   const elements = {};
   // An element that a script makes. It can be found by its ID, like in a browser.
   const create = () => new Proxy(element("steps"), { set(target, name, value) { target[name] = value; if (name === "id") elements[value] = target; return true; } });
   const get = (id) => (elements[id] = elements[id] || element(id));
   const calls = { sent: [], asked: [] };
   let prepared = 0;
+  const on = {};
+  const listen = (name, run) => { on[name] = run; };
+  // Waits of our page never keep the tests running.
+  const later = (run, ms) => { const timer = setTimeout(run, ms); if (ms > 5000) timer.unref(); return timer; };
+  const inXlm = (invoice) => invoice && { asset: config.xlmAssetId, ...invoice };
+  const wallet = { xlm: balance, usdc };
   const contract = {
-    getInvoices: async (ids) => ids.filter((id) => invoices[id]).map((id) => invoices[id]),
-    getInvoice: async (id) => invoices[id] || null,
+    getInvoices: async (ids) => ids.filter((id) => invoices[id]).map((id) => inXlm(invoices[id])),
+    getInvoice: async (id) => inXlm(invoices[id]) || null,
     preparePayment: async (invoice, address) => {
       prepared += 1;
       const name = `transaction ${prepared} for ${invoice.id} by ${address}`;
       return { transaction: { toXDR: () => (transactionFor ? transactionFor(address) : name), timeBounds: { maxTime: String(Math.floor(Date.now() / 1000) + 300) } }, amount: invoice.remaining, fee: 100000n };
     },
-    send: async (payment, signed) => { calls.sent.push(signed); return { hash: "f".repeat(64), expiresAt: Date.now() + 1000 }; },
+    send: async (payment, signed) => { calls.sent.push(signed); if (wallet.usdc.onSend) await wallet.usdc.onSend(signed); return { hash: "f".repeat(64), expiresAt: Date.now() + 1000 }; },
     waitForResult: async () => {},
   };
   const window = {
-    console: { error: () => {} }, setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams, Date, TextEncoder, TextDecoder, URL, crypto: globalThis.crypto, addEventListener: () => {}, removeEventListener: () => {}, postMessage: () => {},
+    console: { error: () => {} }, setTimeout: later, clearTimeout, setInterval, clearInterval, URLSearchParams, Date, TextEncoder, TextDecoder, URL, crypto: globalThis.crypto, addEventListener: listen, removeEventListener: () => {}, postMessage: () => {},
     location: { pathname: page, search: "" }, navigator: { userAgent: phone ? PHONE : "Mozilla/5.0 (Windows NT 10.0)", clipboard: { writeText: async (text) => { calls.copied = text; } } },
-    localStorage: storage({ pluglytics_token: "first" }), sessionStorage: storage({}), document: { getElementById: get, createElement: () => create(), documentElement: { style: { setProperty: () => {} } }, querySelector: () => ({ tagName: "STYLE", dataset: {}, sheet: { cssRules: [], insertRule: () => {} } }) }, StellarSdk: sdk, freighterApi: varial, hanaWallet: hana && { stellar: hana },
+    localStorage: storage({ pluglytics_token: "first" }), sessionStorage: storage(clicked ? { pluglytics_pay_invoice: clicked } : {}), document: { hidden: false, addEventListener: listen, getElementById: get, createElement: () => create(), documentElement: { style: { setProperty: () => {} } }, querySelector: () => ({ tagName: "STYLE", dataset: {}, sheet: { cssRules: [], insertRule: () => {} } }) }, StellarSdk: sdk, freighterApi: varial, hanaWallet: hana && { stellar: hana },
     fetch: async (url, options) => {
       calls.asked.push(`${options.method} ${url} ${options.headers.Authorization}`);
       const answer = api[url.replace("/api/v1", "")];
@@ -76,11 +86,12 @@ function openGuide({ page = "/public/student-pay.html", phone = false, invoices,
   for (const name of scripts) {
     vm.runInContext(fs.readFileSync(path.join(PUBLIC, name), "utf8"), window, { filename: name });
     if (name === "tester-wallet-list.js") for (const wallet of window.TesterWalletList) wallet.on = walletsOn.includes(wallet.id);
-    if (name === "tester-stellar.js") window.TesterStellar.createStellar = () => ({ server: {}, getBalance: async () => balance, getFreeXlm });
+    if (name === "tester-stellar.js") window.TesterStellar.createStellar = () => ({ server: {}, getBalance: async () => wallet.xlm, getFreeXlm });
+    if (name === "tester-usdc.js") window.TesterUsdc.createUsdc = () => ({ getBalance: async (address) => (typeof wallet.usdc.balance === "function" ? wallet.usdc.balance(address) : wallet.usdc.balance), prepareAllow: wallet.usdc.prepareAllow });
     if (name === "tester-contract.js") window.TesterContract.createContract = () => contract;
     if (name === "contract-albedo.js") window.ContractAlbedo = { createAlbedoWallet: () => ({ preload: async () => {}, ...albedo }) };
   }
-  return { get, elements, calls, window, settle };
+  return { get, elements, calls, window, settle, wallet, comeBack: async () => { on.visibilitychange(); await settle(); } };
 }
 
 module.exports = { openGuide };
