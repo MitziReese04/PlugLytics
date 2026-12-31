@@ -162,6 +162,33 @@ describe("an invoice in USDC", () => {
     expect(html).toContain('href="https://faucet.circle.com"');
   });
 
+  test("while the student waits, the page looks every 15 seconds, and goes on by itself", async () => {
+    usdc.balance = 0n;
+    const guide = await open();
+    await connect(guide);
+    for (const words of ["up to 10 minutes", "do not need to ask the faucet again", "every 15 seconds"]) expect(text(guide, "usdcMessage")).toContain(words);
+    await click(guide, "usdcButton");
+    const waiting = text(guide, "usdcMessage");
+    expect(waiting).toContain("up to 10 minutes");
+    const asked = jest.fn(() => 0n);
+    usdc.balance = asked;
+    await guide.every(15000);
+    expect([asked.mock.calls.length, text(guide, "usdcMessage"), ...visible(guide, "usdcButton", "payArea")]).toEqual([1, waiting, true, false]); // Nothing jumps.
+    asked.mockImplementationOnce(() => { throw new Error("Failed to fetch"); });
+    await guide.every(15000);
+    expect(text(guide, "usdcMessage")).toBe(waiting); // No answer this time. It asks again.
+    guide.window.document.hidden = true;
+    await guide.every(15000);
+    expect(asked).toHaveBeenCalledTimes(2); // Nobody is looking at the page.
+    guide.window.document.hidden = false;
+    asked.mockReturnValue(200000000n);
+    await guide.every(15000);
+    expect([text(guide, "payButton"), ...visible(guide, "usdcHelp", "payArea")]).toEqual(["Pay 5 test USDC", false, true]);
+    const count = asked.mock.calls.length;
+    await guide.every(15000);
+    expect(asked).toHaveBeenCalledTimes(count); // Enough. It stops asking.
+  });
+
   test("another wallet starts with its own steps, and nothing of the first wallet stays", async () => {
     usdc.balance = (address) => (address === ME ? 200000000n : null);
     const guide = await open();
@@ -203,6 +230,7 @@ test("an invoice in XLM has no step for USDC, keeps its words, and never asks ab
   await connect(guide);
   expect([text(guide, "invoiceAmount"), text(guide, "payButton"), ...visible(guide, "stepAllow", "stepUsdc", "payArea")]).toEqual(["5 test XLM", "Pay 5 test XLM", false, false, true]);
   expect(usdc.prepareAllow).not.toHaveBeenCalled();
+  await guide.every(15000);
   expect(usdc.balance).not.toHaveBeenCalled();
   expect(visible(await open({ clicked: "2", balance: FIVE }), "faucetButton")).toEqual([false]);
 });

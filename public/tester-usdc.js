@@ -8,6 +8,9 @@
   const RENEW_AFTER_MS = 120000; // While nobody taps, the request is made again in time.
   const MUST_BE_LEFT_MS = 150000; // Somebody who taps has at least half of the 5 minutes.
   const RESULT_LIMIT_MS = 75000;
+  const LOOK_EVERY_MS = 15000; // While the student waits for the faucet.
+  const LOOK_LIMIT_MS = 12000; // An answer that never comes does not stop the next look.
+  const FAUCET_WAIT = "It can take up to 10 minutes to arrive, and you do not need to ask the faucet again. This page checks by itself about every 15 seconds.";
 
   // Talks to Testnet about USDC. It knows only Circle's test USDC, the one that our contract takes.
   function createUsdc(sdk, config, server) {
@@ -48,6 +51,7 @@
     let allowing = false;
     let turn = 0; // Goes up with every new request, so a late answer is ignored.
     let renewTimer = null;
+    let looking = false;
     let problemToKeep = null; // Stays on the screen while the next request is made.
 
     const timeLeft = () => ready.expiresAt - Date.now();
@@ -117,7 +121,7 @@
       app.show("usdcHelp", allowed && !enough);
       app.show("usdcButton", allowed && !enough);
       if (enough) app.say("usdcMessage", "You have enough test USDC. Go to the next step.", "good");
-      else app.say("usdcMessage", allowed ? `You need ${formatXlm(needed)} test USDC for this invoice.` : "First allow USDC in the step above.");
+      else app.say("usdcMessage", allowed ? `You need ${formatXlm(needed)} test USDC for this invoice. Ask the faucet one time. ${FAUCET_WAIT}` : "First allow USDC in the step above.");
     }
 
     // next: null for an invoice that needs no USDC. balance: null = USDC is not allowed yet,
@@ -186,21 +190,33 @@
       await refresh(); // Now everything is checked again, and a new payment is made.
     }
 
+    // Did the test USDC arrive? The screen changes only when the balance did.
+    // again: does not wait for an older question, because that one may be lost.
+    async function look({ again = false } = {}) {
+      if (root.document.hidden || allowing || !isMissing() || (looking && !again)) return;
+      const { address } = now;
+      let timer;
+      looking = true;
+      const limit = new Promise((resolve) => { timer = root.setTimeout(resolve, LOOK_LIMIT_MS); });
+      const latest = await Promise.race([usdc.getBalance(address).catch(() => undefined), limit]);
+      root.clearTimeout(timer);
+      looking = false;
+      if (latest === undefined || !now || now.address !== address || latest === now.balance) return; // undefined = no answer. We ask again.
+      await refresh();
+    }
+
     // Back from the faucet's website, or the phone was asleep.
     async function comeBack() {
       if (root.document.hidden || allowing || !now) return;
       if (ready && timeLeft() < MUST_BE_LEFT_MS) renew();
-      if (!isMissing()) return;
-      const { address, balance } = now;
-      const latest = await inTime(usdc.getBalance(address)).catch(() => balance);
-      if (now && now.address === address && latest !== balance) await refresh();
+      await look({ again: true });
     }
 
     app.onClick("allowButton", "allowMessage", "Please wait...", allow);
     app.onClick("allowRetryButton", "allowMessage", "Checking...", refresh);
     app.onClick("usdcButton", "usdcMessage", "Checking...", async () => {
       await refresh();
-      if (isMissing()) app.say("usdcMessage", `We do not see enough test USDC yet. You need ${formatXlm(now.needed)}. It can take a minute to arrive. Then check again.`);
+      if (isMissing()) app.say("usdcMessage", `We do not see enough test USDC yet. You need ${formatXlm(now.needed)}. ${FAUCET_WAIT}`);
     });
     app.onClick("copyUsdcButton", "copyUsdcMessage", "Copying...", async () => {
       try {
@@ -213,6 +229,7 @@
     root.document.addEventListener("visibilitychange", comeBack);
     root.addEventListener("focus", comeBack);
     root.addEventListener("pageshow", comeBack);
+    root.setInterval(look, LOOK_EVERY_MS);
 
     return { update };
   }

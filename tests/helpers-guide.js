@@ -54,6 +54,7 @@ function openGuide({ page = "/public/student-pay.html", phone = false, invoices,
   const on = {};
   const listen = (name, run) => { on[name] = run; };
   // Waits of our page never keep the tests running.
+  const timers = {}; // How often (ms) -> what runs. A test can start it with every().
   const later = (run, ms) => { const timer = setTimeout(run, ms); if (ms > 5000) timer.unref(); return timer; };
   const inXlm = (invoice) => invoice && { asset: config.xlmAssetId, ...invoice };
   const wallet = { xlm: balance, usdc };
@@ -69,7 +70,7 @@ function openGuide({ page = "/public/student-pay.html", phone = false, invoices,
     waitForResult: async () => {},
   };
   const window = {
-    console: { error: () => {} }, setTimeout: later, clearTimeout, setInterval, clearInterval, URLSearchParams, Date, TextEncoder, TextDecoder, URL, crypto: globalThis.crypto, addEventListener: listen, removeEventListener: () => {}, postMessage: () => {},
+    console: { error: () => {} }, setTimeout: later, clearTimeout, setInterval: (run, ms) => { timers[ms] = run; return setInterval(run, ms).unref(); }, clearInterval, URLSearchParams, Date, TextEncoder, TextDecoder, URL, crypto: globalThis.crypto, addEventListener: listen, removeEventListener: () => {}, postMessage: () => {},
     location: { pathname: page, search: "" }, navigator: { userAgent: phone ? PHONE : "Mozilla/5.0 (Windows NT 10.0)", clipboard: { writeText: async (text) => { calls.copied = text; } } },
     localStorage: storage({ pluglytics_token: "first" }), sessionStorage: storage(clicked ? { pluglytics_pay_invoice: clicked } : {}), document: { hidden: false, addEventListener: listen, getElementById: get, createElement: () => create(), documentElement: { style: { setProperty: () => {} } }, querySelector: () => ({ tagName: "STYLE", dataset: {}, sheet: { cssRules: [], insertRule: () => {} } }) }, StellarSdk: sdk, freighterApi: varial, hanaWallet: hana && { stellar: hana },
     fetch: async (url, options) => {
@@ -91,7 +92,7 @@ function openGuide({ page = "/public/student-pay.html", phone = false, invoices,
     if (name === "tester-contract.js") window.TesterContract.createContract = () => contract;
     if (name === "contract-albedo.js") window.ContractAlbedo = { createAlbedoWallet: () => ({ preload: async () => {}, ...albedo }) };
   }
-  return { get, elements, calls, window, settle, wallet, comeBack: async () => { on.visibilitychange(); await settle(); } };
+  return { get, elements, calls, window, settle, wallet, every: async (ms) => { timers[ms](); await settle(); }, comeBack: async () => { on.visibilitychange(); await settle(); } };
 }
 
 module.exports = { openGuide };

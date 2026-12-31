@@ -47,12 +47,13 @@ async function open(search = `?invoice=${ID}`) {
   const on = {};
   const listen = (name, run) => { (on[name] = on[name] || []).push(run); };
   let tick;
+  let lookForUsdc;
   // Short waits are skipped. A time limit (5 seconds or more) ends only when the test says so.
   const limits = new Map();
   const later = (run, ms) => { if (ms < 5000) return setTimeout(run, 0); limits.set(run, run); return run; };
   const FakeDate = class extends Date { static now() { return now; } };
   const window = {
-    console: { error() {} }, setTimeout: later, clearTimeout: (timer) => { if (!limits.delete(timer)) clearTimeout(timer); }, setInterval: (run) => { tick = run; }, clearInterval() {}, URLSearchParams, Date: FakeDate,
+    console: { error() {} }, setTimeout: later, clearTimeout: (timer) => { if (!limits.delete(timer)) clearTimeout(timer); }, setInterval: (run, ms) => { if (ms === 15000) lookForUsdc = run; else tick = run; }, clearInterval() {}, URLSearchParams, Date: FakeDate,
     location: { search }, navigator: { clipboard: { writeText: async (text) => { window.copied = text; } } }, sessionStorage: storage,
     document: { hidden: false, getElementById: get, addEventListener: listen }, addEventListener: listen, StellarSdk: {},
     fetch: async () => { throw new Error("nothing may be asked here"); },
@@ -72,7 +73,7 @@ async function open(search = `?invoice=${ID}`) {
   for (const name of scripts) {
     vm.runInContext(fs.readFileSync(path.join(PUBLIC, name), "utf8"), window, { filename: name });
     if (name === "tester-stellar.js") window.TesterStellar.createStellar = () => ({ server: { getTransaction: async (hash) => ({ status: confirmed.includes(hash) ? "SUCCESS" : "NOT_FOUND" }) }, getBalance: async () => balance, getFreeXlm });
-    if (name === "tester-usdc.js") window.TesterUsdc.createUsdc = () => ({ getBalance: async () => usdc, prepareAllow });
+    if (name === "tester-usdc.js") window.TesterUsdc.createUsdc = () => ({ getBalance: async () => (usdc === "silence" ? new Promise(() => {}) : usdc), prepareAllow });
     if (name === "tester-contract.js") window.TesterContract.createContract = () => contract;
     if (name === "contract-albedo.js") window.ContractAlbedo = { createAlbedoWallet: () => ({ preload: async () => {}, ...albedo }) };
   }
@@ -80,7 +81,7 @@ async function open(search = `?invoice=${ID}`) {
   const click = async (id) => { const followed = get(id).click(); await settle(); return followed; };
   return {
     get, window, contract, click, timeIsUp: async () => { for (const run of [...limits.values()]) { limits.delete(run); run(); } await settle(); }, text: (id) => get(id).textContent, visible: (id) => !get(id).hidden,
-    connect: () => click("albedoButton"), tick: async () => { tick(); await settle(); }, comeBack: async (name = "visibilitychange") => { for (const run of on[name]) run(); await settle(); },
+    connect: () => click("albedoButton"), tick: async () => { tick(); await settle(); }, lookForUsdc: async () => { lookForUsdc(); await settle(); }, comeBack: async (name = "visibilitychange") => { for (const run of on[name]) run(); await settle(); },
   };
 }
 
@@ -292,6 +293,23 @@ describe("an invoice in USDC", () => {
     invoice = paidUsdc(ME);
     await page.comeBack();
     expect(page.visible("stepSuccess")).toBe(true);
+  });
+
+  test("while the student waits, the page looks every 15 seconds, and goes on by itself", async () => {
+    usdc = 0n;
+    const page = await open();
+    await page.connect();
+    for (const words of ["up to 10 minutes", "do not need to ask the faucet again"]) expect(page.text("usdcMessage")).toContain(words);
+    await page.lookForUsdc();
+    expect([page.visible("usdcButton"), page.visible("payArea")]).toEqual([true, false]);
+    usdc = "silence"; // This question gets lost. It does not stop the next ones.
+    await page.lookForUsdc();
+    usdc = 200000000n;
+    await page.lookForUsdc();
+    expect(page.visible("payArea")).toBe(false);
+    await page.timeIsUp();
+    await page.lookForUsdc();
+    expect([page.visible("usdcHelp"), page.visible("payArea"), page.text("payLink")]).toEqual([false, true, "Pay 5 test USDC"]);
   });
 
   test("a wallet that has done the steps goes straight to paying", async () => {
