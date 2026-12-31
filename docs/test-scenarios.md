@@ -12,10 +12,10 @@ The column **How** says what kind of proof it is:
 
 | Result | Test cases |
 | --- | --- |
-| Pass | 42 |
+| Pass | 43 |
 | Fail | 0 |
 | Blocked | 0 |
-| Not run | 13 |
+| Not run | 12 |
 | Total | 55 |
 
 ## Contract: every function
@@ -119,4 +119,4 @@ An older reconciliation and CSV export exist for **memo** payments, and have aut
 | --- | --- | --- | --- | --- | --- |
 | 53 | Mainnet stays off | Without the Testnet setting, the website refuses to make payments | **Pass** | Automated | [contract-invoice-id.test.js](../tests/contract-invoice-id.test.js): "are refused outside Testnet". [payments.test.js](../tests/payments.test.js): "refuses to create requests when configured for production". [tester-security.test.js](../tests/tester-security.test.js): "use Testnet, and the contract we deployed" |
 | 54 | Zero Mainnet transactions | None | **Pass**, for the two wallets we checked | Person, on Stellar Expert | On December 31, 2026, a team member opened the Mainnet pages of our [admin wallet](https://stellar.expert/explorer/public/account/GDFLVPMHEQ6EMBCINJ4LAXKJVZDE3BBVB5E4JBN3CJS2I6VPH24AXQNU) and our [treasury wallet](https://stellar.expert/explorer/public/account/GBGZAJT6GAUVQF7ETEDETDVYZYLUTQI33YNXWFBHINU67ARJHJO6DWYV). Both say "Account does not exist on the network". We will check again before the final report |
-| 55 | GitHub runs all tests on every push | The website, extension and contract tests run on every branch | **Not run** | - | Set up in [ci.yml](../.github/workflows/ci.yml), but not pushed yet, so it has not run on GitHub |
+| 55 | GitHub runs all tests on every push | The website, extension and contract tests run on every branch | **Pass** | Automated, on GitHub | The first push of the `contract-checks` branch, without a pull request, on December 31, 2026: [both jobs passed](https://github.com/MitziReese04/PlugLytics/actions/runs/52912989247). Set up in [ci.yml](../.github/workflows/ci.yml) |

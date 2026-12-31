@@ -260,6 +260,7 @@ On December 31, 2026 we checked the live website: contract payments are turned o
 | Website, on the `qr-phone` branch | 902 passed, 0 failed |
 | Website, on the `usdc-guide` branch | 933 passed, 0 failed |
 | GitHub Actions on `main`, after pull request #20 | Passed (website and extension tests) |
+| GitHub Actions on the `contract-checks` branch | [Passed](https://github.com/MitziReese04/PlugLytics/actions/runs/52912989247) (website, extension and contract tests) |
 
 We also tested in Microsoft Edge: paying, the QR code in light and dark mode, the admin's finance totals, and the invoice list at 320, 390, 640 and 768 pixels wide.
 
