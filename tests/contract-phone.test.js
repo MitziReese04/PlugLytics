@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const request = require("supertest");
-const { isPublicAddress, paymentLink, qrSvg, createPhoneWallet } = require("../public/contract-phone");
+const { isPublicAddress, paymentLink, phonePageLink, albedoLink, qrSvg, createPhoneWallet } = require("../public/contract-phone");
 const { TESTNET, MESSAGES } = require("../public/contract-wallet");
 const { walletConnectProjectId } = require("../src/contract/config");
 
@@ -23,6 +23,24 @@ describe("the payment link (SEP-7)", () => {
     const squares = Number(/viewBox="0 0 (\d+)/.exec(svg)[1]);
     expect(squares).toBeLessThanOrEqual(150);
     expect(Number(/width="(\d+)"/.exec(svg)[1])).toBe(squares * 4); // Whole pixels, or readers fail.
+  });
+
+  test("Albedo gets the whole link, unchanged, and without the value that it refuses", () => {
+    const link = paymentLink({ transaction: "AAAA+/8=", contractInvoiceId: "PL-7K3M9QXA" });
+    const address = new URL(albedoLink(link));
+    expect(address.origin + address.pathname).toBe("https://albedo.link/web-stellar-handler");
+    expect([...address.searchParams]).toEqual([["sep0007link", link]]);
+    expect(link).toContain("network_passphrase=Test%20SDF%20Network");
+    expect(address.href).not.toContain("wallet_redirect");
+  });
+
+  test("the short QR code holds only our page and the ID in the contract, and is much smaller", async () => {
+    const link = phonePageLink("https://www.pluglytics.xyz", "PL-7K3M9QXA");
+    expect(link).toBe("https://www.pluglytics.xyz/qr?invoice=PL-7K3M9QXA");
+    const svg = await qrSvg(link, "code");
+    const squares = Number(/viewBox="0 0 (\d+)/.exec(svg)[1]);
+    expect(squares).toBeLessThanOrEqual(45);
+    expect(Number(/width="(\d+)"/.exec(svg)[1]) % squares).toBe(0);
   });
 
   test("only a public address is accepted, never a secret key", () => {

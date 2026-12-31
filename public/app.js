@@ -1331,7 +1331,7 @@ async function copyText(text, button) {
 
 const contractPayPanel = ContractPay.createPanel({
   api, wallet: ContractWallet.createWallet(), albedo: ContractAlbedo.createAlbedoWallet(), getFreeXlm: ContractWallet.getFreeXlm,
-  phone: ContractPhone, isPhone: DeviceCheck.isPhone(navigator), element: byId, reload: loadInvoices,
+  phone: ContractPhone, isPhone: DeviceCheck.isPhone(navigator), website: location.origin, element: byId, reload: loadInvoices,
 });
 byId("invoiceRows").addEventListener("click", (event) => {
   const qrButton = event.target.closest("[data-pay-qr]");

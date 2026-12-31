@@ -539,6 +539,10 @@ main { min-width: 0; }
 .phone-area .qr-note { color: var(--text); font-size: 13px; }
 .phone-area .qr-note[hidden] { display: none; }
 .dashboard-page .phone-area input { width: 100%; min-height: 44px; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+.qr-steps { margin: 14px 0 0; padding-left: 22px; font-size: 14px; line-height: 1.7; }
+.dashboard-page #contractPayQrOther { margin: 14px auto 0; }
+.dashboard-page #contractPayQrOther[hidden] { display: none; }
+.phone-code a[hidden] { display: none; }
 .phone-code { display: grid; justify-items: center; gap: 12px; margin-top: 14px; }
 .phone-code #contractPayQr { max-width: 100%; }
 .phone-code svg { display: block; max-width: 100%; height: auto; }

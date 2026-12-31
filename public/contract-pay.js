@@ -5,6 +5,7 @@
   const USDC_FAUCET = "https://faucet.circle.com";
   const XLM_FAUCET = "https://friendbot.stellar.org/?addr=";
   const LINK_WAIT_MS = 315000; // A payment link works for 5 minutes. Then a little time to arrive.
+  const PAGE_WAIT_MS = 1800000; // The short QR code has no end. After 30 minutes this page stops asking.
 
   // What a student can do with an unpaid invoice. null = the contract has nothing to say, so
   // the memo payment is offered as before.
@@ -42,19 +43,20 @@
   }
 
   // wallet: Varial in the browser. albedo: a website that is a wallet. phone: SEP-7 and WalletConnect.
-  // isPhone: this page is open on a phone, so Albedo comes first.
-  function createPanel({ api, wallet, albedo, getFreeXlm, phone, isPhone = false, element, reload, pause }) {
+  // isPhone: this page is open on a phone, so Albedo comes first. website: our address, for the short QR code.
+  function createPanel({ api, wallet, albedo, getFreeXlm, phone, isPhone = false, website = "", element, reload, pause }) {
     let invoice = null;
     let projectId = null; // WalletConnect. null = off.
     let signer = wallet; // The wallet in the browser, Albedo, or the connected phone.
     let phoneWallet = null;
     let address = null;
     let linkFor = null; // The phone wallet that a payment link is made for.
-    let qrOnly = false; // Opened with "Pay with a QR code": only the payment link (SEP-7).
+    let qrOnly = false; // Opened with "Pay with a QR code": only a QR code, and no wallet in this browser.
+    let shortCode = false; // The QR code that opens our phone page. For XLM. Otherwise the payment link (SEP-7).
     let next = null; // What the main button does now.
     const { say, show, restart, step, waitFor } = createSteps({
       element, pause, onError: explain,
-      ids: { message: "contractPayMessage", details: "contractPayDetails", buttons: ["contractPayConnect", "contractPayAlbedo", "contractPaySubmit", "contractPayPhone", "contractPayPhoneConnect", "contractPayPhoneShow"] },
+      ids: { message: "contractPayMessage", details: "contractPayDetails", buttons: ["contractPayConnect", "contractPayAlbedo", "contractPaySubmit", "contractPayPhone", "contractPayPhoneConnect", "contractPayPhoneShow", "contractPayQrOther"] },
     });
 
     const path = (action = "") => `/contract-payments/${invoice.id}${action}`;
@@ -69,7 +71,7 @@
     const price = () => ["You pay", `${remaining(invoice.contract)} ${invoice.contract.asset}`];
     const payerNow = () => linkFor || (qrOnly ? null : address);
     const walletRow = () => (payerNow() ? [["Your wallet", payerNow()]] : []);
-    // The title shows our invoice number, so the QR view leaves out the ID in the contract.
+    // The QR view never writes the ID in the contract next to our invoice number.
     const idRow = (id) => (qrOnly ? [] : [["Invoice ID in the contract", id]]);
 
     // code: { text, link, linkText, label }, or null to hide it.
@@ -77,6 +79,8 @@
       element("contractPayCode").hidden = !code;
       element("contractPayQr").innerHTML = code ? await phone.qrSvg(code.text, code.label) : "";
       if (!code) return;
+      element("contractPayCodeLink").hidden = !code.link;
+      if (!code.link) return;
       element("contractPayCodeLink").setAttribute("href", code.link);
       element("contractPayCodeLink").textContent = code.linkText;
     }
@@ -128,20 +132,57 @@
       qrOnly = Boolean(options.qrOnly);
       projectId = options.walletConnectProjectId || null;
       linkFor = null;
+      shortCode = false;
       showPhoneArea(qrOnly);
-      element("contractPayHeading").textContent = `Pay invoice #${invoice.id}`;
+      element("contractPayQrSteps").hidden = true;
+      element("contractPayQrOther").hidden = !qrOnly || !opensGuide(invoice);
+      element("contractPayHeading").textContent = qrOnly && opensGuide(invoice) ? "Pay with a QR code" : `Pay invoice #${invoice.id}`;
       element("contractPayPanel").hidden = false;
       clear();
       if (qrOnly) {
-        say("Paste the public address of your phone wallet, then click Show QR code. Nothing is paid until you approve it in your wallet app.");
+        const shown = opensGuide(invoice) ? showShortCode() : askForAddress();
         element("contractPayPanel").scrollIntoView({ block: "start" });
-        return undefined;
+        return shown;
       }
       albedo.preload().catch(() => {}); // Without it, a tap on the button tries again.
       say(address ? "" : isPhone ? "Tap Pay with Albedo. It opens in a new window, and you do not need an app. Nothing is paid until you approve it there."
         : "Choose how you want to pay. Connect your wallet to see the network fee. Nothing is paid until you approve it in your wallet.");
       element("contractPayPanel").scrollIntoView({ block: "start" });
       return address ? prepare() : undefined;
+    }
+
+    // The QR code for a normal phone camera. It opens our phone page, where the student pays with Albedo.
+    function showShortCode() {
+      restart();
+      shortCode = true;
+      linkFor = null;
+      showPhoneArea(false);
+      element("contractPayQrSteps").hidden = false;
+      element("contractPayQrOther").textContent = "Use another wallet app";
+      return step("Making the QR code…", async (current) => {
+        clear();
+        await showCode({ text: phone.phonePageLink(website, invoice.contract.contractInvoiceId), label: "QR code that opens the payment page on your phone" });
+        if (!current()) return;
+        say("Waiting for your payment. This page shows the result by itself.");
+        waitForPhone(current).catch(() => {});
+      });
+    }
+
+    // The payment link (SEP-7) in a QR code. It holds a whole payment, so it needs the wallet's address.
+    function askForAddress() {
+      restart();
+      shortCode = false;
+      element("contractPayQrSteps").hidden = true;
+      element("contractPayQrOther").textContent = "Back to the QR code for your phone's camera";
+      showPhoneArea(true);
+      clear();
+      say("Paste the public address of your phone wallet, then click Show QR code. Nothing is paid until you approve it in your wallet app.");
+    }
+
+    // The payment is done, or not possible: no QR code, no choices.
+    function hideQrView() {
+      hideChoices();
+      for (const id of ["contractPayPhoneArea", "contractPayQrSteps", "contractPayQrOther"]) element(id).hidden = true;
     }
 
     function close() {
@@ -160,11 +201,11 @@
       clear();
       say(error.message, true);
       if (error.code === "ALREADY_PAID") {
-        hideChoices();
-        element("contractPayPhoneArea").hidden = true;
+        hideQrView();
         await reload();
         return;
       }
+      if (shortCode) mainButton("Try again", showShortCode);
       const payer = payerNow();
       if (!payer) return;
       if (error.code === "USDC_NOT_ALLOWED" && linkFor) {
@@ -264,18 +305,23 @@
 
     async function waitForPhone(current) {
       const isPaid = ({ data }) => data.status === "paid";
-      const answer = await waitFor(() => api(path()), isPaid, current, LINK_WAIT_MS);
+      const answer = await waitFor(() => api(path()), isPaid, current, shortCode ? PAGE_WAIT_MS : LINK_WAIT_MS);
       if (!current()) return;
       await showCode(null);
+      if (!answer && shortCode) {
+        say("We stopped waiting, and we did not see a payment. Click Show the QR code again.");
+        mainButton("Show the QR code again", showShortCode);
+        return;
+      }
       if (!answer) {
         say("The code has expired and we did not see a payment. Click Show QR code to make a new one.", true);
         return;
       }
-      showPhoneArea(false);
-      hideChoices();
+      hideQrView();
       const hash = answer.data.payment && answer.data.payment.transactionHash;
       show([["Paid", price()[1]], ...(hash ? [["Transaction", hash, EXPLORER + hash]] : [])]);
-      say(`Thank you. Invoice #${invoice.id} is paid. The contract confirmed it.`);
+      element("contractPayHeading").textContent = "Payment successful!";
+      say("Thank you. The contract confirmed your payment.");
       await reload();
     }
 
@@ -376,6 +422,7 @@
     });
     element("contractPayPhoneConnect").addEventListener("click", connectPhone);
     element("contractPayPhoneShow").addEventListener("click", makeLink);
+    element("contractPayQrOther").addEventListener("click", () => (shortCode ? askForAddress() : showShortCode()));
     element("contractPaySubmit").addEventListener("click", () => next && next());
     return { open, close };
   }

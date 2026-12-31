@@ -56,7 +56,7 @@
   if (!isStudentGuide(root.location.pathname)) return;
 
   const app = root.TesterApp;
-  const { TesterError } = root.TesterMessages;
+  const { TesterError, albedoError } = root.TesterMessages;
   const onPhone = root.DeviceCheck.isPhone(root.navigator);
   app.student = createStudent({ TesterError });
 
@@ -73,10 +73,8 @@
   }
   app.$("haveWalletButton").addEventListener("click", () => app.$("stepConnect").scrollIntoView({ behavior: "smooth", block: "start" }));
 
-  // Albedo has its own messages, because the others explain the Varial wallet.
   const albedo = root.ContractAlbedo.createAlbedoWallet();
-  const CODES = { POPUP_BLOCKED: "ALBEDO_BLOCKED", WALLET_CLOSED: "ALBEDO_CLOSED", WALLET_REFUSED: "ALBEDO_REFUSED", KIT_MISSING: "LIBRARY_MISSING" };
-  const inAlbedo = (answer) => answer.catch((error) => { throw new TesterError(CODES[error.code] || "ALBEDO_ERROR", error); });
+  const inAlbedo = (answer) => answer.catch((error) => { throw albedoError(error); });
   const albedoWallet = {
     isAlbedo: true, // Its window may only open directly after a tap (see tester-pay.js).
     faucetUsed: "ALBEDO_FAUCET_USED",

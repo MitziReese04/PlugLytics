@@ -15,9 +15,9 @@ describe("invoice IDs", () => {
 });
 
 test("contract data becomes a simple invoice with the remaining amount", () => {
-  const data = { amount_due: 50n, paid: 20n, refunded: 5n, payers: { GA: { paid: 20n, refunded: 5n, payments: 2 } } };
+  const data = { asset: "CXLM", amount_due: 50n, paid: 20n, refunded: 5n, payers: { GA: { paid: 20n, refunded: 5n, payments: 2 } } };
   expect(toInvoice("PL-7K3M9QXA", data)).toEqual({
-    id: "PL-7K3M9QXA", due: 50n, paid: 20n, refunded: 5n, remaining: 30n,
+    id: "PL-7K3M9QXA", asset: "CXLM", due: 50n, paid: 20n, refunded: 5n, remaining: 30n,
     payers: [{ address: "GA", paid: 20n, refunded: 5n, payments: 2 }],
   });
 });

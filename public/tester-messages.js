@@ -38,6 +38,12 @@
     OTHER_WALLET_ERROR: "Your wallet did not answer correctly. Open it, unlock it with your password, then try again.",
     OTHER_FAUCET_USED: "This wallet already got its free test XLM. If it is not enough, create a new account in your wallet and connect that one.",
     NOT_FOR_TESTNET: `Your wallet did not sign this payment for Testnet, so we did not send it. ${SAFE} Open your wallet, choose Testnet, then try again.`,
+    // Only on the phone page (phone-pay.html), after scanning a QR code.
+    QR_INVALID: "This link is not complete. Go back to your laptop, click \"Pay with a QR code\", and scan the code again.",
+    QR_NOT_FOUND: "We cannot find this invoice. Go back to your laptop, click \"Pay with a QR code\", and scan the code again.",
+    QR_USDC: "This invoice is in USDC, and this page is only for XLM. Go back to your laptop and click \"Pay with Stellar\".",
+    QR_LOW_BALANCE: `This wallet does not have enough test XLM for the invoice and the network fee. ${SAFE} Tap "Get free test XLM" in step 2, then try again.`,
+    QR_EXPIRED: "The time is over, and we did not see a payment. A payment works for 5 minutes. We made a new one. Please check it, then tap the pay button.",
     UNEXPECTED: "Something went wrong. Reload the page and try again. If it happens again, tell the PlugLytics team.",
   };
 
@@ -63,6 +69,12 @@
     return new TesterError(refused ? "WALLET_REFUSED" : "WALLET_ERROR", error);
   }
 
+  // Albedo's problems (contract-albedo.js) have their own messages, because the others explain Varial.
+  function albedoError(error) {
+    const codes = { POPUP_BLOCKED: "ALBEDO_BLOCKED", WALLET_CLOSED: "ALBEDO_CLOSED", WALLET_REFUSED: "ALBEDO_REFUSED", KIT_MISSING: "LIBRARY_MISSING" };
+    return new TesterError(codes[error.code] || "ALBEDO_ERROR", error);
+  }
+
   // Turns our contract's error numbers (contracts/tuition/src/types.rs) into messages.
   // Number 10 is also the XLM token's own "not enough money" error. The page checks for
   // too many payers before this, so 10 means not enough money here.
@@ -72,7 +84,7 @@
     return new TesterError((match && codes[match[1]]) || "NOT_SENT", text);
   }
 
-  const api = { MESSAGES, TesterError, explain, walletError, contractError };
+  const api = { MESSAGES, TesterError, explain, walletError, albedoError, contractError };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TesterMessages = api;
 })(typeof window !== "undefined" ? window : globalThis);
