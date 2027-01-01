@@ -463,6 +463,9 @@ function gradeFields(plan, score) {
     submission.posted_grade = 0;
   } else {
     if (score !== undefined) submission.posted_grade = score;
+    // Work is submitted today, after the past due date, so Canvas marks it late by itself.
+    // "none" clears that for work that should count as on time.
+    if (plan.result === "on_time") submission.late_policy_status = "none";
     if (plan.result === "late") {
       submission.late_policy_status = "late";
       submission.seconds_late_override = 2 * 86400; // shown as 2 days late

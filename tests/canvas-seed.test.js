@@ -138,7 +138,7 @@ describe("Canvas sandbox seeding", () => {
   });
 
   test("grade fields mark late, missing and excused work", () => {
-    expect(gradeFields({ result: "on_time" }, 88)).toEqual({ submission: { posted_grade: 88 } });
+    expect(gradeFields({ result: "on_time" }, 88)).toEqual({ submission: { posted_grade: 88, late_policy_status: "none" } });
     expect(gradeFields({ result: "late" }, 70).submission).toMatchObject({ posted_grade: 70, late_policy_status: "late" });
     expect(gradeFields({ result: "missing" }).submission).toEqual({ late_policy_status: "missing", posted_grade: 0 });
     expect(gradeFields({ result: "excused" }).submission).toEqual({ excuse: true });

@@ -17,7 +17,7 @@ Fills a **Canvas sandbox** with synthetic students, quizzes and grades, so the C
 
 The grades are the same on every run (fixed random seed), unless you pass `--seed <number>`.
 
-**Known limits:** all quizzes and submissions carry today's date as the time they were turned in, and late work is marked late by the teacher's flag (2 days late), not by the clock. Page views and activity time stay empty, because the API cannot create real clicks.
+**Known limits:** all quizzes and submissions carry today's date as the time they were turned in, so Canvas would mark all past assignments late. The script clears that for on-time work (status "None") and marks late work as 2 days late. Page views and activity time stay empty, because the API cannot create real clicks.
 
 ## 1. Get an admin token
 
