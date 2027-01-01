@@ -426,23 +426,27 @@ async function seed({ canvas, accountId = "self", options = {}, stateFile, log =
 
   // 7. Quiz due dates and flags. Quizzes were taken today, so the due date is set to tonight
   //    (on time), and late, missing or excused work is marked the way a teacher would.
-  if (!state.done.quizFlags) {
-    log("Setting quiz due dates and late, missing and excused flags...");
-    for (const quiz of plan.quizzes) {
-      const saved = state.items[quiz.key];
+  // Tracked per student, so students added by a later, bigger run are flagged too.
+  log("Setting quiz due dates and late, missing and excused flags...");
+  state.flagged = state.flagged || {};
+  for (const quiz of plan.quizzes) {
+    const saved = state.items[quiz.key];
+    if (!state.done[`${quiz.key}-due`]) {
       await canvas.put(`/courses/${course}/quizzes/${saved.quizId}`, { quiz: { due_at: daysFrom(now, 0), notify_of_update: false } });
-      const flagged = decisions.filter(({ student }) => {
-        const status = state.work[student.key]?.[`${quiz.key}-status`];
-        return status && status !== "on_time";
-      });
-      await eachLimited(flagged, opts.concurrency, async ({ student }) => {
-        const status = state.work[student.key][`${quiz.key}-status`];
-        await canvas.put(`/courses/${course}/assignments/${saved.assignmentId}/submissions/${state.users[student.key]}`,
-          gradeFields({ result: status }, undefined));
-      });
+      state.done[`${quiz.key}-due`] = true;
+      save();
     }
-    state.done.quizFlags = true;
-    save();
+    const flagged = decisions.filter(({ student }) => {
+      const status = state.work[student.key]?.[`${quiz.key}-status`];
+      return status && status !== "on_time" && !state.flagged[`${student.key}:${quiz.key}`];
+    });
+    await eachLimited(flagged, opts.concurrency, async ({ student }) => {
+      const status = state.work[student.key][`${quiz.key}-status`];
+      await canvas.put(`/courses/${course}/assignments/${saved.assignmentId}/submissions/${state.users[student.key]}`,
+        gradeFields({ result: status }, undefined));
+      state.flagged[`${student.key}:${quiz.key}`] = true;
+      save();
+    });
   }
 
   log("");

@@ -111,6 +111,17 @@ describe("Canvas sandbox seeding", () => {
     expect(again).toEqual([]);
   });
 
+  test("a bigger second run flags the new students' quizzes too", async () => {
+    const canvas = fakeCanvas();
+    await seed({ canvas: canvas.client, options: { students: 3 }, stateFile, log: quiet });
+    await seed({ canvas: canvas.client, options: { students: 60 }, stateFile, log: quiet });
+    const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    const expected = Object.entries(state.work).flatMap(([key, work]) => ["q1", "q2", "q3"]
+      .filter((q) => work[`${q}-status`] !== "on_time").map((q) => `${key}:${q}`));
+    expect(expected.length).toBeGreaterThan(0);
+    expect(Object.keys(state.flagged).sort()).toEqual(expected.sort());
+  });
+
   test("continues after a failure without duplicating students", async () => {
     let enrollments = 0;
     const canvas = fakeCanvas({ failOnce: (method, p) => method === "POST" && /enrollments$/.test(p) && ++enrollments === 5 });
