@@ -41,3 +41,6 @@ target/
 
 # Records the contract tests write automatically
 test_snapshots/
+
+# Canvas sandbox seeding progress (Canvas IDs only)
+data/canvas-seed-state.json
