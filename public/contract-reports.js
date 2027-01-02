@@ -13,7 +13,7 @@
   const KINDS = { payment: "Payment", refund: "Refund", invoice: "Invoice", total: "Invoice total" };
   const many = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   const dayText = (date) => `${new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", dateStyle: "medium" })} (UTC)`;
-  const timeText = (time) => new Date(time).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  const timeText = (time) => `${new Date(time).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC`;
   const look = (differences) => (differences ? "payment-status-failed" : "payment-status-completed");
   const link = (hash, text) => `<a href="${TX}${escape(hash)}" target="_blank" rel="noopener noreferrer">${escape(text)}<span class="visually-hidden"> (opens Stellar Expert in a new tab)</span></a>`;
 
@@ -23,7 +23,7 @@
       <td>${escape(dayText(date))}${report.version > 1 ? `<small>Version ${escape(report.version)}</small>` : ""}</td>
       <td><span class="payment-status ${look(report.differences)}">${escape(report.headline)}</span></td>
       <td>${escape(many(report.payments, "payment"))}, ${escape(many(report.refunds, "refund"))}</td>
-      <td>${report.anchor ? "Saved" : "Not saved yet"}</td>
+      <td data-label="Hash">${report.anchor ? "Saved" : "Not saved yet"}</td>
       <td class="action-cell"><button type="button" class="outline-button" data-contract-report="${escape(report.id)}" aria-label="View the report of ${escape(dayText(date))}">View</button></td>
     </tr>`;
   }
@@ -34,10 +34,10 @@
     return `<tr>
       <td><span class="payment-status ${look(line.result !== "matched")}">${label}</span></td>
       <td>${escape(KINDS[line.kind])}<small>${escape(line.contractInvoiceId)}</small><small>${escape(timeText(line.time))}</small></td>
-      <td>${money(line.ourAmount, line.ourAsset)}</td>
-      <td>${money(line.contractAmount, line.contractAsset)}</td>
-      <td>${escape(line.detail)}${line.note ? `<small>${escape(line.note)}.</small>` : ""}</td>
-      <td>${line.txHash ? link(line.txHash, `${line.txHash.slice(0, 8)}…`) : `<span class="muted-cell">–</span>`}</td>
+      <td data-label="Our records">${money(line.ourAmount, line.ourAsset)}</td>
+      <td data-label="Contract">${money(line.contractAmount, line.contractAsset)}</td>
+      <td data-label="What is different">${escape(line.detail) || (line.note ? "" : "–")}${line.note ? `<small>${escape(line.note)}.</small>` : ""}</td>
+      <td data-label="Transaction">${line.txHash ? link(line.txHash, `${line.txHash.slice(0, 8)}…`) : `<span class="muted-cell">–</span>`}</td>
     </tr>`;
   }
 
@@ -66,6 +66,7 @@
     let address = null;
     let prepared = null;
     let opened = 0;
+    let possible = true; // false on a server that cannot make or approve reports.
     const { say, show, restart, step, waitFor } = createSteps({
       element, pause, onError: explain, ids: { message: "contractReportMessage", details: "contractReportDetails", buttons: ["contractReportConnect", "contractReportApprove"] },
     });
@@ -82,7 +83,8 @@
         element("contractReportRows").innerHTML = data.map(dayRow).join("") || `<tr><td colspan="5" class="muted-cell">No reports yet.</td></tr>`;
         element("contractReportsNotice").textContent = meta.problem ? `Reports cannot be made here. ${meta.problem.message}` : "";
         element("contractReportsNotice").hidden = !meta.problem;
-        element("contractReportRun").disabled = Boolean(meta.problem);
+        possible = !meta.problem;
+        element("contractReportTools").hidden = !possible;
         element("contractReportDate").max = meta.lastFinishedDay;
         if (!element("contractReportDate").value) element("contractReportDate").value = meta.lastFinishedDay;
       } catch (error) {
@@ -119,11 +121,11 @@
       element("contractReportLegend").innerHTML = legendHtml(report.counts);
       element("contractReportLines").innerHTML = report.lines.map(lineRow).join("") || `<tr><td colspan="6" class="muted-cell">No payments or refunds on this day.</td></tr>`;
       const isNewest = report.versions[0].id === report.id;
-      const canApprove = isNewest && !report.anchor;
+      const canApprove = possible && isNewest && !report.anchor;
       element("contractReportConnect").hidden = !canApprove;
       element("contractReportApprove").hidden = true;
       showAnchor(report.anchor);
-      say(canApprove ? "To save this hash in the contract, connect the admin wallet. It must be on Testnet." : "");
+      say(canApprove ? "To save this hash in the contract, connect the admin wallet. It must be on Testnet." : possible ? "" : "Reports cannot be approved here.");
       element("contractReportPanel").hidden = false;
       element("contractReportPanel").scrollIntoView({ block: "start" });
     }

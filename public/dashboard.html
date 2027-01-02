@@ -501,7 +501,7 @@
           <span class="testnet-badge">TESTNET – no real money</span>
         </div>
         <p id="contractReportsNotice" class="testnet-banner" hidden></p>
-        <div class="admin-payments-toolbar">
+        <div id="contractReportTools" class="admin-payments-toolbar">
           <label>Day (UTC)
             <input id="contractReportDate" type="date">
           </label>
@@ -509,7 +509,7 @@
         </div>
         <p id="contractReportsMessage" class="payments-message" role="status" aria-live="polite"></p>
         <div class="payments-table-wrap">
-          <table class="invoice-table admin-payments-table webhook-table">
+          <table class="invoice-table admin-payments-table webhook-table report-days">
             <thead>
               <tr><th scope="col">Day</th><th scope="col">Result</th><th scope="col">In the contract</th><th scope="col">Hash</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
             </thead>
@@ -528,7 +528,7 @@
           <p id="contractReportSummary"></p>
           <dl id="contractReportLegend" class="report-legend"></dl>
           <div class="payments-table-wrap">
-            <table class="invoice-table admin-payments-table webhook-table">
+            <table class="invoice-table admin-payments-table webhook-table report-lines">
               <thead>
                 <tr><th scope="col">Result</th><th scope="col">What</th><th scope="col">Our records</th><th scope="col">Contract</th><th scope="col">What is different</th><th scope="col">Transaction</th></tr>
               </thead>

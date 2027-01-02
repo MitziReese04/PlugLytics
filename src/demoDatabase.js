@@ -6,7 +6,7 @@ const { isDemo } = require("./contract/store");
 const { sendError } = require("./utils/envelope");
 
 const TEXT = "DEMO – WRONG RECORDS ON PURPOSE";
-const BANNER = `<div role="note" style="position:sticky;top:0;z-index:99999;padding:14px 16px;background:#a32d2d;color:#fff;font:800 22px/1.3 system-ui,sans-serif;text-align:center">${TEXT}<br><span style="font-size:15px;font-weight:600">This is not our real data. It only shows how PlugLytics finds mistakes.</span></div>`;
+const BANNER = `<style>html{scroll-padding-top:120px}</style><div role="note" style="position:sticky;top:0;z-index:99999;padding:14px 16px;background:#a32d2d;color:#fff;font:800 22px/1.3 system-ui,sans-serif;text-align:center">${TEXT}<br><span style="font-size:15px;font-weight:600">This is not our real data. It only shows how PlugLytics finds mistakes.</span></div>`;
 const PUBLIC = path.join(__dirname, "../public");
 
 function demoPages(req, res, next) {

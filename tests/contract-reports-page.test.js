@@ -86,7 +86,10 @@ describe("the page", () => {
     answers["/contract-reports"] = () => ({ data: [], meta: { problem: { message: "This website uses a temporary database." }, lastFinishedDay: "2027-01-01" } });
     await page.load();
     expect(elements.contractReportsNotice).toMatchObject({ hidden: false, textContent: "Reports cannot be made here. This website uses a temporary database." });
-    expect(elements.contractReportRun.disabled).toBe(true);
+    expect(elements.contractReportTools.hidden).toBe(true);
+    await page.open(7);
+    expect(elements.contractReportConnect.hidden).toBe(true);
+    expect(message()).toBe("Reports cannot be approved here.");
     expect(elements.contractReportRows.innerHTML).not.toContain("matches");
   });
 
