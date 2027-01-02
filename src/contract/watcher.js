@@ -50,7 +50,7 @@ function createWatcher({ config, client, log = () => {} }) {
 
   // Reads and saves everything new. Returns up to which ledger every event was read.
   async function readEvents(deadline) {
-    store.recordsSince(contractId);
+    store.startRecords(contractId);
     let from = await startingPoint();
     for (;;) {
       let page;
@@ -155,6 +155,7 @@ let worker = null;
 // Runs all the time next to the website. Started by src/server.js.
 function startWatcher({ intervalMs = CHECK_EVERY_MS, log = (message) => console.log(`[watcher] ${message}`), env = process.env } = {}) {
   if (worker || env.VERCEL) return worker; // Vercel stops programs between visits: see checkDuringVisit.
+  if (store.isDemo()) return null; // The demo database with wrong records stays as it is.
   const config = contractConfigOrNull(env);
   if (!config) {
     log("Off, because CONTRACT_INVOICE_SECRET is not set.");

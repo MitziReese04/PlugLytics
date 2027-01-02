@@ -61,16 +61,19 @@ const saveSince = db.prepare(`
 const firstRecorded = db.prepare("SELECT MIN(recorded_at) AS time FROM contract_events WHERE contract_id = ?");
 const positionSaved = db.prepare("SELECT updated_at AS time FROM contract_positions WHERE contract_id = ?");
 
-// Call before reading events. A new database starts now: older events that it still finds were
-// copied from the network, so they prove nothing about our own records. A database from before
-// this table existed started with its first saved payment, and reads refunds from its saved
-// position onwards.
-const recordsSince = db.transaction((contractId, now = new Date().toISOString()) => {
-  if (!findSince.get(contractId)) {
-    const position = positionSaved.get(contractId);
-    saveSince.run(contractId, position ? firstRecorded.get(contractId).time || position.time : now, position ? position.time : now);
-  }
-  return findSince.get(contractId);
+// { payments, refunds }, or null when this database never read the contract. Changes nothing.
+// A database from before this table existed started with its first saved payment, and reads
+// refunds from its saved position onwards.
+function recordsSince(contractId) {
+  const position = positionSaved.get(contractId);
+  if (!position) return null;
+  return findSince.get(contractId) || { payments: firstRecorded.get(contractId).time || position.time, refunds: position.time };
+}
+// Call before reading events. Without a saved position we start now: older events that we still
+// find are copied from the network, so they prove nothing about our own records.
+const startRecords = db.transaction((contractId, now = new Date().toISOString()) => {
+  const since = recordsSince(contractId) || { payments: now, refunds: now };
+  saveSince.run(contractId, since.payments, since.refunds);
 });
 
 const eventsOf = db.prepare("SELECT * FROM contract_events WHERE contract_id = ? AND contract_invoice_id = ? ORDER BY id");
@@ -91,12 +94,31 @@ const insertPayment = db.prepare(`
   VALUES (@invoiceId, @paymentId, @foundBy, @payer, @txHash, @ledger, @paidAt, @now)
 `);
 
+const COLUMNS = "id, contract_invoice_id AS contractInvoiceId, payer, asset, amount, tx_hash AS txHash, ledger";
+const allRecords = db.prepare(`
+  SELECT 'payment' AS kind, ${COLUMNS}, paid_at AS time FROM contract_events WHERE contract_id = @contractId
+  UNION ALL SELECT 'refund', ${COLUMNS}, refunded_at FROM contract_refund_events WHERE contract_id = @contractId
+  ORDER BY id
+`);
+const allConfirmed = db.prepare(`
+  SELECT ci.contract_invoice_id AS contractInvoiceId, cp.payer, cp.tx_hash AS txHash, cp.ledger, cp.paid_at AS time
+  FROM contract_payments cp JOIN contract_invoices ci ON ci.invoice_id = cp.invoice_id WHERE ci.contract_id = ? ORDER BY 1
+`);
+const allRegistered = db.prepare("SELECT contract_invoice_id AS contractInvoiceId, asset, amount FROM contract_invoices WHERE contract_id = ? AND status = 'registered' ORDER BY 1");
+const findDemo = db.prepare("SELECT 1 FROM contract_demo");
+
 module.exports = {
   ensureContractTables,
   recordEvents,
   recordsSince,
+  startRecords,
   // After a gap: everything before this time may be incomplete.
   restartRecords: (contractId, time) => saveSince.run(contractId, time, time),
+  // Everything that the contract reports need, in one form for payments and refunds.
+  savedRecords: (contractId) => allRecords.all({ contractId }),
+  confirmedInvoices: (contractId) => allConfirmed.all(contractId),
+  registeredInvoices: (contractId) => allRegistered.all(contractId),
+  isDemo: () => Boolean(findDemo.get()),
   position: (contractId) => findPosition.get(contractId)?.cursor || null,
   forgetPosition: (contractId) => deletePosition.run(contractId),
   eventsOf: (contractId, contractInvoiceId) => eventsOf.all(contractId, contractInvoiceId),

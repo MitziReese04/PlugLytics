@@ -58,6 +58,9 @@ ensureCanvasColumns(db);
 db.exec(`
   DROP TABLE IF EXISTS contract_refund_events;
   DROP TABLE IF EXISTS contract_records_since;
+  DROP TABLE IF EXISTS contract_reports;
+  DROP TABLE IF EXISTS contract_report_problems;
+  DROP TABLE IF EXISTS contract_demo;
 `);
 db.exec("CREATE INDEX IF NOT EXISTS idx_students_school ON students(school_id)");
 

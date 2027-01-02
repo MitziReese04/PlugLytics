@@ -304,6 +304,17 @@ describe("refunds, and since when our records are complete", () => {
     expect(since().refunds).toBe(since().payments);
   });
 
+  test("a new database that could not reach Stellar yet has no start", async () => {
+    const read = client.readPayments.getMockImplementation();
+    client.readPayments.mockImplementation(offline);
+    await expect(watcher().check()).rejects.toThrow("could not be reached");
+    expect(store.recordsSince(config.contractId)).toBeNull();
+    db.prepare("UPDATE contract_records_since SET payments_since = '2026-01-01T00:00:00.000Z', refunds_since = '2026-01-01T00:00:00.000Z'").run();
+    client.readPayments.mockImplementation(read);
+    await watcher().check();
+    expect(since().payments > "2026-12-01").toBe(true);
+  });
+
   test("a database from before this feature starts at its first saved payment", async () => {
     register(first);
     pay(first);
