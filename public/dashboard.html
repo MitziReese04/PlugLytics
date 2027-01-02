@@ -24,7 +24,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=29">
+  <link rel="stylesheet" href="./styles.css?v=30">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
 </head>
 <body class="dashboard-page">
@@ -492,10 +492,77 @@
           </table>
         </div>
       </section>
+      <section id="contractReportsSection" class="widget-card payments-section contract-reports" aria-labelledby="contractReportsHeading" hidden>
+        <div class="widget-card-heading">
+          <div>
+            <h2 id="contractReportsHeading">Contract reports</h2>
+            <p>Every day, PlugLytics compares its saved payments and refunds with the payment contract. A day ends at midnight UTC, which is 8 AM in the Philippines.</p>
+          </div>
+          <span class="testnet-badge">TESTNET – no real money</span>
+        </div>
+        <p id="contractReportsNotice" class="testnet-banner" hidden></p>
+        <div class="admin-payments-toolbar">
+          <label>Day (UTC)
+            <input id="contractReportDate" type="date">
+          </label>
+          <button id="contractReportRun" class="outline-button" type="button">Make report</button>
+        </div>
+        <p id="contractReportsMessage" class="payments-message" role="status" aria-live="polite"></p>
+        <div class="payments-table-wrap">
+          <table class="invoice-table admin-payments-table webhook-table">
+            <thead>
+              <tr><th scope="col">Day</th><th scope="col">Result</th><th scope="col">In the contract</th><th scope="col">Hash</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody id="contractReportRows"></tbody>
+          </table>
+        </div>
+        <section id="contractReportPanel" class="payment-panel" aria-labelledby="contractReportHeading" hidden>
+          <div class="payment-panel-heading">
+            <h3 id="contractReportHeading">Report</h3>
+            <div class="webhook-actions">
+              <button id="contractReportDownload" class="outline-button" type="button">Download CSV</button>
+              <button id="contractReportClose" class="outline-button" type="button">Close</button>
+            </div>
+          </div>
+          <p id="contractReportResult" class="report-result"></p>
+          <p id="contractReportSummary"></p>
+          <dl id="contractReportLegend" class="report-legend"></dl>
+          <div class="payments-table-wrap">
+            <table class="invoice-table admin-payments-table webhook-table">
+              <thead>
+                <tr><th scope="col">Result</th><th scope="col">What</th><th scope="col">Our records</th><th scope="col">Contract</th><th scope="col">What is different</th><th scope="col">Transaction</th></tr>
+              </thead>
+              <tbody id="contractReportLines"></tbody>
+            </table>
+          </div>
+          <h4>Hash in the contract</h4>
+          <dl id="contractReportDetails" class="payment-details register-details"></dl>
+          <p id="contractReportMessage" class="payments-message" role="status" aria-live="polite"></p>
+          <div class="payment-panel-actions">
+            <button id="contractReportConnect" type="button">Connect admin wallet</button>
+            <button id="contractReportApprove" type="button" hidden>Approve in my wallet</button>
+          </div>
+        </section>
+        <details class="report-check">
+          <summary>Check a report file</summary>
+          <p>Is a file still the same as the approved report? The file stays on your computer.</p>
+          <div class="admin-payments-toolbar">
+            <label>Day of the report (UTC)
+              <input id="contractCheckDate" type="date">
+            </label>
+            <label>File
+              <input id="contractCheckFile" type="file">
+            </label>
+            <button id="contractCheckButton" class="outline-button" type="button">Check file</button>
+          </div>
+          <p id="contractCheckMessage" class="payments-message" role="status" aria-live="polite"></p>
+          <code id="contractCheckHash"></code>
+        </details>
+      </section>
       <section id="adminSettlementsSection" class="widget-card payments-section" aria-labelledby="adminSettlementsHeading" hidden>
         <div class="widget-card-heading">
           <div>
-            <h2 id="adminSettlementsHeading">Settlement reports</h2>
+            <h2 id="adminSettlementsHeading">Settlement reports (memo payments)</h2>
             <p>Daily and weekly reconciliation of the merchant account on Horizon with our payments and refunds. Runs automatically after midnight UTC (weekly on Mondays).</p>
           </div>
           <span class="testnet-badge">TESTNET – no real money</span>
@@ -555,6 +622,7 @@
   <script src="./contract-phone.js?v=4"></script>
   <script src="./contract-pay.js?v=11"></script>
   <script src="./contract-admin.js?v=5"></script>
-  <script src="./app.js?v=33"></script>
+  <script src="./contract-reports.js?v=1"></script>
+  <script src="./app.js?v=34"></script>
 </body>
 </html>

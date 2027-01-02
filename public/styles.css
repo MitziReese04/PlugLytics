@@ -1351,3 +1351,21 @@ main { min-width: 0; }
 @media (max-width: 760px) {
   .marketing-section, .use-cases-section, .how-section, .plugin-cta, .final-cta { padding-top: 32px; padding-bottom: 32px; }
 }
+
+/* Contract reports: the result first, and text that is easy to read. */
+.contract-reports .payments-message, .contract-reports .widget-card-heading p, .contract-reports .payment-panel p, .contract-reports .report-check p { font-size: 14px; }
+.dashboard-page .contract-reports .admin-payments-table { font-size: 14px; }
+.dashboard-page .contract-reports .admin-payments-table td small { font-size: 13px; color: var(--muted); }
+.contract-reports .payment-status { font-size: 13px; }
+.dashboard-page .contract-reports .admin-payments-toolbar label { font-size: 14px; }
+.contract-reports h4 { margin: 20px 0 8px; font-size: 15px; }
+.contract-reports .payment-details, .contract-reports .payment-details code { font-size: 14px; overflow-wrap: anywhere; }
+.contract-reports .report-result { margin: 14px 0 6px; padding: 12px 16px; border-radius: 10px; font-size: 22px; font-weight: 800; }
+.report-legend { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
+.report-legend div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.report-legend dt { min-width: 120px; font-weight: 700; }
+.report-legend dd { margin: 0; }
+.report-check { margin-top: 18px; }
+.report-check summary { cursor: pointer; font-size: 15px; font-weight: 700; }
+.report-check code { font-size: 13px; overflow-wrap: anywhere; }
+.dashboard-page.dark .contract-reports .report-result.payment-status-completed { color: #8fe0b5; }

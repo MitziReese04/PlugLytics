@@ -21,6 +21,7 @@
     "lti:link": "node scripts/lti-link.js",
     "reconcile": "node scripts/reconcile.js",
     "contract-report": "node scripts/contract-report.js",
+    "demo:reports": "node scripts/report-demo.js",
     "test": "jest --runInBand",
     "package:plugin": "cd pluglytics-vscode && npx @vscode/vsce package"
   },

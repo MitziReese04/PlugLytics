@@ -212,6 +212,7 @@ async function startSession() {
     await loadAdminPayments();
     await loadAdminWebhooks();
     await loadAdminRefunds();
+    await contractReports.load();
     await loadAdminSettlements();
   }
 }
@@ -2211,6 +2212,14 @@ byId("adminPaymentRows").addEventListener("click", (event) => {
 });
 
 // ---------------------------------------------------------------------------
+// Admin: daily reports of the payment contract (public/contract-reports.js)
+// ---------------------------------------------------------------------------
+
+const contractReports = ContractReports.createReports({
+  api, download: downloadFile, wallet: ContractWallet.createWallet(), element: byId,
+});
+
+// ---------------------------------------------------------------------------
 // Admin: settlement reports (daily and weekly reconciliation)
 // ---------------------------------------------------------------------------
 
@@ -2331,21 +2340,24 @@ function renderSettlementItems(items) {
   }).join("");
 }
 
+async function downloadFile(path, name) {
+  const response = await fetch(`${apiBaseUrl}/api/v1${path}`, { headers: { Authorization: `Bearer ${state.token}` } });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  // The server's own name wins, because it says so when the file is from the demo database.
+  link.download = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") || "")?.[1] || name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 async function downloadSettlementCsv() {
   if (!settlementView.id) return;
   try {
-    const response = await fetch(`${apiBaseUrl}/api/v1/settlements/${encodeURIComponent(settlementView.id)}/items.csv`, {
-      headers: { Authorization: `Bearer ${state.token}` },
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${settlementView.id}.csv`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    await downloadFile(`/settlements/${encodeURIComponent(settlementView.id)}/items.csv`, `${settlementView.id}.csv`);
   } catch (error) {
     setSettlementsMessage(`Unable to download the CSV: ${error.message}`, true);
   }

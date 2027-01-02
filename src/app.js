@@ -27,6 +27,7 @@ const openApi = require("./openapi");
 const config = require("./config");
 const testerConfig = require("../public/tester-config");
 const { walletConnectProjectId } = require("./contract/config");
+const { demoPages, demoIsReadOnly, demoDocsStyle } = require("./demoDatabase");
 
 const app = express();
 const contentSecurityPolicy = helmet.contentSecurityPolicy.getDefaultDirectives();
@@ -74,7 +75,8 @@ app.use(
   })
 );
 
-app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApi));
+app.use(demoPages);
+app.use("/docs", swaggerUi.serve, (req, res, next) => swaggerUi.setup(openApi, { customCss: demoDocsStyle() })(req, res, next));
 app.get(STUDENT_GUIDE, (req, res) => res.sendFile(path.join(__dirname, "../public/pay.html"), { etag: false, lastModified: false, cacheControl: false, headers: { "Cache-Control": "no-store" } }));
 app.use("/public", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
@@ -104,6 +106,7 @@ app.use("/lti", ltiRoutes);
 
 // Customer API keys: checked before any route, and only allowed on read-only endpoints.
 app.use("/api/v1", apiKeyGate);
+app.use("/api/v1", demoIsReadOnly);
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/student", studentRoutes);
