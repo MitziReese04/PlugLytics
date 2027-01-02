@@ -276,3 +276,51 @@ describe("starting", () => {
     console.log.mockRestore();
   });
 });
+
+describe("refunds, and since when our records are complete", () => {
+  const since = () => db.prepare("SELECT payments_since AS payments, refunds_since AS refunds FROM contract_records_since").get();
+  const reset = () => { for (const table of ["contract_refund_events", "contract_records_since"]) db.prepare(`DELETE FROM ${table}`).run(); };
+  beforeEach(reset);
+  afterEach(reset);
+
+  test("a refund is saved once, apart from the payments", async () => {
+    const refund = { id: "0000000009-1", contractInvoiceId: idOf(first), payer: PAYER, asset: "XLM", amount: "1.0000000", txHash: "9".repeat(64), ledger: 4000, refundedAt: "2026-12-29T00:02:00.000Z" };
+    const read = client.readPayments.getMockImplementation();
+    client.readPayments.mockImplementation(async (from) => ({ ...await read(from), refunds: [refund] }));
+    const running = watcher();
+    await running.check();
+    await running.check();
+    expect(db.prepare("SELECT * FROM contract_refund_events").all()).toEqual([expect.objectContaining({ id: refund.id, amount: "1.0000000", payer: PAYER, refunded_at: refund.refundedAt })]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM contract_events").get().n).toBe(0);
+    expect(logs.filter((line) => line.startsWith("New refund"))).toHaveLength(1);
+  });
+
+  test("a new database starts now, also when it still finds older payments", async () => {
+    register(first);
+    pay(first);
+    const before = new Date().toISOString();
+    await watcher().check();
+    expect(since().payments >= before).toBe(true);
+    expect(since().refunds).toBe(since().payments);
+  });
+
+  test("a database from before this feature starts at its first saved payment", async () => {
+    register(first);
+    pay(first);
+    await watcher().check();
+    reset();
+    db.prepare("UPDATE contract_events SET recorded_at = '2026-12-29T00:05:00.000Z'").run();
+    db.prepare("UPDATE contract_positions SET updated_at = '2026-12-30T00:00:00.000Z'").run();
+    await watcher().check();
+    await watcher().check();
+    expect(since()).toEqual({ payments: "2026-12-29T00:05:00.000Z", refunds: "2026-12-30T00:00:00.000Z" });
+  });
+
+  test("after a gap, our records start again at the oldest events that are left", async () => {
+    await watcher().check();
+    Object.assign(network, { oldest: 90000, newest: 91000 });
+    client.getLedgers.mockResolvedValue({ oldest: 90000, newest: 91000, oldestTime: Date.parse("2027-01-10T00:00:00Z"), newestTime: Date.parse("2027-01-10T02:00:00Z") });
+    await watcher().check();
+    expect(since()).toEqual({ payments: "2027-01-10T00:30:00.000Z", refunds: "2027-01-10T00:30:00.000Z" });
+  });
+});

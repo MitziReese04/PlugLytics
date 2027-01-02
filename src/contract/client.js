@@ -8,6 +8,7 @@ const SIGN_WITHIN_SECONDS = 300; // 5 minutes to approve in the wallet.
 const MAX_FEE = 50000000n; // 5 XLM. A call costs about 0.02, so above this something is wrong.
 const HALF_XLM = 5000000n; // Stellar keeps this locked for every entry a wallet has.
 const ANSWER_WITHIN_MS = 8000;
+const EVENTS_PER_PAGE = 1000;
 
 // "5.0000000" -> "5", for messages.
 const plain = (amount) => amount.replace(/\.?0+$/, "") || "0";
@@ -53,6 +54,8 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
   const server = givenServer || new sdk.rpc.Server(config.rpcUrl);
   const { xdr, Address, Asset, Contract, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, scValToNative } = sdk;
   const usdc = new Asset("USDC", config.usdcIssuer);
+  const PAYMENT = nativeToScVal("payment_received", { type: "symbol" }).toXDR("base64");
+  const REFUND = nativeToScVal("refund_issued", { type: "symbol" }).toXDR("base64");
   const assetNames = Object.fromEntries(Object.entries(config.assets).map(([name, id]) => [id, name]));
 
   // Every question to the network gets a time limit, and one clear error.
@@ -87,7 +90,9 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
         asset: assetNames[data.asset],
         amount: fromStroops(data.amount_due),
         amountPaid: fromStroops(data.paid),
+        amountRefunded: fromStroops(data.refunded),
         registeredAt: new Date(Number(data.created_at) * 1000).toISOString(),
+        ledger: latestLedger, // The totals are from this moment.
       };
     });
     return { invoices, ledger: latestLedger };
@@ -105,38 +110,51 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
   }
   const getInvoices = async (contractInvoiceIds) => (await readInvoices(contractInvoiceIds)).invoices;
 
-  // Reads payment events after a saved cursor, or from a ledger the first time.
+  // Reads payment and refund events after a saved cursor, or from a ledger the first time.
   // scannedTo: every event up to this ledger was read. newest: the network's newest ledger.
+  // full: the page has no more room, so there can be more events in the last ledger.
   async function readPayments({ cursor, startLedger }) {
     const { events, cursor: next, latestLedger } = await ask(() => server.getEvents({
       ...(cursor ? { cursor } : { startLedger }),
-      filters: [{ type: "contract", contractIds: [config.contractId], topics: [[nativeToScVal("payment_received", { type: "symbol" }).toXDR("base64"), "*", "*"]] }],
-      limit: 1000,
+      filters: [{ type: "contract", contractIds: [config.contractId], topics: [[PAYMENT, "*", "*"], [REFUND, "*", "*"]] }],
+      limit: EVENTS_PER_PAGE,
     })).catch((error) => {
       if (/within the ledger range/i.test(String(error.cause && error.cause.message))) {
         throw new ContractError("POSITION_TOO_OLD", "The network no longer keeps events from this position");
       }
       throw error;
     });
+    const read = (event) => {
+      const [, contractInvoiceId, payer] = event.topic.map((item) => scValToNative(item));
+      const { amount, asset } = scValToNative(event.value);
+      return {
+        id: event.id, contractInvoiceId: String(contractInvoiceId), payer, asset: assetNames[asset], amount: fromStroops(amount),
+        txHash: event.txHash, ledger: event.ledger,
+      };
+    };
+    const time = (event) => new Date(event.ledgerClosedAt).toISOString();
+    const isRefund = (event) => scValToNative(event.topic[0]) === "refund_issued";
     return {
       cursor: next,
       scannedTo: Number(BigInt(next.split("-")[0]) >> 32n),
       newest: latestLedger,
-      events: events.map((event) => {
-        const [, contractInvoiceId, payer] = event.topic.map((item) => scValToNative(item));
-        const { amount, asset } = scValToNative(event.value);
-        return {
-          id: event.id, contractInvoiceId: String(contractInvoiceId), payer, asset: assetNames[asset], amount: fromStroops(amount),
-          txHash: event.txHash, ledger: event.ledger, paidAt: new Date(event.ledgerClosedAt).toISOString(),
-        };
-      }),
+      full: events.length >= EVENTS_PER_PAGE,
+      events: events.filter((event) => !isRefund(event)).map((event) => ({ ...read(event), paidAt: time(event) })),
+      refunds: events.filter(isRefund).map((event) => ({ ...read(event), refundedAt: time(event) })),
     };
   }
 
-  // The oldest and newest ledger that the network can still tell us about.
+  // The oldest and newest ledger that the network can still tell us about, and when they closed.
   async function getLedgers() {
-    const { oldestLedger, latestLedger } = await ask(() => server.getHealth());
-    return { oldest: oldestLedger, newest: latestLedger };
+    const { oldestLedger, latestLedger, oldestLedgerCloseTime, latestLedgerCloseTime } = await ask(() => server.getHealth());
+    return { oldest: oldestLedger, newest: latestLedger, oldestTime: Number(oldestLedgerCloseTime) * 1000, newestTime: Number(latestLedgerCloseTime) * 1000 };
+  }
+
+  // When one ledger closed.
+  async function getLedgerTime(sequence) {
+    const { ledgers } = await ask(() => server.getLedgers({ startLedger: sequence, pagination: { limit: 1 } }));
+    if (!ledgers || !ledgers[0] || ledgers[0].sequence !== sequence) throw new ContractError("CONTRACT_UNAVAILABLE", "Stellar Testnet gave an incomplete answer. Try again in a moment.", { definite: false });
+    return Number(ledgers[0].ledgerCloseTime) * 1000;
   }
 
   const registerCall = ({ contractInvoiceId, asset, amount }) => new Contract(config.contractId).call("register_invoice",
@@ -295,7 +313,7 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
   }
 
   return {
-    getInvoices, readInvoices, readPayments, getLedgers, prepareRegistration, checkRegistration, preparePayment, checkPayment, prepareUsdcPermission, checkUsdcPermission, send, getResult,
+    getInvoices, readInvoices, readPayments, getLedgers, getLedgerTime, prepareRegistration, checkRegistration, preparePayment, checkPayment, prepareUsdcPermission, checkUsdcPermission, send, getResult,
   };
 }
 

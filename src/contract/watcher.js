@@ -17,6 +17,7 @@ const { clearFinanceCache } = require("../utils/financeCache");
 const { logError } = require("../utils/logError");
 
 const CHECK_EVERY_MS = 5000; // Testnet closes a ledger about every 5 seconds.
+const GAP_MARGIN_MS = 30 * 60 * 1000; // Much longer than the ledgers below.
 const SAFETY_LEDGERS = 100; // The oldest ledgers disappear while we read, so start a little later.
 const VERCEL_TIME_LIMIT_MS = 4000;
 const VERCEL_WAIT_MS = 10000;
@@ -49,6 +50,7 @@ function createWatcher({ config, client, log = () => {} }) {
 
   // Reads and saves everything new. Returns up to which ledger every event was read.
   async function readEvents(deadline) {
+    store.recordsSince(contractId);
     let from = await startingPoint();
     for (;;) {
       let page;
@@ -56,16 +58,19 @@ function createWatcher({ config, client, log = () => {} }) {
         page = await client.readPayments(from);
       } catch (error) {
         if (error.code !== "POSITION_TOO_OLD" || !from.cursor) throw error;
-        const { oldest } = await client.getLedgers();
+        const { oldest, oldestTime } = await client.getLedgers();
         // Not too old after all: this RPC server is a little behind. Try again later.
         if (ledgerOf(from.cursor) >= oldest) throw new ContractError("CONTRACT_UNAVAILABLE", "Stellar RPC is behind", { definite: false, cause: error });
         log("The saved position is older than the events that the network keeps. Checking every invoice in the contract instead.");
         store.forgetPosition(contractId);
+        // Events are missing now, so our records are complete only from the oldest ones left.
+        store.restartRecords(contractId, new Date(oldestTime ? oldestTime + GAP_MARGIN_MS : Date.now()).toISOString());
         lookAtAll = true;
         from = await firstLedger();
         continue;
       }
-      const added = store.recordEvents({ contractId, events: page.events, cursor: page.cursor });
+      const { added, addedRefunds } = store.recordEvents({ contractId, events: page.events, refunds: page.refunds, cursor: page.cursor });
+      for (const event of addedRefunds) log(`New refund: ${event.contractInvoiceId}, ${event.amount} ${event.asset}, ledger ${event.ledger}, transaction ${event.txHash}`);
       for (const event of added) log(`New payment: ${event.contractInvoiceId}, ${event.amount} ${event.asset}, ledger ${event.ledger}, transaction ${event.txHash}`);
       const repeated = page.events.length - added.length;
       if (repeated) log(`${repeated} payment event(s) were read again. Already recorded, so nothing was counted twice.`);

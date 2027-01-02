@@ -8,6 +8,7 @@ const db = require("../db");
 function ensureContractTables() {
   const found = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN ('contract_invoices', 'contract_events', 'contract_positions', 'contract_payments', 'invoice_income')").get().n;
   if (found < 5) db.exec(fs.readFileSync(path.join(__dirname, "../schema.sql"), "utf8"));
+  db.exec(fs.readFileSync(path.join(__dirname, "reports.sql"), "utf8"));
 }
 ensureContractTables();
 
@@ -31,6 +32,10 @@ const insertEvent = db.prepare(`
   INSERT OR IGNORE INTO contract_events (id, contract_id, contract_invoice_id, payer, asset, amount, tx_hash, ledger, paid_at, recorded_at)
   VALUES (@id, @contractId, @contractInvoiceId, @payer, @asset, @amount, @txHash, @ledger, @paidAt, @now)
 `);
+const insertRefund = db.prepare(`
+  INSERT OR IGNORE INTO contract_refund_events (id, contract_id, contract_invoice_id, payer, asset, amount, tx_hash, ledger, refunded_at, recorded_at)
+  VALUES (@id, @contractId, @contractInvoiceId, @payer, @asset, @amount, @txHash, @ledger, @refundedAt, @now)
+`);
 const findPosition = db.prepare("SELECT cursor FROM contract_positions WHERE contract_id = ?");
 const savePosition = db.prepare(`
   INSERT INTO contract_positions (contract_id, cursor, updated_at) VALUES (?, ?, ?)
@@ -39,12 +44,33 @@ const savePosition = db.prepare(`
 const deletePosition = db.prepare("DELETE FROM contract_positions WHERE contract_id = ?");
 
 // Saves the events and the new position together. If the server stops in between, neither is
-// saved, and the same events are read again. Returns the events that were new.
-const recordEvents = db.transaction(({ contractId, events, cursor }) => {
+// saved, and the same events are read again. Returns the payments and refunds that were new.
+const recordEvents = db.transaction(({ contractId, events, refunds = [], cursor }) => {
   const now = new Date().toISOString();
   const added = events.filter((event) => insertEvent.run({ ...event, contractId, now }).changes === 1);
+  const addedRefunds = refunds.filter((event) => insertRefund.run({ ...event, contractId, now }).changes === 1);
   savePosition.run(contractId, cursor, now);
-  return added;
+  return { added, addedRefunds };
+});
+
+const findSince = db.prepare("SELECT payments_since AS payments, refunds_since AS refunds FROM contract_records_since WHERE contract_id = ?");
+const saveSince = db.prepare(`
+  INSERT INTO contract_records_since (contract_id, payments_since, refunds_since) VALUES (?, ?, ?)
+  ON CONFLICT(contract_id) DO UPDATE SET payments_since = excluded.payments_since, refunds_since = excluded.refunds_since
+`);
+const firstRecorded = db.prepare("SELECT MIN(recorded_at) AS time FROM contract_events WHERE contract_id = ?");
+const positionSaved = db.prepare("SELECT updated_at AS time FROM contract_positions WHERE contract_id = ?");
+
+// Call before reading events. A new database starts now: older events that it still finds were
+// copied from the network, so they prove nothing about our own records. A database from before
+// this table existed started with its first saved payment, and reads refunds from its saved
+// position onwards.
+const recordsSince = db.transaction((contractId, now = new Date().toISOString()) => {
+  if (!findSince.get(contractId)) {
+    const position = positionSaved.get(contractId);
+    saveSince.run(contractId, position ? firstRecorded.get(contractId).time || position.time : now, position ? position.time : now);
+  }
+  return findSince.get(contractId);
 });
 
 const eventsOf = db.prepare("SELECT * FROM contract_events WHERE contract_id = ? AND contract_invoice_id = ? ORDER BY id");
@@ -68,6 +94,9 @@ const insertPayment = db.prepare(`
 module.exports = {
   ensureContractTables,
   recordEvents,
+  recordsSince,
+  // After a gap: everything before this time may be incomplete.
+  restartRecords: (contractId, time) => saveSince.run(contractId, time, time),
   position: (contractId) => findPosition.get(contractId)?.cursor || null,
   forgetPosition: (contractId) => deletePosition.run(contractId),
   eventsOf: (contractId, contractInvoiceId) => eventsOf.all(contractId, contractInvoiceId),

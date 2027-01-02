@@ -22,7 +22,8 @@ const client = await createContractClient(config, {
     getTransaction: async () => answers.result(),
     getLedgerEntries: async (...keys) => answers.entries(keys),
     getEvents: async (question) => answers.events(question),
-    getHealth: async () => ({ oldestLedger: 10, latestLedger: 900 }),
+    getHealth: async () => ({ oldestLedger: 10, latestLedger: 900, oldestLedgerCloseTime: "1800000000", latestLedgerCloseTime: "1800004450" }),
+    getLedgers: async (question) => answers.ledgers(question),
   },
 });
 
@@ -153,11 +154,11 @@ const tests = {
   },
   async "reads invoices from the contract, and reports an unreachable network"() {
     const { xdr, nativeToScVal, Address } = sdk;
-    const val = nativeToScVal({ amount_due: 125000000n, asset: new Address(config.assets.USDC), created_at: 1800000000n, paid: 10000000n, payers: {}, refunded: 0n });
+    const val = nativeToScVal({ amount_due: 125000000n, asset: new Address(config.assets.USDC), created_at: 1800000000n, paid: 10000000n, payers: {}, refunded: 2500000n });
     const key = xdr.ScVal.scvVec([nativeToScVal("Invoice", { type: "symbol" }), nativeToScVal(invoice.contractInvoiceId, { type: "string" })]);
-    answers.entries = () => ({ entries: [{ val: { contractData: { key, val } } }] });
+    answers.entries = () => ({ latestLedger: 77, entries: [{ val: { contractData: { key, val } } }] });
     assert.deepEqual(await client.getInvoices([invoice.contractInvoiceId]), [{
-      contractInvoiceId: "PL-7K3M9QXA", asset: "USDC", amount: "12.5000000", amountPaid: "1.0000000", registeredAt: "2027-01-15T08:00:00.000Z",
+      contractInvoiceId: "PL-7K3M9QXA", asset: "USDC", amount: "12.5000000", amountPaid: "1.0000000", amountRefunded: "0.2500000", registeredAt: "2027-01-15T08:00:00.000Z", ledger: 77,
     }]);
     answers.entries = () => { throw new Error("offline"); };
     await assert.rejects(client.getInvoices(["PL-7K3M9QXA"]), (error) => error.code === "CONTRACT_UNAVAILABLE" && !error.definite);
@@ -178,9 +179,15 @@ const tests = {
         id: "7-1", ledger: 799, ledgerClosedAt: "2026-12-28T18:09:36Z", txHash: "a".repeat(64),
         topic: [nativeToScVal("payment_received", { type: "symbol" }), nativeToScVal("PL-7K3M9QXA", { type: "string" }), new Address(stranger.publicKey()).toScVal()],
         value: nativeToScVal({ amount: 50000000n, asset: new Address(config.assets.USDC) }),
+      }, {
+        id: "7-2", ledger: 799, ledgerClosedAt: "2026-12-28T18:09:36Z", txHash: "b".repeat(64),
+        topic: [nativeToScVal("refund_issued", { type: "symbol" }), nativeToScVal("PL-7K3M9QXA", { type: "string" }), new Address(stranger.publicKey()).toScVal()],
+        value: nativeToScVal({ amount: 10000000n, asset: new Address(config.assets.USDC) }),
       }] };
     };
-    assert.deepEqual(await client.readPayments({ startLedger: 20 }), { scannedTo: 800, newest: 900, cursor: String(800n << 32n) + "-0000000001", events: [{
+    assert.deepEqual(await client.readPayments({ startLedger: 20 }), { scannedTo: 800, newest: 900, full: false, cursor: String(800n << 32n) + "-0000000001", refunds: [{
+      id: "7-2", contractInvoiceId: "PL-7K3M9QXA", payer: stranger.publicKey(), asset: "USDC", amount: "1.0000000", txHash: "b".repeat(64), ledger: 799, refundedAt: "2026-12-28T18:09:36.000Z",
+    }], events: [{
       id: "7-1", contractInvoiceId: "PL-7K3M9QXA", payer: stranger.publicKey(), asset: "USDC", amount: "5.0000000", txHash: "a".repeat(64), ledger: 799, paidAt: "2026-12-28T18:09:36.000Z",
     }] });
     assert.equal(question.startLedger, 20);
@@ -192,7 +199,15 @@ const tests = {
     await assert.rejects(client.readPayments({ cursor: "5-1" }), (error) => error.code === "POSITION_TOO_OLD");
     answers.events = () => { throw new Error("offline"); };
     await assert.rejects(client.readPayments({ cursor: "5-1" }), (error) => error.code === "CONTRACT_UNAVAILABLE");
-    assert.deepEqual(await client.getLedgers(), { oldest: 10, newest: 900 });
+    assert.deepEqual(await client.getLedgers(), { oldest: 10, newest: 900, oldestTime: 1800000000000, newestTime: 1800004450000 });
+  },
+  async "tells when a ledger closed, and never guesses"() {
+    answers.ledgers = ({ startLedger }) => ({ ledgers: [{ sequence: startLedger, ledgerCloseTime: "1800000500" }] });
+    assert.equal(await client.getLedgerTime(110), 1800000500000);
+    for (const wrong of [() => ({ ledgers: [] }), () => ({}), () => ({ ledgers: [{ sequence: 111, ledgerCloseTime: "1800000500" }] }), () => { throw new Error("offline"); }]) {
+      answers.ledgers = wrong;
+      await assert.rejects(client.getLedgerTime(110), (error) => error.code === "CONTRACT_UNAVAILABLE");
+    }
   },
 };
 

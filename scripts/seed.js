@@ -54,6 +54,11 @@ if (!db.prepare("PRAGMA table_info(students)").all().some((c) => c.name === "sch
   db.exec("ALTER TABLE students ADD COLUMN school_id INTEGER REFERENCES schools(id)");
 }
 ensureCanvasColumns(db);
+// The contract reports have their own tables. They go too, because the payments they describe are deleted.
+db.exec(`
+  DROP TABLE IF EXISTS contract_refund_events;
+  DROP TABLE IF EXISTS contract_records_since;
+`);
 db.exec("CREATE INDEX IF NOT EXISTS idx_students_school ON students(school_id)");
 
 const deleteOrder = [
