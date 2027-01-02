@@ -32,6 +32,8 @@ const CONTRACT_ERRORS = {
   9: ["INVOICE_CHANGED", "Part of this invoice was just paid. Check the new amount, then try again."],
   // Also the token's "not enough money" error, but the wallet's balance is checked before this.
   10: ["TOO_MANY_PAYERS", "Too many wallets already paid parts of this invoice. Please contact the school."],
+  15: ["INVALID_DATE", "The contract refused this date"],
+  16: ["ALREADY_SAVED", "The contract already has this hash as the newest one for this day"],
 };
 
 function fromSimulation(text) {
@@ -168,6 +170,28 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
     nativeToScVal(config.assets[asset], { type: "address" }),
     nativeToScVal(toStroops(amount), { type: "i128" }));
 
+  // "2026-12-31" -> 20261231, the way the contract writes a date.
+  const contractDate = (date) => nativeToScVal(Number(date.replaceAll("-", "")), { type: "u32" });
+  const anchorCall = ({ date, hash }) => new Contract(config.contractId).call("anchor_report", contractDate(date), xdr.ScVal.scvBytes(Buffer.from(hash, "hex")));
+
+  // Every hash that the contract has for a day, oldest first: { version, hash, anchoredAt }.
+  async function getReportHashes(date) {
+    const key = (...parts) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+      contract: new Address(config.contractId).toScAddress(), key: xdr.ScVal.scvVec(parts), durability: xdr.ContractDataDurability.persistent,
+    }));
+    const name = (text) => nativeToScVal(text, { type: "symbol" });
+    const number = (value) => nativeToScVal(value, { type: "u32" });
+    const count = (await ask(() => server.getLedgerEntries(key(name("ReportVersions"), contractDate(date))))).entries[0];
+    if (!count) return [];
+    const versions = Array.from({ length: Math.min(scValToNative(count.val.contractData.val), 100) }, (_, index) => index + 1);
+    const { entries } = await ask(() => server.getLedgerEntries(...versions.map((version) => key(name("Report"), contractDate(date), number(version)))));
+    return entries.map((entry) => {
+      const { key: saved, val } = entry.val.contractData;
+      const report = scValToNative(val);
+      return { version: scValToNative(saved)[2], hash: Buffer.from(report.hash).toString("hex"), anchoredAt: new Date(Number(report.anchored_at) * 1000).toISOString() };
+    }).sort((a, b) => a.version - b.version);
+  }
+
   async function getAccount(address, emptyMessage) {
     try {
       return await ask(() => server.getAccount(address));
@@ -215,6 +239,8 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
   }
 
   const prepareRegistration = (invoice) => prepareCall(config.admin, registerCall(invoice), "The contract's admin wallet has no test XLM");
+
+  const prepareAnchor = (report) => prepareCall(config.admin, anchorCall(report), "The contract's admin wallet has no test XLM");
 
   // Checks the wallet first, so the student gets a clear message instead of a contract error.
   async function preparePayment(payment) {
@@ -282,6 +308,10 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
     isExpected: (operation, source) => source === config.admin && isCall(operation, registerCall(invoice)),
     wrongAction: CHANGED, wrongWallet: "This was not signed with the contract's admin wallet on Testnet",
   });
+  const checkAnchor = (signedTransaction, report) => checkSigned(signedTransaction, {
+    isExpected: (operation, source) => source === config.admin && isCall(operation, anchorCall(report)),
+    wrongAction: "The signed transaction does not match this report. Please try again.", wrongWallet: "This was not signed with the contract's admin wallet on Testnet",
+  });
   const checkPayment = (signedTransaction, invoice) => checkSigned(signedTransaction, {
     isExpected: (operation, source) => isCall(operation, payCall({ ...invoice, payer: source })),
     wrongAction: CHANGED, wrongWallet: "This was not signed by the paying wallet on Testnet",
@@ -313,7 +343,7 @@ async function createContractClient(config, { sdk: givenSdk, server: givenServer
   }
 
   return {
-    getInvoices, readInvoices, readPayments, getLedgers, getLedgerTime, prepareRegistration, checkRegistration, preparePayment, checkPayment, prepareUsdcPermission, checkUsdcPermission, send, getResult,
+    getInvoices, readInvoices, readPayments, getLedgers, getLedgerTime, prepareRegistration, checkRegistration, prepareAnchor, checkAnchor, getReportHashes, preparePayment, checkPayment, prepareUsdcPermission, checkUsdcPermission, send, getResult,
   };
 }
 

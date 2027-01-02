@@ -136,10 +136,40 @@ function openDays({ contractId, now = Date.now() }) {
     .filter((date) => !startsTooLate(date, since) && dayOf(date).start > now - DAYS_KEPT * DAY_MS && !findLatest.get(contractId, date));
 }
 
+// Only the newest version of a day can be approved, and only on a server with real records.
+function requireApprovable(report, env = process.env) {
+  const problem = serverProblem(env);
+  if (problem) throw problem;
+  if (report.versions[0].id !== report.id) throw new CannotCompare("NEWER_REPORT", "There is a newer version of this report. Open that one, then approve it.");
+}
+
+const findAnchor = db.prepare("SELECT contract_version AS version, anchored_at AS anchoredAt FROM contract_report_anchors WHERE report_id = ?");
+const findApproval = db.prepare("SELECT tx_hash FROM contract_report_approvals WHERE report_id = ? AND worked = 1 ORDER BY sent_at LIMIT 1");
+const saveAnchor = db.prepare("INSERT OR IGNORE INTO contract_report_anchors (report_id, contract_version, anchored_at) VALUES (?, ?, ?)");
+const saveApproval = db.prepare("INSERT OR IGNORE INTO contract_report_approvals (tx_hash, report_id, sent_by, sent_at) VALUES (?, ?, ?, ?)");
+const approvalWorked = db.prepare("UPDATE contract_report_approvals SET worked = 1 WHERE tx_hash = ? AND report_id = ?");
+
+// What we know about the hash in the contract, without asking. null = not saved there.
+function anchorOf(reportId) {
+  const anchor = findAnchor.get(reportId);
+  return anchor ? { ...anchor, transactionHash: findApproval.get(reportId)?.tx_hash || null } : null;
+}
+
+// Asks the contract. Only the contract decides whether the hash is saved.
+async function checkAnchor(report, { client, transaction }) {
+  const hashes = await client.getReportHashes(report.date);
+  const found = hashes.filter((item) => item.hash === report.hash).pop();
+  if (found) {
+    saveAnchor.run(report.id, found.version, found.anchoredAt);
+    if (transaction && (await client.getResult(transaction)).status === "success") approvalWorked.run(transaction, report.id);
+  }
+  return { anchor: found ? anchorOf(report.id) : null, otherHashes: hashes.length - (found ? 1 : 0), isNewest: Boolean(found) && found.version === hashes[hashes.length - 1].version };
+}
+
 const contractIdOf = (env = process.env) => contractConfigOrNull(env)?.contractId || deployed.contractId;
 
 function summaryOf(row) {
-  return { id: row.id, date: row.date, version: row.version, headline: headline(row.differences), differences: row.differences, counts: JSON.parse(row.counts), payments: row.payments, refunds: row.refunds, hash: row.hash, createdAt: row.created_at };
+  return { id: row.id, date: row.date, version: row.version, headline: headline(row.differences), differences: row.differences, counts: JSON.parse(row.counts), payments: row.payments, refunds: row.refunds, hash: row.hash, createdAt: row.created_at, anchor: anchorOf(row.id) };
 }
 
 // One row for each day since the first report (at most a month), newest first. A day without a
@@ -200,4 +230,4 @@ function startReportWorker({ intervalMs = CHECK_EVERY_MS, log = (message) => con
   return worker;
 }
 
-module.exports = { TEST_INVOICES, DAYS_KEPT, CannotCompare, ReconcileError, makeReports, saveReport, serverProblem, openDays, listDays, findReport, contractIdOf, yesterday, startReportWorker };
+module.exports = { TEST_INVOICES, DAYS_KEPT, CannotCompare, ReconcileError, makeReports, saveReport, serverProblem, openDays, listDays, findReport, requireApprovable, checkAnchor, approvalSent: (report, hash, userId) => saveApproval.run(hash, report.id, userId, new Date().toISOString()), contractIdOf, yesterday, startReportWorker };

@@ -60,3 +60,18 @@ CREATE TABLE IF NOT EXISTS contract_report_problems (
 -- Only in the demo database with wrong records (scripts/report-demo.js). Then every page and
 -- file says that it is a demo, and its reports can never be approved.
 CREATE TABLE IF NOT EXISTS contract_demo (only_row INTEGER PRIMARY KEY CHECK(only_row = 1));
+
+-- Where a report's hash was found in the contract. Written only after the contract showed it.
+CREATE TABLE IF NOT EXISTS contract_report_anchors (
+  report_id INTEGER PRIMARY KEY,
+  contract_version INTEGER NOT NULL,
+  anchored_at TEXT NOT NULL
+);
+-- The signed transactions that we sent for a report. A transaction can still fail.
+CREATE TABLE IF NOT EXISTS contract_report_approvals (
+  tx_hash TEXT PRIMARY KEY,
+  report_id INTEGER NOT NULL,
+  sent_by INTEGER,
+  sent_at TEXT NOT NULL,
+  worked INTEGER NOT NULL DEFAULT 0
+);

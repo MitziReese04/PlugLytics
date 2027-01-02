@@ -134,6 +134,40 @@ const tests = {
     refuses({ seconds: 0 }, "WRONG_TRANSACTION");
     refuses({ seconds: 86400 }, "WRONG_TRANSACTION");
   },
+  "accepts only the exact date and hash of a report, signed by the admin wallet"() {
+    const report = { date: "2026-12-31", hash: "ab".repeat(32) };
+    const build = ({ date = 20261231, hash = report.hash, source = admin, signer = admin, name = "anchor_report", network = config.networkPassphrase } = {}) => {
+      const call = new sdk.Contract(config.contractId).call(name, sdk.nativeToScVal(date, { type: "u32" }), sdk.xdr.ScVal.scvBytes(Buffer.from(hash, "hex")));
+      const transaction = new sdk.TransactionBuilder(new sdk.Account(source.publicKey(), "1"), { fee: "100000", networkPassphrase: network }).addOperation(call).setTimeout(300).build();
+      transaction.sign(signer);
+      return transaction.toXDR();
+    };
+    assert.match(client.checkAnchor(build(), report).hash, /^[0-9a-f]{64}$/);
+    const refused = (options, code) => assert.throws(() => client.checkAnchor(build(options), report), (error) => error.code === code);
+    refused({ date: 20261230 }, "WRONG_TRANSACTION");
+    refused({ hash: "cd".repeat(32) }, "WRONG_TRANSACTION");
+    refused({ name: "upgrade" }, "WRONG_TRANSACTION");
+    refused({ source: stranger, signer: stranger }, "WRONG_TRANSACTION");
+    refused({ signer: stranger }, "WRONG_WALLET");
+    refused({ network: sdk.Networks.PUBLIC }, "WRONG_WALLET");
+    assert.throws(() => client.checkAnchor(signed().toXDR(), report), (error) => error.code === "WRONG_TRANSACTION");
+  },
+  async "reads every hash of a day from the contract"() {
+    const { xdr, nativeToScVal } = sdk;
+    const asked = [];
+    answers.entries = (keys) => {
+      asked.push(keys.map((key) => sdk.scValToNative(key.contractData.key)));
+      if (asked.length === 1) return { entries: [{ val: { contractData: { val: nativeToScVal(2, { type: "u32" }) } } }] };
+      return { entries: keys.map((key, index) => ({ val: { contractData: { key: key.contractData.key,
+        val: nativeToScVal({ hash: Buffer.from(`${index + 1}`.repeat(64), "hex"), anchored_at: 1800000000n }) } } })).reverse() };
+    };
+    const saved = (version) => ({ version, hash: `${version}`.repeat(64), anchoredAt: "2027-01-15T08:00:00.000Z" });
+    assert.deepEqual(await client.getReportHashes("2026-12-31"), [saved(1), saved(2)]);
+    assert.deepEqual(asked, [[["ReportVersions", 20261231]], [["Report", 20261231, 1], ["Report", 20261231, 2]]]);
+    assert.ok(xdr);
+    answers.entries = () => ({ entries: [] });
+    assert.deepEqual(await client.getReportHashes("2026-12-30"), []);
+  },
   async "explains when the contract already has the invoice"() {
     await assert.rejects(client.prepareRegistration(invoice), (error) => error.code === "ALREADY_REGISTERED");
   },
