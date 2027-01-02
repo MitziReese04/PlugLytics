@@ -1,22 +1,22 @@
 # Test scenarios
 
-Updated on December 31, 2026. Everything is on Stellar **Testnet**, with no real money.
+Updated on January 2, 2027. Everything is on Stellar **Testnet**, with no real money.
 
 This is the list of test cases that our SOW asks for. Every case has one of these results: **Pass**, **Fail**, **Blocked** (we tried, but something outside our work stopped us) or **Not run**.
 
 The column **How** says what kind of proof it is:
 
-- **Automated**: a test in this repository. It uses a simulated network or stand-in answers. We ran all of them on December 31, 2026, on our computer: contract 61 passed, website 957 passed, 0 failed.
+- **Automated**: a test in this repository. It uses a simulated network or stand-in answers. We ran all of them on December 31, 2026, on our computer: contract 61 passed, website 957 passed, 0 failed. On January 2, 2027, on the `week3-reconciliation` branch: contract 61 passed, website 1081 passed, 0 failed.
 - **Program on Testnet**: a program signed it with a test wallet, on the real Testnet.
 - **Person, real wallet**: someone from our team did it by hand. These are not outside testers.
 
 | Result | Test cases |
 | --- | --- |
-| Pass | 43 |
+| Pass | 52 |
 | Fail | 0 |
 | Blocked | 0 |
-| Not run | 12 |
-| Total | 55 |
+| Not run | 7 |
+| Total | 59 |
 
 ## Contract: every function
 
@@ -90,18 +90,22 @@ Every case must fail, and change nothing.
 
 **Limit:** the webhooks were tested on our computer. The live website on Vercel does not send webhooks for contract payments ([why](./stellar/contract-payments.md#paid-automatically-the-watcher)).
 
-## Week 3: not run yet
+## Week 3
 
-An older reconciliation and CSV export exist for **memo** payments, and have automated tests ([reconciliation.test.js](../tests/reconciliation.test.js)). They do not look at the contract, so they are not proof for these rows.
+These are the reports about the contract ([how they work](./stellar/contract-reports.md)). The older reconciliation for **memo** payments is separate ([reconciliation.test.js](../tests/reconciliation.test.js)), and is not proof for these rows.
 
 | # | Test case | Expected result | Real result | How | Proof |
 | --- | --- | --- | --- | --- | --- |
-| 42 | Reconciliation with the contract, on clean data | Zero differences | **Not run** | - | Week 3 |
-| 43 | Reconciliation with an injected difference: a payment is missing in our records | It is reported | **Not run** | - | Week 3 |
-| 44 | Reconciliation with an injected difference: our records have an extra payment | It is reported | **Not run** | - | Week 3 |
-| 45 | Reconciliation with an injected difference: an amount does not match | It is reported | **Not run** | - | Week 3 |
-| 46 | The website saves the hash of the reconciliation report in the contract | The hash in the contract is the hash of the report | **Not run** | - | Week 3. In Week 1 only our script saved a sample hash (row 5) |
-| 47 | CSV export of the contract reconciliation | The file has every line of the report | **Not run** | - | Week 3 |
+| 42 | Reconciliation with the contract, on clean data | Zero differences | **Pass** | Automated, and on real Testnet data | [contract-compare.test.js](../tests/contract-compare.test.js): "shows 0 differences". On January 2, 2027, our program compared January 1, 2027 with the real contract, with a test copy of the database: 1 payment, 0 differences. Making it again gave the same hash |
+| 43 | Reconciliation with an injected difference: a payment is missing in our records | It is reported | **Pass** | Automated | [contract-compare.test.js](../tests/contract-compare.test.js): "a missing payment" |
+| 44 | Reconciliation with an injected difference: our records have an extra payment | It is reported | **Pass** | Automated | [contract-compare.test.js](../tests/contract-compare.test.js): "an extra payment" |
+| 45 | Reconciliation with an injected difference: an amount does not match | It is reported | **Pass** | Automated | [contract-compare.test.js](../tests/contract-compare.test.js): "a wrong amount" |
+| 46 | The website saves the hash of the reconciliation report in the contract | The hash in the contract is the hash of the report | **Not run** | - | Built, and tested with a stand-in wallet ([contract-report-routes.test.js](../tests/contract-report-routes.test.js): "prepares, sends, and shows it as saved only when the contract has it"). The real approval in the admin wallet is not done yet |
+| 47 | CSV export of the contract reconciliation | The file has every line of the report | **Pass** | Automated | [contract-report-routes.test.js](../tests/contract-report-routes.test.js): "the downloaded file has every line, and its hash is the report's hash" |
+| 56 | Reconciliation with an injected difference: a wrong currency | It is reported | **Pass** | Automated | [contract-compare.test.js](../tests/contract-compare.test.js): "a wrong currency" |
+| 57 | Reconciliation with an injected difference: a wrong, a missing or an extra refund | It is reported | **Pass** | Automated | [contract-compare.test.js](../tests/contract-compare.test.js): "a wrong, a missing and an extra refund" |
+| 58 | Reconciliation with an injected difference: a payment is saved twice | It is reported as a duplicate | **Pass** | Automated | [contract-compare.test.js](../tests/contract-compare.test.js): "a duplicate payment" |
+| 59 | Stellar does not answer, or leaves out events | The report says "cannot be made", and never 0 differences | **Pass** | Automated | [contract-reports.test.js](../tests/contract-reports.test.js): "when Stellar leaves out every event, or only one", "when Stellar stops in the middle of the events" |
 
 ## Week 4: not run yet
 

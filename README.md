@@ -328,11 +328,13 @@ Create `.env` from `.env.example`. Stellar settings are described in [Stellar Te
 | `npm run migrate` | Creates missing tables, indexes, views, and triggers, and adds the Canvas columns to older databases; never deletes data |
 | `npm run backup` | Writes a checked copy of the database and keeps the newest `BACKUP_KEEP` copies |
 | `npm run reconcile` | Reconciles the Stellar Testnet merchant account and saves settlement reports (`-- daily YYYY-MM-DD` or `-- weekly [YYYY-MM-DD]`; default: yesterday). Read-only on Horizon; see [settlement.md](./docs/stellar/settlement.md#what-is-built) |
+| `npm run contract-report` | Compares finished days with the tuition contract. Only reads Stellar ([all commands](./docs/stellar/contract-reports.md#commands)) |
+| `npm run demo:reports` | Opens a separate demo with wrong records, to show how the reports find them |
 | `npm run import:canvas [-- <course-id> ...]` | Imports Canvas courses into the database. Only reads from Canvas; safe to run again |
 | `npm run check:canvas [-- <course-id>]` | Read-only check that a Canvas account provides the fields the metrics need. Uses `CANVAS_BASE_URL` and `CANVAS_API_TOKEN` |
 | `npm run lti:keygen` | Prints a new `LTI_PRIVATE_KEY` for the Canvas LTI tool |
 | `npm run lti:link -- <email> <canvas-user-id>` | Links a Canvas user to a PlugLytics account by hand (needed for admins) |
-| `npm test` | Runs the Jest test suites |
+| `npm test` | Runs the Jest test suites, always on a temporary copy of the demo database |
 | `npm run package:plugin` | Packages the VS Code extension as a VSIX |
 
 ## API reference
@@ -431,6 +433,7 @@ Full interactive documentation is served at `/docs`. Every response uses the sam
 | GET / POST | `/api/v1/api-keys` | Admin | List or create customer API keys |
 | DELETE | `/api/v1/api-keys/:id` | Admin | Revoke a customer API key |
 | GET | `/api/v1/settlements`, `/api/v1/settlements/:id`, `/api/v1/settlements/:id/items.csv` | Admin | Settlement reports, their items, and the CSV export |
+| GET, POST | `/api/v1/contract-reports` and its [other paths](./docs/stellar/contract-reports.md#endpoints) | Admin | Daily reports of the tuition contract, their CSV files, and approving a hash |
 | POST | `/api/v1/settlements/run` | Admin | Run a daily or weekly reconciliation now (Testnet only) |
 
 See [payments-api.md](./docs/stellar/payments-api.md) for request and response fields and error codes.

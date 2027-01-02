@@ -173,7 +173,7 @@ The log lines start with `[watcher]`. They contain invoice IDs and transactions,
 
 **Finance totals.** The admin's collected, outstanding and income totals include invoices paid through the contract or with a memo (`invoice_income` in `src/schema.sql`). Every invoice counts once, in its own currency: 12.5 XLM for a 5 USD invoice counts as 5 USD. An invoice that is only partly paid through the contract counts when it is fully paid. Like cash payments, a payment stays in "collected" when it is refunded later. On Vercel, a copy of the site only counts the payments it has confirmed, until we have a permanent database. The totals change when the watcher confirms the payment, usually a few seconds after the student sees it.
 
-Not built yet: refunds of contract payments. The refund page refuses them with a clear message.
+Not built yet: making refunds of contract payments on the website. The refund page refuses them with a clear message. The watcher does save refunds that were made directly with the contract, for the daily [contract reports](./contract-reports.md).
 
 ## Live results on the /pay page
 
