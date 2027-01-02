@@ -42,6 +42,12 @@ describe("the shared demo database", () => {
 });
 
 describe("local work", () => {
+  test("the tests themselves use a temporary copy, never your own database", () => {
+    const used = path.resolve(require("../src/db").name);
+    expect(used.startsWith(path.resolve(process.env.TEST_DATABASE_FOLDER))).toBe(true);
+    expect(used.startsWith(path.join(root, "data"))).toBe(false);
+  });
+
   const load = (settings) => spawnSync(process.execPath, ["-e", "require('./src/db'); console.log(require('./src/config').databasePath)"], {
     cwd: root, encoding: "utf8", env: { ...process.env, DATABASE_PATH: "", VERCEL: "", ...settings },
   });

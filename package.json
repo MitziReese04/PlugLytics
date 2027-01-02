@@ -36,6 +36,8 @@
     "zod": "^3.24.4"
   },
   "jest": {
+    "globalSetup": "./tests/global-setup.js",
+    "globalTeardown": "./tests/global-teardown.js",
     "setupFiles": [
       "./tests/helpers-settings.js"
     ]
